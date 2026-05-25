@@ -33,6 +33,7 @@ from telegram.ext import (
 )
 
 from bot.database import get_db, init_database
+from bot.database import crud
 from bot.database.models import Category, CategoryTypeEnum, Expense, Family, FamilyMember, Income, User
 from bot.handlers.errors import error_handler
 from bot.handlers.middleware import enhanced_error_handler
@@ -334,16 +335,16 @@ async def _family_money_breakdown(
     return Decimal(str(total)), breakdown
 
 
-async def _family_members(session, family_id: int) -> list[tuple[str, Optional[str], str]]:
+async def _family_members(session, family_id: int) -> list[tuple[int, str, Optional[str], str, bool]]:
     stmt = (
-        select(User.name, User.username, FamilyMember.role)
+        select(User.id, User.name, User.username, FamilyMember.role, User.is_premium)
         .join(FamilyMember, FamilyMember.user_id == User.id)
         .where(FamilyMember.family_id == family_id)
         .order_by(FamilyMember.role, User.name)
     )
     rows = (await session.execute(stmt)).all()
     # role is enum, render value
-    return [(r.name, r.username, getattr(r.role, "value", str(r.role))) for r in rows]
+    return [(r.id, r.name, r.username, getattr(r.role, "value", str(r.role)), r.is_premium) for r in rows]
 
 
 def _ym_extract(date_col):
@@ -500,10 +501,25 @@ async def family_detail_cb(update: Update, context: ContextTypes.DEFAULT_TYPE) -
     balance = inc_all - exp_all
 
     member_lines: list[str] = []
-    for name, username, role in members:
+    premium_buttons: list[list[InlineKeyboardButton]] = []
+    for uid, name, username, role, is_premium in members:
         uname = f"@{username}" if username else "—"
         role_label = "админ" if role == "admin" else "участник"
-        member_lines.append(f"• {_safe(name)} ({_safe(uname)}) — <i>{role_label}</i>")
+        premium_label = "⭐ Premium" if is_premium else ""
+        member_lines.append(
+            f"• {_safe(name)} ({_safe(uname)}) — <i>{role_label}</i>"
+            + (f" {premium_label}" if premium_label else "")
+        )
+        if is_premium:
+            premium_buttons.append([InlineKeyboardButton(
+                f"❌ Отключить Premium: {_safe(name)}",
+                callback_data=f"premium:revoke:{uid}",
+            )])
+        else:
+            premium_buttons.append([InlineKeyboardButton(
+                f"⭐ Выдать Premium: {_safe(name)}",
+                callback_data=f"premium:grant:{uid}",
+            )])
 
     def _fmt_breakdown(items: Iterable[tuple[str, str, Decimal]], limit: int = 8) -> str:
         rows = list(items)[:limit]
@@ -538,12 +554,11 @@ async def family_detail_cb(update: Update, context: ContextTypes.DEFAULT_TYPE) -
         f"🧾 <b>Последние 10 транзакций:</b>\n{last_lines}"
     )
 
-    kb = InlineKeyboardMarkup(
-        [
-            [InlineKeyboardButton("⬅️ К списку семей", callback_data="menu:families")],
-            [InlineKeyboardButton("⬅️ В меню", callback_data="menu:home")],
-        ]
-    )
+    kb_rows: list[list[InlineKeyboardButton]] = []
+    kb_rows.extend(premium_buttons)
+    kb_rows.append([InlineKeyboardButton("⬅️ К списку семей", callback_data="menu:families")])
+    kb_rows.append([InlineKeyboardButton("⬅️ В меню", callback_data="menu:home")])
+    kb = InlineKeyboardMarkup(kb_rows)
 
     await update.callback_query.edit_message_text(
         text,
@@ -745,6 +760,64 @@ async def tops_cb(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     )
 
 
+async def premium_grant_cb(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Grant premium to a user by internal user ID."""
+    if await _deny_if_not_admin(update):
+        return
+    query = update.callback_query
+    await query.answer()
+
+    data = query.data or ""
+    try:
+        uid = int(data.split(":")[-1])
+    except Exception:
+        await query.edit_message_text("❌ Неверный ID.", reply_markup=_back_to_menu_kb())
+        return
+
+    async for session in get_db():
+        try:
+            user = await crud.set_user_premium(session, uid)
+            await query.edit_message_text(
+                f"✅ Premium активирован для <b>{_safe(user.name)}</b> (id={uid}).",
+                parse_mode="HTML",
+                reply_markup=_back_to_menu_kb(),
+            )
+        except ValueError:
+            await query.edit_message_text(
+                f"❌ Пользователь {uid} не найден.",
+                reply_markup=_back_to_menu_kb(),
+            )
+
+
+async def premium_revoke_cb(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Revoke premium from a user by internal user ID."""
+    if await _deny_if_not_admin(update):
+        return
+    query = update.callback_query
+    await query.answer()
+
+    data = query.data or ""
+    try:
+        uid = int(data.split(":")[-1])
+    except Exception:
+        await query.edit_message_text("❌ Неверный ID.", reply_markup=_back_to_menu_kb())
+        return
+
+    async for session in get_db():
+        try:
+            user = await crud.revoke_user_premium(session, uid)
+            await query.edit_message_text(
+                f"✅ Premium отключён для <b>{_safe(user.name)}</b> (id={uid}).",
+                parse_mode="HTML",
+                reply_markup=_back_to_menu_kb(),
+            )
+        except ValueError:
+            await query.edit_message_text(
+                f"❌ Пользователь {uid} не найден.",
+                reply_markup=_back_to_menu_kb(),
+            )
+
+
 class AdminBotRunner:
     def __init__(self) -> None:
         self.application: Optional[Application] = None
@@ -776,6 +849,10 @@ class AdminBotRunner:
 
         # Tops
         self.application.add_handler(CallbackQueryHandler(tops_cb, pattern=r"^tops:(exp|inc):(month|all)$"))
+
+        # Premium admin
+        self.application.add_handler(CallbackQueryHandler(premium_grant_cb, pattern=r"^premium:grant:\d+$"))
+        self.application.add_handler(CallbackQueryHandler(premium_revoke_cb, pattern=r"^premium:revoke:\d+$"))
 
         # Error handling
         self.application.add_error_handler(enhanced_error_handler)
