@@ -139,6 +139,11 @@ class FamilyFinanceBot:
         )
         from bot.handlers.start import about_handler, start_callback_handler, start_handler
         from bot.handlers.statistics import stats_handler
+        from bot.handlers.payment import (
+            handle_pre_checkout,
+            handle_successful_payment,
+            premium_buy_callback,
+        )
 
         def register_handlers(*handlers) -> None:
             """Register multiple handlers preserving input order."""
@@ -237,6 +242,12 @@ class FamilyFinanceBot:
             confirm_delete_family_handler,
         )
 
+        # Register payment handlers
+        from telegram.ext import MessageHandler, PreCheckoutQueryHandler, filters
+        app.add_handler(PreCheckoutQueryHandler(handle_pre_checkout))
+        app.add_handler(MessageHandler(filters.SUCCESSFUL_PAYMENT, handle_successful_payment))
+        register_callback_handler(premium_buy_callback, "^premium_buy$")
+
         # Register recent operations callback handler
         app.add_handler(recent_operations_callback_handler)
         
@@ -269,7 +280,7 @@ class FamilyFinanceBot:
         
         # Start polling for updates
         await self.application.updater.start_polling(
-            allowed_updates=["message", "callback_query"]
+            allowed_updates=["message", "callback_query", "pre_checkout_query"]
         )
         
         logger.info("Bot is running. Press Ctrl+C to stop.")
