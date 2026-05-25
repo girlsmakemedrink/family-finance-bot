@@ -139,6 +139,15 @@ def validate_emoji(text: str) -> bool:
     return bool(_EMOJI_RE.search(text))
 
 
+DEFAULT_CATEGORY_ICON = "📁"
+
+
+def extract_icon_from_name(name: str) -> str:
+    """Extract the first emoji from name to use as icon, or return default."""
+    match = _EMOJI_RE.search(name)
+    return match.group(0) if match else DEFAULT_CATEGORY_ICON
+
+
 class ErrorMessage:
     """Error messages."""
     NOT_REGISTERED = ERROR_USER_NOT_REGISTERED
@@ -743,7 +752,7 @@ async def add_category_name(update: Update, context: ContextTypes.DEFAULT_TYPE) 
         return ConversationState.ADD_ENTER_NAME
     
     cat_data.name = name
-    cat_data.icon = ""
+    cat_data.icon = extract_icon_from_name(name)
     cat_data.save_to_context(context, "add_cat")
     
     message = MessageBuilder.build_add_category_confirmation(name, cat_data.category_type)

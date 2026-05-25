@@ -46,7 +46,6 @@ class ConversationState(IntEnum):
     ENTER_AMOUNT = 2
     ENTER_DESCRIPTION = 3
     CREATE_CATEGORY_NAME = 4
-    CREATE_CATEGORY_EMOJI = 5
 
 
 class CallbackPattern:
@@ -57,7 +56,6 @@ class CallbackPattern:
     SKIP_DESCRIPTION = "income_skip_description"
     CANCEL_ADD = "cancel_add_income"
     CREATE_NEW_CATEGORY = "create_new_income_category"
-    NEW_CAT_EMOJI_PREFIX = "new_income_cat_emoji_"
     NAV_BACK = "nav_back"
 
 
@@ -606,7 +604,7 @@ async def create_category_during_income_start(update: Update, context: ContextTy
 
 
 async def create_income_category_name_received(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
-    """Handle new income category name input."""
+    """Handle new income category name input and create category immediately."""
     if not update.message or not update.message.text:
         return ConversationState.CREATE_CATEGORY_NAME
 
@@ -641,61 +639,12 @@ async def create_income_category_name_received(update: Update, context: ContextT
         )
         return ConversationState.CREATE_CATEGORY_NAME
 
-    context.user_data['new_income_category_name'] = name
-
-    from bot.handlers.categories import Emoji as CatEmoji
-    emojis = CatEmoji.get_all_common_emojis()
-
-    keyboard = []
-    row = []
-    for i, em in enumerate(emojis):
-        row.append(InlineKeyboardButton(em, callback_data=f"{CallbackPattern.NEW_CAT_EMOJI_PREFIX}{em}"))
-        if (i + 1) % 5 == 0:
-            keyboard.append(row)
-            row = []
-    if row:
-        keyboard.append(row)
-
-    keyboard = KeyboardBuilder._wrap_with_navigation(keyboard, context, current_state="create_income_category_emoji")
-
-    message = (
-        f"{Emoji.SUCCESS} Название: <b>{safe_html(name)}</b>\n\n"
-        "Теперь выберите иконку для категории из списка ниже "
-        "или отправьте свою (любой эмодзи):"
-    )
-    await update.message.reply_text(message, reply_markup=keyboard, parse_mode=HTML_PARSE_MODE)
-    return ConversationState.CREATE_CATEGORY_EMOJI
-
-
-async def create_income_category_emoji_received(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
-    """Handle emoji selection for new income category."""
-    income_data = IncomeData.from_context(context)
-    category_name = context.user_data.get('new_income_category_name')
-
-    if not category_name:
-        keyboard = get_home_button()
-        await send_or_edit_message(update, ErrorMessage.MISSING_DATA, reply_markup=keyboard)
-        return ConversationHandler.END
-
-    if update.callback_query:
-        query = update.callback_query
-        await query.answer()
-        emoji = query.data.split("_")[-1]
-    else:
-        emoji = update.message.text.strip()
-
-        from bot.handlers.categories import validate_emoji
-        if not validate_emoji(emoji):
-            await update.message.reply_text(
-                f"{Emoji.ERROR} Это не похоже на эмодзи. Попробуйте еще раз или выберите из предложенных:"
-            )
-            return ConversationState.CREATE_CATEGORY_EMOJI
+    from bot.handlers.categories import extract_icon_from_name
+    icon = extract_icon_from_name(name)
 
     async def create_category(session):
         return await crud.create_category(
-            session,
-            name=category_name,
-            icon=emoji,
+            session, name=name, icon=icon,
             family_id=income_data.family_id,
             category_type=CategoryTypeEnum.INCOME
         )
@@ -703,24 +652,21 @@ async def create_income_category_emoji_received(update: Update, context: Context
     category = await handle_db_operation(create_category, "Error creating income category")
 
     if category is None:
-        error_msg = f"{Emoji.ERROR} Произошла ошибка при создании категории. Попробуйте позже."
-        await send_or_edit_message(update, error_msg, parse_mode=None)
+        await update.message.reply_text(
+            f"{Emoji.ERROR} Произошла ошибка при создании категории. Попробуйте позже."
+        )
         return ConversationHandler.END
 
     income_data.category_id = category.id
     income_data.category_name = category.name
     income_data.save_to_context(context)
 
-    context.user_data.pop('new_income_category_name', None)
-
     success_msg = (
-        f"{Emoji.SUCCESS} <b>Категория создана!</b>\n\n"
-        f"{Emoji.CATEGORY} Категория: <b>{safe_html(category.name)}</b>\n"
-        f"{Emoji.FAMILY} Семья: <b>{safe_html(income_data.family_name)}</b>\n\n"
+        f"{Emoji.SUCCESS} Категория <b>{safe_html(name)}</b> создана!\n\n"
         "Теперь введите сумму дохода:"
     )
     keyboard = KeyboardBuilder.build_amount_input_keyboard(context)
-    await send_or_edit_message(update, success_msg, parse_mode=HTML_PARSE_MODE, reply_markup=keyboard)
+    await update.message.reply_text(success_msg, parse_mode=HTML_PARSE_MODE, reply_markup=keyboard)
 
     return ConversationState.ENTER_AMOUNT
 
@@ -756,10 +702,6 @@ add_income_handler = ConversationHandler(
         ],
         ConversationState.CREATE_CATEGORY_NAME: [
             MessageHandler(filters.TEXT & ~filters.COMMAND, create_income_category_name_received)
-        ],
-        ConversationState.CREATE_CATEGORY_EMOJI: [
-            CallbackQueryHandler(create_income_category_emoji_received, pattern=f"^{CallbackPattern.NEW_CAT_EMOJI_PREFIX}"),
-            MessageHandler(filters.TEXT & ~filters.COMMAND, create_income_category_emoji_received)
         ],
         ConversationState.ENTER_AMOUNT: [
             MessageHandler(filters.TEXT & ~filters.COMMAND, amount_received)
