@@ -8,10 +8,14 @@ from typing import Dict
 # ============================================================================
 
 # Error Messages
-ERROR_USER_NOT_REGISTERED = "❌ Вы не зарегистрированы. Используйте команду /start для регистрации."
+ERROR_USER_NOT_REGISTERED = (
+    "❌ Вы не зарегистрированы. Используйте команду /start для регистрации."
+)
 ERROR_USER_NOT_FOUND = "❌ Ошибка: пользователь не найден. Используйте команду /start."
 ERROR_TEXT_INPUT_REQUIRED = "❌ Пожалуйста, введите текстовое название семьи."
-ERROR_GENERIC = "❌ Произошла ошибка при обработке запроса. Пожалуйста, попробуйте позже."
+ERROR_GENERIC = (
+    "❌ Произошла ошибка при обработке запроса. Пожалуйста, попробуйте позже."
+)
 
 # Telegram message settings
 TELEGRAM_MAX_MESSAGE_LENGTH = 4096
@@ -25,7 +29,9 @@ INVITE_CODE_MIN_LENGTH = 6
 INVITE_CODE_MAX_LENGTH = 16
 
 MSG_FAMILY_NAME_TOO_SHORT = f"❌ Название семьи слишком короткое. Введите минимум {FAMILY_NAME_MIN_LENGTH} символа."
-MSG_FAMILY_NAME_TOO_LONG = f"❌ Название семьи слишком длинное. Максимум {FAMILY_NAME_MAX_LENGTH} символов."
+MSG_FAMILY_NAME_TOO_LONG = (
+    f"❌ Название семьи слишком длинное. Максимум {FAMILY_NAME_MAX_LENGTH} символов."
+)
 MSG_INVITE_CODE_INVALID = f"❌ Некорректный код приглашения. Код должен содержать от {INVITE_CODE_MIN_LENGTH} до {INVITE_CODE_MAX_LENGTH} символов."
 MSG_FAMILY_NOT_FOUND = (
     "❌ Семья с таким кодом приглашения не найдена.\n\n"
@@ -53,15 +59,10 @@ WELCOME_RETURNING_USER = (
     "Рад снова видеть тебя в <b>Family Finance Bot</b>! 💰\n\n"
 )
 
-MSG_WITH_FAMILIES = (
-    "👨‍👩‍👧‍👦 <b>Ваши семьи:</b>\n"
-    "{families_list}"
-    "\n"
-)
+MSG_WITH_FAMILIES = "👨‍👩‍👧‍👦 <b>Ваши семьи:</b>\n" "{families_list}" "\n"
 
 MSG_QUICK_ACTIONS_FOOTER = (
-    "✨ <b>Быстрые действия:</b>\n"
-    "Используйте кнопки ниже для быстрого доступа 👇"
+    "✨ <b>Быстрые действия:</b>\n" "Используйте кнопки ниже для быстрого доступа 👇"
 )
 
 MSG_WITHOUT_FAMILIES = (
@@ -79,7 +80,7 @@ CURRENCY_MAPPING: Dict[str, str] = {
     "currency_rub": "₽",
     "currency_usd": "$",
     "currency_eur": "€",
-    "currency_uah": "₴"
+    "currency_uah": "₴",
 }
 
 TIMEZONE_MAPPING: Dict[str, str] = {
@@ -88,20 +89,20 @@ TIMEZONE_MAPPING: Dict[str, str] = {
     "tz_asia_novosibirsk": "Asia/Novosibirsk",
     "tz_asia_vladivostok": "Asia/Vladivostok",
     "tz_europe_kiev": "Europe/Kiev",
-    "tz_asia_almaty": "Asia/Almaty"
+    "tz_asia_almaty": "Asia/Almaty",
 }
 
 DATE_FORMAT_MAPPING: Dict[str, str] = {
     "date_format_dmy": "DD.MM.YYYY",
     "date_format_mdy": "MM/DD/YYYY",
-    "date_format_ymd": "YYYY-MM-DD"
+    "date_format_ymd": "YYYY-MM-DD",
 }
 
 TIME_MAPPING: Dict[str, str] = {
     "summary_time_08": "08:00",
     "summary_time_10": "10:00",
     "summary_time_12": "12:00",
-    "summary_time_18": "18:00"
+    "summary_time_18": "18:00",
 }
 
 # ============================================================================
@@ -160,7 +161,4 @@ MSG_PREMIUM_ACTIVATED = (
 
 MSG_PREMIUM_ALREADY_ACTIVE = "✅ У вас уже активирован Premium!"
 
-MSG_PREMIUM_REQUIRED = (
-    "⭐ Эта функция доступна только для Premium-пользователей.\n\n"
-)
-
+MSG_PREMIUM_REQUIRED = "⭐ Эта функция доступна только для Premium-пользователей.\n\n"

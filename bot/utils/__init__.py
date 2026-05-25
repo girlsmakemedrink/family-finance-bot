@@ -6,14 +6,14 @@ from .formatters import (
     format_datetime,
     format_expense,
     format_category_summary,
-    truncate_text
+    truncate_text,
 )
 
 __all__ = [
-    'format_amount',
-    'format_date',
-    'format_datetime',
-    'format_expense',
-    'format_category_summary',
-    'truncate_text'
+    "format_amount",
+    "format_date",
+    "format_datetime",
+    "format_expense",
+    "format_category_summary",
+    "truncate_text",
 ]

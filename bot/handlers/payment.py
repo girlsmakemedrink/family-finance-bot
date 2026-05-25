@@ -21,7 +21,9 @@ logger = logging.getLogger(__name__)
 PREMIUM_PAYLOAD = "premium_unlock"
 
 
-async def premium_buy_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+async def premium_buy_callback(
+    update: Update, context: ContextTypes.DEFAULT_TYPE
+) -> None:
     """Handle the 'Buy Premium' button press — send Telegram Stars invoice."""
     query = update.callback_query
     await query.answer()
@@ -46,7 +48,9 @@ async def premium_buy_callback(update: Update, context: ContextTypes.DEFAULT_TYP
     )
 
 
-async def handle_pre_checkout(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+async def handle_pre_checkout(
+    update: Update, context: ContextTypes.DEFAULT_TYPE
+) -> None:
     """Approve the pre-checkout query."""
     query = update.pre_checkout_query
     if query.invoice_payload == PREMIUM_PAYLOAD:
@@ -55,7 +59,9 @@ async def handle_pre_checkout(update: Update, context: ContextTypes.DEFAULT_TYPE
         await query.answer(ok=False, error_message="Неизвестный платёж.")
 
 
-async def handle_successful_payment(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+async def handle_successful_payment(
+    update: Update, context: ContextTypes.DEFAULT_TYPE
+) -> None:
     """Process successful Telegram Stars payment — activate premium."""
     user_id = await get_user_id(update, context)
     if not user_id:

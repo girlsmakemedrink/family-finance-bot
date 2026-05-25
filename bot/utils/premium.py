@@ -30,10 +30,12 @@ PAYMENT_CALLBACK = "premium_buy"
 
 
 def build_upgrade_keyboard() -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup([
-        [InlineKeyboardButton("⭐ Купить Premium", callback_data=PAYMENT_CALLBACK)],
-        [InlineKeyboardButton("🏠 Главное меню", callback_data="start")],
-    ])
+    return InlineKeyboardMarkup(
+        [
+            [InlineKeyboardButton("⭐ Купить Premium", callback_data=PAYMENT_CALLBACK)],
+            [InlineKeyboardButton("🏠 Главное меню", callback_data="start")],
+        ]
+    )
 
 
 def _upgrade_text(detail: str) -> str:
@@ -78,15 +80,20 @@ async def check_category_limit(
     count = await crud.get_custom_category_count(session, family_id)
     if count >= FREE_TIER_MAX_CUSTOM_CATEGORIES:
         return _upgrade_text(
-            MSG_CATEGORY_LIMIT.format(count=count, limit=FREE_TIER_MAX_CUSTOM_CATEGORIES)
+            MSG_CATEGORY_LIMIT.format(
+                count=count, limit=FREE_TIER_MAX_CUSTOM_CATEGORIES
+            )
         )
     return None
 
 
 def premium_required(func: F) -> F:
     """Decorator: blocks non-premium users with an upgrade prompt."""
+
     @wraps(func)
-    async def wrapper(update: Update, context: ContextTypes.DEFAULT_TYPE, *args, **kwargs):
+    async def wrapper(
+        update: Update, context: ContextTypes.DEFAULT_TYPE, *args, **kwargs
+    ):
         from bot.database import get_db
         from bot.utils.helpers import get_user_id
 
@@ -99,15 +106,22 @@ def premium_required(func: F) -> F:
             if user and user.is_premium:
                 return await func(update, context, *args, **kwargs)
 
-        text = MSG_PREMIUM_REQUIRED + MSG_PREMIUM_UPGRADE.format(price=PREMIUM_STARS_PRICE)
+        text = MSG_PREMIUM_REQUIRED + MSG_PREMIUM_UPGRADE.format(
+            price=PREMIUM_STARS_PRICE
+        )
         keyboard = build_upgrade_keyboard()
         if update.callback_query:
             await update.callback_query.answer()
             await update.callback_query.edit_message_text(
-                text, parse_mode=HTML_PARSE_MODE, reply_markup=keyboard,
+                text,
+                parse_mode=HTML_PARSE_MODE,
+                reply_markup=keyboard,
             )
         elif update.message:
             await update.message.reply_text(
-                text, parse_mode=HTML_PARSE_MODE, reply_markup=keyboard,
+                text,
+                parse_mode=HTML_PARSE_MODE,
+                reply_markup=keyboard,
             )
+
     return cast(F, wrapper)

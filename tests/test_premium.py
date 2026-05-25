@@ -53,15 +53,23 @@ async def test_get_monthly_transaction_count_with_data(test_session):
     test_session.add(member)
 
     for _ in range(3):
-        test_session.add(Expense(
-            user_id=user.id, family_id=family.id,
-            category_id=category.id, amount=Decimal("10.00"),
-        ))
+        test_session.add(
+            Expense(
+                user_id=user.id,
+                family_id=family.id,
+                category_id=category.id,
+                amount=Decimal("10.00"),
+            )
+        )
     for _ in range(2):
-        test_session.add(Income(
-            user_id=user.id, family_id=family.id,
-            category_id=category.id, amount=Decimal("10.00"),
-        ))
+        test_session.add(
+            Income(
+                user_id=user.id,
+                family_id=family.id,
+                category_id=category.id,
+                amount=Decimal("10.00"),
+            )
+        )
     await test_session.commit()
 
     count = await crud.get_monthly_transaction_count(test_session, user.id)
@@ -75,17 +83,31 @@ async def test_get_custom_category_count(test_session):
     await test_session.commit()
     await test_session.refresh(family)
 
-    test_session.add(Category(
-        name="Custom1", icon="🔵", is_default=False,
-        family_id=family.id, category_type=CategoryTypeEnum.EXPENSE,
-    ))
-    test_session.add(Category(
-        name="Custom2", icon="🟢", is_default=False,
-        family_id=family.id, category_type=CategoryTypeEnum.EXPENSE,
-    ))
-    test_session.add(Category(
-        name="Default1", icon="⚪", is_default=True,
-    ))
+    test_session.add(
+        Category(
+            name="Custom1",
+            icon="🔵",
+            is_default=False,
+            family_id=family.id,
+            category_type=CategoryTypeEnum.EXPENSE,
+        )
+    )
+    test_session.add(
+        Category(
+            name="Custom2",
+            icon="🟢",
+            is_default=False,
+            family_id=family.id,
+            category_type=CategoryTypeEnum.EXPENSE,
+        )
+    )
+    test_session.add(
+        Category(
+            name="Default1",
+            icon="⚪",
+            is_default=True,
+        )
+    )
     await test_session.commit()
 
     count = await crud.get_custom_category_count(test_session, family.id)
@@ -152,10 +174,14 @@ async def test_check_transaction_limit_premium_bypass(test_session):
     member = FamilyMember(user_id=user.id, family_id=family.id, role=RoleEnum.MEMBER)
     test_session.add(member)
     for _ in range(60):
-        test_session.add(Expense(
-            user_id=user.id, family_id=family.id,
-            category_id=category.id, amount=Decimal("1.00"),
-        ))
+        test_session.add(
+            Expense(
+                user_id=user.id,
+                family_id=family.id,
+                category_id=category.id,
+                amount=Decimal("1.00"),
+            )
+        )
     await test_session.commit()
 
     result = await check_transaction_limit(test_session, user)

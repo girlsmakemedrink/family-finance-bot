@@ -26,14 +26,13 @@ async def test_bot_setup():
 async def test_bot_lifecycle():
     """Test the complete bot lifecycle (setup and teardown)."""
     bot = FamilyFinanceBot()
-    
+
     # Setup
     await bot.setup()
     assert bot.application is not None
-    
+
     # We won't actually start the bot to avoid long-running tests
     # Just verify it's properly initialized
-    
+
     # Cleanup (if we had started it)
     # await bot.stop()
-

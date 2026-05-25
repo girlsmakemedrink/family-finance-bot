@@ -33,43 +33,43 @@ get_session = get_db
 # Helper Functions
 # ============================================================================
 
-async def _get_or_create_user(session, telegram_id: int, full_name: str, username: Optional[str]) -> Tuple[object, bool]:
+
+async def _get_or_create_user(
+    session, telegram_id: int, full_name: str, username: Optional[str]
+) -> Tuple[object, bool]:
     """Get existing user or create new one.
-    
+
     Args:
         session: Database session
         telegram_id: User's Telegram ID
         full_name: User's full name
         username: User's username (optional)
-        
+
     Returns:
         Tuple of (user object, is_new_user)
     """
     user = await crud.get_user_by_telegram_id(session, telegram_id)
-    
+
     if user is None:
         # Create new user
         user = await crud.create_user(
-            session,
-            telegram_id=telegram_id,
-            name=full_name,
-            username=username
+            session, telegram_id=telegram_id, name=full_name, username=username
         )
         logger.info(f"Created new user: {user.name} (id={user.id})")
         return user, True
-    
+
     logger.info(f"Existing user: {user.name} (id={user.id})")
     return user, False
 
 
 def _build_welcome_message(user, families, is_new_user: bool = False) -> str:
     """Build welcome message based on user state.
-    
+
     Args:
         user: User object
         families: List of user's families
         is_new_user: Whether this is a new user
-        
+
     Returns:
         Formatted welcome message
     """
@@ -78,51 +78,55 @@ def _build_welcome_message(user, families, is_new_user: bool = False) -> str:
         message = WELCOME_NEW_USER.format(name=user.name)
     else:
         message = WELCOME_RETURNING_USER.format(name=user.name)
-    
+
     # Add family information
     if families:
         families_list = format_families_list(families)
         message += MSG_WITH_FAMILIES.format(families_list=families_list)
     else:
         message += MSG_WITHOUT_FAMILIES
-    
+
     return message
 
 
-def _save_user_to_context(context: ContextTypes.DEFAULT_TYPE, user_id: int, telegram_id: int) -> None:
+def _save_user_to_context(
+    context: ContextTypes.DEFAULT_TYPE, user_id: int, telegram_id: int
+) -> None:
     """Save user information to context for future use.
-    
+
     Args:
         context: Telegram context object
         user_id: Database user ID
         telegram_id: Telegram user ID
     """
-    context.user_data['user_id'] = user_id
-    context.user_data['telegram_id'] = telegram_id
+    context.user_data["user_id"] = user_id
+    context.user_data["telegram_id"] = telegram_id
 
 
-def _pick_family_scope_for_main_menu(context: ContextTypes.DEFAULT_TYPE, families) -> tuple[str, Optional[int], str, list[int]]:
+def _pick_family_scope_for_main_menu(
+    context: ContextTypes.DEFAULT_TYPE, families
+) -> tuple[str, Optional[int], str, list[int]]:
     """Pick which family scope to show in main menu balance block.
-    
+
     Priority:
     - selected_family_id (if still available)
     - the only family (if exactly one)
     - all families (aggregate)
-    
+
     Returns:
         (scope_kind, family_id, label, family_ids)
     """
     family_ids = [f.id for f in families] if families else []
     selected_id = context.user_data.get("selected_family_id")
-    
+
     if selected_id in family_ids:
         selected_family = next((f for f in families if f.id == selected_id), None)
         label = selected_family.name if selected_family else "Семья"
         return ("single", int(selected_id), label, family_ids)
-    
+
     if len(family_ids) == 1:
         return ("single", int(family_ids[0]), families[0].name, family_ids)
-    
+
     return ("all", None, "Все семьи", family_ids)
 
 
@@ -140,9 +144,11 @@ async def _build_family_balance_block(
     start_of_month = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
     next_month = (start_of_month.replace(day=28) + timedelta(days=4)).replace(day=1)
     end_of_month = next_month - timedelta(microseconds=1)
-    
-    scope_kind, family_id, label, family_ids = _pick_family_scope_for_main_menu(context, families)
-    
+
+    scope_kind, family_id, label, family_ids = _pick_family_scope_for_main_menu(
+        context, families
+    )
+
     if scope_kind == "single" and family_id is not None:
         totals = await crud.get_family_income_expense_totals(
             session,
@@ -157,7 +163,7 @@ async def _build_family_balance_block(
             start_date=start_of_month,
             end_date=end_of_month,
         )
-    
+
     income_total: Decimal = totals.get("income_total", Decimal("0"))
     expense_total: Decimal = totals.get("expense_total", Decimal("0"))
     balance: Decimal = totals.get("balance", income_total - expense_total)
@@ -171,7 +177,7 @@ async def _build_family_balance_block(
     else:
         income_line = f"📈 Доходы: {format_amount(income_total)}"
         expense_line = f"📉 Расходы: {format_amount(expense_total)}"
-    
+
     return (
         "\n\n"
         f"📌 <b>Баланс: {label}</b>\n"
@@ -182,12 +188,10 @@ async def _build_family_balance_block(
 
 
 async def _process_start_command(
-    update: Update,
-    context: ContextTypes.DEFAULT_TYPE,
-    is_callback: bool = False
+    update: Update, context: ContextTypes.DEFAULT_TYPE, is_callback: bool = False
 ) -> None:
     """Process start command logic (shared between command and callback).
-    
+
     Args:
         update: Telegram update object
         context: Telegram context object
@@ -196,41 +200,36 @@ async def _process_start_command(
     if not update.effective_user:
         logger.warning("Received /start command without user")
         return
-    
+
     # Extract user information
     telegram_id, full_name, username = UserDataExtractor.get_user_info(update)
     if not telegram_id:
         logger.warning("Could not extract user info from update")
         return
-    
+
     logger.info(
         f"User {telegram_id} ({username or 'no username'}) "
         f"{'opened start via callback' if is_callback else 'started the bot'}"
     )
-    
+
     # Clear navigation history when returning to start
     NavigationManager.clear_history(context)
-    
+
     async def process_with_session(session) -> None:
         # Get or create user
         user, is_new_user = await _get_or_create_user(
-            session,
-            telegram_id,
-            full_name,
-            username
+            session, telegram_id, full_name, username
         )
-        
+
         # Save user data to context
         _save_user_to_context(context, user.id, telegram_id)
-        
+
         # Get user's families
         families = await crud.get_user_families(session, user.id)
-        
+
         # Build welcome message
         welcome_message = _build_welcome_message(
-            user,
-            families,
-            is_new_user and not is_callback
+            user, families, is_new_user and not is_callback
         )
 
         # Add family balance block (if any family exists)
@@ -239,10 +238,10 @@ async def _process_start_command(
         # Move "quick actions" hint to the very end (right above the buttons)
         if families:
             welcome_message += "\n\n" + MSG_QUICK_ACTIONS_FOOTER
-        
+
         # Get appropriate keyboard
         reply_markup = get_main_menu_keyboard(has_families=bool(families))
-        
+
         # Send or edit message
         if is_callback and update.callback_query:
             await update.callback_query.answer()
@@ -250,7 +249,7 @@ async def _process_start_command(
                 await update.callback_query.edit_message_text(
                     welcome_message,
                     parse_mode=HTML_PARSE_MODE,
-                    reply_markup=reply_markup
+                    reply_markup=reply_markup,
                 )
             except BadRequest as e:
                 # Handle case when message has no text (e.g., document with caption)
@@ -258,16 +257,14 @@ async def _process_start_command(
                     await update.callback_query.message.reply_text(
                         welcome_message,
                         parse_mode=HTML_PARSE_MODE,
-                        reply_markup=reply_markup
+                        reply_markup=reply_markup,
                     )
                 else:
                     raise
             logger.info(f"Edited message to show start menu for user {user.id}")
         elif update.message:
             await update.message.reply_text(
-                welcome_message,
-                parse_mode=HTML_PARSE_MODE,
-                reply_markup=reply_markup
+                welcome_message, parse_mode=HTML_PARSE_MODE, reply_markup=reply_markup
             )
             logger.info(
                 f"Sent welcome message to user {user.id} "
@@ -289,17 +286,15 @@ async def _process_start_command(
 # Command Handlers
 # ============================================================================
 
-async def start_command(
-    update: Update,
-    context: ContextTypes.DEFAULT_TYPE
-) -> None:
+
+async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """Handle the /start command with user registration.
-    
+
     This command:
     - Checks if user exists in database
     - Creates new user if needed
     - Shows welcome message with action buttons
-    
+
     Args:
         update: Telegram update object
         context: Telegram context object
@@ -307,12 +302,9 @@ async def start_command(
     await _process_start_command(update, context, is_callback=False)
 
 
-async def start_callback(
-    update: Update,
-    context: ContextTypes.DEFAULT_TYPE
-) -> None:
+async def start_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """Handle start callback from inline buttons.
-    
+
     Args:
         update: Telegram update object
         context: Telegram context object
@@ -320,31 +312,25 @@ async def start_callback(
     await _process_start_command(update, context, is_callback=True)
 
 
-async def about_command(
-    update: Update,
-    context: ContextTypes.DEFAULT_TYPE
-) -> None:
+async def about_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """Handle the /about command.
-    
+
     Shows information about the bot.
-    
+
     Args:
         update: Telegram update object
         context: Telegram context object
     """
     if not update.message or not update.effective_user:
         return
-    
+
     logger.info(f"User {update.effective_user.id} requested about info")
-    
+
     about_text = (
         "ℹ️ <b>О боте Family Finance Bot</b>\n\n"
-        
         "Семейный финансовый помощник для учёта общих финансов.\n\n"
-        
         "<b>Версия:</b> 1.0.0\n"
         "<b>Разработчик:</b> Family Finance Team\n\n"
-        
         "<b>Возможности:</b>\n"
         "👨‍👩‍👧‍👦 Совместный учёт для всей семьи\n"
         "💵 Расходы и доходы\n"
@@ -354,14 +340,10 @@ async def about_command(
         "📅 Автоматические месячные сводки\n"
         "📄 Экспорт: HTML отчёты\n"
         "⚙️ Валюта, часовой пояс, персонализация\n\n"
-        
         "Спасибо, что используете наш бот! ❤️"
     )
-    
-    await update.message.reply_text(
-        about_text,
-        parse_mode=HTML_PARSE_MODE
-    )
+
+    await update.message.reply_text(about_text, parse_mode=HTML_PARSE_MODE)
 
 
 # ============================================================================

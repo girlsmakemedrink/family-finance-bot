@@ -77,7 +77,9 @@ def _get_operation_presentation(op_type: str) -> tuple[str, str]:
     return EXPENSE_EMOJI, EXPENSE_LABEL
 
 
-async def recent_operations_show(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+async def recent_operations_show(
+    update: Update, context: ContextTypes.DEFAULT_TYPE
+) -> None:
     """Show last recent operations for current user."""
     query = update.callback_query
     if query:
@@ -131,15 +133,19 @@ async def recent_operations_show(update: Update, context: ContextTypes.DEFAULT_T
             if not operations:
                 lines.append("✨ Операций пока нет.")
             else:
-                show_family_name = (single_family_id is None and len(family_ids) > 1)
+                show_family_name = single_family_id is None and len(family_ids) > 1
                 for i, op in enumerate(operations, start=1):
-                    kind_emoji, kind_text = _get_operation_presentation(op.get("op_type"))
+                    kind_emoji, kind_text = _get_operation_presentation(
+                        op.get("op_type")
+                    )
 
                     amount_str = format_amount(op["amount"])
                     dt_str = format_datetime(op["date"])
                     category = f"{op['category_icon']} {op['category_name']}"
 
-                    lines.append(f"{i}. {kind_emoji} <b>{kind_text}</b> — <b>{amount_str}</b>")
+                    lines.append(
+                        f"{i}. {kind_emoji} <b>{kind_text}</b> — <b>{amount_str}</b>"
+                    )
                     lines.append(f"   {html.escape(category)} • {html.escape(dt_str)}")
 
                     if show_family_name:
@@ -147,7 +153,11 @@ async def recent_operations_show(update: Update, context: ContextTypes.DEFAULT_T
 
                     desc = op.get("description")
                     if desc:
-                        safe_desc = html.escape(truncate_text(str(desc), max_length=TRUNCATED_DESCRIPTION_LENGTH))
+                        safe_desc = html.escape(
+                            truncate_text(
+                                str(desc), max_length=TRUNCATED_DESCRIPTION_LENGTH
+                            )
+                        )
                         lines.append(f"   📝 {safe_desc}")
 
                     lines.append("")
@@ -163,7 +173,11 @@ async def recent_operations_show(update: Update, context: ContextTypes.DEFAULT_T
                 parse_mode=HTML_PARSE_MODE,
             )
 
-            logger.info("Shown recent operations to user_id=%s (ops=%s)", user_id, len(operations))
+            logger.info(
+                "Shown recent operations to user_id=%s (ops=%s)",
+                user_id,
+                len(operations),
+            )
             return
         except Exception as e:
             logger.error("Error showing recent operations: %s", e, exc_info=True)
@@ -186,4 +200,3 @@ recent_operations_command_handler = CommandHandler(
     "recent",
     recent_operations_show,
 )
-

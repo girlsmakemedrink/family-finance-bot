@@ -24,12 +24,12 @@ class BotRunner:
         """Initialize the bot runner."""
         self.bot: FamilyFinanceBot = FamilyFinanceBot()
         self.shutdown_event: asyncio.Event = asyncio.Event()
-    
+
     def handle_shutdown(self, signum: int, frame) -> None:
         """Handle shutdown signals (SIGINT, SIGTERM)."""
         logger.info(f"Received signal {signum}, initiating shutdown...")
         self.shutdown_event.set()
-    
+
     async def run(self) -> None:
         """Run the bot with graceful shutdown support."""
         try:
@@ -37,22 +37,21 @@ class BotRunner:
             loop = asyncio.get_running_loop()
             for sig in (signal.SIGINT, signal.SIGTERM):
                 loop.add_signal_handler(
-                    sig,
-                    lambda s=sig: asyncio.create_task(self.shutdown(s))
+                    sig, lambda s=sig: asyncio.create_task(self.shutdown(s))
                 )
-            
+
             # Start the bot
             await self.bot.start()
-            
+
             # Wait for shutdown signal
             await self.shutdown_event.wait()
-            
+
         except Exception as e:
             logger.error(f"Error running bot: {e}", exc_info=True)
             raise
         finally:
             await self.bot.stop()
-    
+
     async def shutdown(self, sig: Optional[int] = None) -> None:
         """Perform graceful shutdown."""
         if sig:
@@ -69,9 +68,9 @@ async def main() -> None:
     logger.info(f"Log level: {settings.LOG_LEVEL}")
     logger.info(f"Database: {settings.DATABASE_URL}")
     logger.info("=" * 50)
-    
+
     runner = BotRunner()
-    
+
     try:
         await runner.run()
     except KeyboardInterrupt:
@@ -89,4 +88,3 @@ if __name__ == "__main__":
     except KeyboardInterrupt:
         logger.info("Bot stopped by user")
         sys.exit(0)
-
