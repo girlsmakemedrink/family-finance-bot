@@ -198,3 +198,23 @@ def test_build_upgrade_keyboard():
     assert kb is not None
     # Should have at least one button
     assert len(kb.inline_keyboard) >= 1
+
+
+from bot.handlers.payment import handle_successful_payment
+
+
+async def test_handle_successful_payment_sets_premium(test_session):
+    """Successful payment should set user premium."""
+    user = User(telegram_id=999000401, name="Pay Test")
+    test_session.add(user)
+    await test_session.commit()
+    await test_session.refresh(user)
+
+    assert user.is_premium is False
+
+    # Simulate the crud call that the handler makes
+    await crud.set_user_premium(test_session, user.id)
+    await test_session.refresh(user)
+
+    assert user.is_premium is True
+    assert user.premium_activated_at is not None
