@@ -148,7 +148,7 @@ async def update_user_settings(
         allowed_fields = {
             'currency', 'timezone', 'date_format',
             'monthly_summary_enabled', 'monthly_summary_time',
-            'expense_notifications_enabled'
+            'expense_notifications_enabled', 'is_premium'
         }
         
         for key, value in settings.items():
@@ -163,6 +163,112 @@ async def update_user_settings(
     except Exception as e:
         logger.error(f"Error updating settings for user {user_id}: {e}")
         raise
+
+
+async def get_monthly_transaction_count(
+    session: AsyncSession,
+    user_id: int,
+) -> int:
+    """Get total number of expenses + incomes for a user in the current month.
+
+    Args:
+        session: Database session
+        user_id: User ID
+
+    Returns:
+        Total transaction count for the current month
+    """
+    from sqlalchemy import func
+
+    now = datetime.utcnow()
+    month_start = datetime(now.year, now.month, 1)
+
+    exp_q = (
+        select(func.count(Expense.id))
+        .where(Expense.user_id == user_id)
+        .where(Expense.created_at >= month_start)
+    )
+    inc_q = (
+        select(func.count(Income.id))
+        .where(Income.user_id == user_id)
+        .where(Income.created_at >= month_start)
+    )
+
+    exp_count = (await session.execute(exp_q)).scalar() or 0
+    inc_count = (await session.execute(inc_q)).scalar() or 0
+    return exp_count + inc_count
+
+
+async def get_custom_category_count(
+    session: AsyncSession,
+    family_id: int,
+) -> int:
+    """Get number of custom (non-default) categories for a family.
+
+    Args:
+        session: Database session
+        family_id: Family ID
+
+    Returns:
+        Count of custom categories for the family
+    """
+    from sqlalchemy import func
+
+    result = await session.execute(
+        select(func.count(Category.id))
+        .where(Category.family_id == family_id)
+        .where(Category.is_default == False)  # noqa: E712
+    )
+    return result.scalar() or 0
+
+
+async def set_user_premium(
+    session: AsyncSession,
+    user_id: int,
+) -> User:
+    """Grant premium status to a user.
+
+    Args:
+        session: Database session
+        user_id: User ID
+
+    Returns:
+        Updated User object
+
+    Raises:
+        ValueError: If user not found
+    """
+    user = await get_user_by_id(session, user_id)
+    if not user:
+        raise ValueError(f"User {user_id} not found")
+    user.is_premium = True
+    user.premium_activated_at = datetime.utcnow()
+    await session.flush()
+    return user
+
+
+async def revoke_user_premium(
+    session: AsyncSession,
+    user_id: int,
+) -> User:
+    """Revoke premium status from a user (keeps the activation timestamp).
+
+    Args:
+        session: Database session
+        user_id: User ID
+
+    Returns:
+        Updated User object
+
+    Raises:
+        ValueError: If user not found
+    """
+    user = await get_user_by_id(session, user_id)
+    if not user:
+        raise ValueError(f"User {user_id} not found")
+    user.is_premium = False
+    await session.flush()
+    return user
 
 
 # ============================================================================
