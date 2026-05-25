@@ -86,6 +86,25 @@ A per-user navigation stack is kept in `context.user_data['nav_history']` (cap 1
 
 Runs as a background asyncio task started from `FamilyFinanceBot.start()`. Wakes hourly (`SCHEDULER_CHECK_INTERVAL_SECONDS = 3600`); on the 1st of the month it iterates users with `monthly_summary_enabled = True`, respects per-user `monthly_summary_time` (hour match) and `last_monthly_summary_sent` (de-dupe), and for each of the user's families sends an HTML monthly report via `html_report_export.export_monthly_report`. Long messages are split with `send_long_message` to stay under `TELEGRAM_MAX_MESSAGE_LENGTH = 4096`.
 
+## Deployment
+
+Production server: `root@46.173.28.74` (SSH credentials in `.env`: `SSH_USER`, `SSH_HOST`, `SSH_PASSWORD`). Bot runs as a systemd service `family-finance-bot`.
+
+**After every push to GitHub**, deploy to the server:
+
+```bash
+ssh root@46.173.28.74   # password from .env SSH_PASSWORD
+cd ~/family_finance_bot
+git pull
+source venv/bin/activate
+alembic upgrade head
+sudo systemctl restart family-finance-bot
+```
+
+If the systemd service file (`setup_systemd.sh`) was modified, run `sudo systemctl setup_systemd.sh` before restarting.
+
+Check bot status: `sudo systemctl status family-finance-bot`. Logs: `journalctl -u family-finance-bot -f`.
+
 ## Conventions
 
 - **Russian UI**: all user-facing strings are Russian. Keep them in `bot/utils/constants.py` so they can be edited in one place.
