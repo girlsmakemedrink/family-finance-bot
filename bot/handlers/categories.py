@@ -29,6 +29,7 @@ from bot.utils.helpers import (
     safe_html,
 )
 from bot.utils.keyboards import add_navigation_buttons, get_home_button
+from bot.utils.premium import check_category_limit, build_upgrade_keyboard
 
 logger = logging.getLogger(__name__)
 
@@ -768,7 +769,23 @@ async def add_category_confirm(update: Update, context: ContextTypes.DEFAULT_TYP
     await query.answer()
     
     cat_data = CategoryData.from_context(context, "add_cat")
-    
+
+    # Check category limit for free users
+    user_id = await get_user_id(update, context)
+    if user_id:
+        async def check_cat_limit(session):
+            user = await crud.get_user_by_telegram_id(session, user_id)
+            if not user:
+                return None
+            return await check_category_limit(session, user, cat_data.family_id)
+
+        limit_msg = await handle_db_operation(check_cat_limit, "Error checking category limit")
+        if limit_msg:
+            keyboard = build_upgrade_keyboard()
+            await safe_edit_message(query, limit_msg, parse_mode=HTML_PARSE_MODE, reply_markup=keyboard)
+            cat_data.clear_from_context(context, "add_cat")
+            return ConversationHandler.END
+
     async def create_category(session):
         category = await crud.create_category(
             session,
