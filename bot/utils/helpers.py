@@ -233,8 +233,10 @@ async def handle_db_operation(operation, error_message: str):
                         for key in obj.__dict__.keys():
                             getattr(obj, key, None)
                 result = result_list
+            await session.commit()
         except Exception as e:
             logger.error(f"{error_message}: {e}", exc_info=True)
+            await session.rollback()
             result = None
         finally:
             break
