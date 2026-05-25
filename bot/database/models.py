@@ -72,7 +72,11 @@ class User(Base):
     monthly_summary_time: Mapped[Optional[str]] = mapped_column(String(5), nullable=True)  # Format: HH:MM (when to send on 1st day)
     last_monthly_summary_sent: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)  # Date when last monthly summary was sent
     expense_notifications_enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)  # Receive notifications when family members add expenses
-    
+
+    # Premium
+    is_premium: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    premium_activated_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+
     # Relationships
     family_memberships: Mapped[list["FamilyMember"]] = relationship(
         "FamilyMember", 
