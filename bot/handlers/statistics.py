@@ -19,6 +19,9 @@ from bot.database import crud, get_db
 from bot.utils.constants import (
     ERROR_USER_NOT_REGISTERED,
     HTML_PARSE_MODE,
+    MSG_PREMIUM_UPGRADE,
+    MSG_STATS_PREMIUM_ONLY,
+    PREMIUM_STARS_PRICE,
     TELEGRAM_MAX_MESSAGE_LENGTH,
 )
 from bot.utils.formatters import format_amount, format_date, format_month_year
@@ -33,6 +36,7 @@ from bot.utils.helpers import (
     split_text_by_lines,
 )
 from bot.utils.keyboards import add_navigation_buttons, get_back_button, get_home_button
+from bot.utils.premium import build_upgrade_keyboard
 
 logger = logging.getLogger(__name__)
 
@@ -692,30 +696,57 @@ async def stats_select_period_type(update: Update, context: ContextTypes.DEFAULT
         return await crud.get_available_periods(session, entity_id, is_family=is_family)
     
     periods_data = await handle_db_operation(get_periods, "Error getting available periods")
-    
+
     if not periods_data:
         await show_home_error(query, ErrorMessage.STATS_ERROR)
         return ConversationHandler.END
-    
+
+    # Check premium status
+    async def check_premium(session):
+        user_obj = await crud.get_user_by_telegram_id(session, user_id)
+        return user_obj.is_premium if user_obj else False
+
+    is_premium = await handle_db_operation(check_premium, "Error checking premium") or False
+
+    # Restrict history to current month/year for free users
+    if not is_premium and period_type == PeriodType.MONTH:
+        now = datetime.utcnow()
+        months = [(y, m, c) for y, m, c in periods_data['months'] if y == now.year and m == now.month]
+        periods_data['months'] = months
+    elif not is_premium and period_type == PeriodType.YEAR:
+        now = datetime.utcnow()
+        years = [(y, c) for y, c in periods_data['years'] if y == now.year]
+        periods_data['years'] = years
+
     if period_type == PeriodType.MONTH:
         months = periods_data['months']
         if not months:
-            await show_home_error(query, ErrorMessage.NO_PERIODS)
+            if not is_premium:
+                text = MSG_STATS_PREMIUM_ONLY + MSG_PREMIUM_UPGRADE.format(price=PREMIUM_STARS_PRICE)
+                keyboard = build_upgrade_keyboard()
+                await query.edit_message_text(text, parse_mode=HTML_PARSE_MODE, reply_markup=keyboard)
+            else:
+                await show_home_error(query, ErrorMessage.NO_PERIODS)
             return ConversationHandler.END
-        
+
         message_text = f"{Emoji.CALENDAR} Выберите месяц для просмотра статистики:"
         keyboard = KeyboardBuilder.build_month_selection_keyboard(months, context)
         await query.edit_message_text(message_text, reply_markup=keyboard)
     else:
         years = periods_data['years']
         if not years:
-            await show_home_error(query, ErrorMessage.NO_PERIODS)
+            if not is_premium:
+                text = MSG_STATS_PREMIUM_ONLY + MSG_PREMIUM_UPGRADE.format(price=PREMIUM_STARS_PRICE)
+                keyboard = build_upgrade_keyboard()
+                await query.edit_message_text(text, parse_mode=HTML_PARSE_MODE, reply_markup=keyboard)
+            else:
+                await show_home_error(query, ErrorMessage.NO_PERIODS)
             return ConversationHandler.END
-        
+
         message_text = f"{Emoji.CALENDAR} Выберите год для просмотра статистики:"
         keyboard = KeyboardBuilder.build_year_selection_keyboard(years, context)
         await query.edit_message_text(message_text, reply_markup=keyboard)
-    
+
     return ConversationState.SELECT_PERIOD
 
 
