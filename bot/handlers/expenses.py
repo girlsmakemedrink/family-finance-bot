@@ -994,7 +994,7 @@ async def create_category_name_received(update: Update, context: ContextTypes.DE
     keyboard = KeyboardBuilder._with_navigation(keyboard, context, current_state="create_category_emoji")
     
     message = (
-        f"{Emoji.SUCCESS} Название: <b>{name}</b>\n\n"
+        f"{Emoji.SUCCESS} Название: <b>{safe_html(name)}</b>\n\n"
         "Теперь выберите иконку для категории из списка ниже "
         "или отправьте свою (любой эмодзи):"
     )
@@ -1039,7 +1039,6 @@ async def create_category_emoji_received(update: Update, context: ContextTypes.D
             family_id=expense_data.family_id,
             category_type=CategoryTypeEnum.EXPENSE
         )
-        await session.commit()
         return category
     
     category = await handle_db_operation(create_category, "Error creating category")
