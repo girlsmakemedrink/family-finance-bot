@@ -45,6 +45,7 @@ from bot.utils.helpers import (
     safe_html,
 )
 from bot.utils.keyboards import add_navigation_buttons, get_add_another_keyboard, get_home_button
+from bot.utils.premium import check_transaction_limit, build_upgrade_keyboard
 
 logger = logging.getLogger(__name__)
 
@@ -782,10 +783,23 @@ async def add_expense_start(update: Update, context: ContextTypes.DEFAULT_TYPE) 
         keyboard = get_home_button()
         await send_or_edit_message(update, ErrorMessage.NOT_REGISTERED, reply_markup=keyboard)
         return ConversationHandler.END
-    
+
+    # Check transaction limit for free users
+    async def check_limit(session):
+        user = await crud.get_user_by_telegram_id(session, user_id)
+        if not user:
+            return None
+        return await check_transaction_limit(session, user)
+
+    limit_msg = await handle_db_operation(check_limit, "Error checking transaction limit")
+    if limit_msg:
+        keyboard = build_upgrade_keyboard()
+        await send_or_edit_message(update, limit_msg, reply_markup=keyboard, parse_mode=HTML_PARSE_MODE)
+        return ConversationHandler.END
+
     async def get_families(session):
         return await crud.get_user_families(session, user_id)
-    
+
     families = await handle_db_operation(get_families, "Error starting expense adding")
     
     if families is None:
