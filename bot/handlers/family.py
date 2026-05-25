@@ -53,6 +53,7 @@ from bot.utils.message_utils import (
     ValidationHelper,
     format_families_list,
 )
+from bot.utils.premium import check_family_limit, build_upgrade_keyboard
 
 logger = logging.getLogger(__name__)
 
@@ -286,7 +287,17 @@ async def create_family_start(
     user_id = await _get_user_id_or_error(update, context)
     if not user_id:
         return ConversationHandler.END
-    
+
+    # Check family limit for free users
+    async for session in get_db():
+        user = await crud.get_user_by_telegram_id(session, user_id)
+        if user:
+            limit_msg = await check_family_limit(session, user)
+            if limit_msg:
+                keyboard = build_upgrade_keyboard()
+                await MsgHandler.send_or_edit(update, limit_msg, reply_markup=keyboard, parse_mode=HTML_PARSE_MODE)
+                return ConversationHandler.END
+
     message_text = _create_family_start_message()
     reply_markup = _navigation_markup(context, current_state="create_family")
     
