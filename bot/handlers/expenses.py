@@ -42,6 +42,7 @@ from bot.utils.helpers import (
     get_user_id,
     handle_db_operation as shared_handle_db_operation,
     notify_expense_to_family,
+    safe_html,
 )
 from bot.utils.keyboards import add_navigation_buttons, get_add_another_keyboard, get_home_button
 
@@ -426,16 +427,15 @@ async def create_expense_and_load_related_data(
             user_id=user_id,
             family_id=expense_data.family_id,
             category_id=expense_data.category_id,
-            amount=float(expense_data.amount),
+            amount=expense_data.amount,
             description=description,
         )
-        await session.commit()
 
         user = await crud.get_user_by_id(session, user_id)
         category = await crud.get_category_by_id(session, expense_data.category_id)
         family_members = await crud.get_family_members(session, expense_data.family_id)
 
-        await notify_expense_to_family(session, context.bot, expense, family_members)
+        await notify_expense_to_family(context.bot, expense, family_members)
         return expense, user, category
 
     return await handle_db_operation(create_expense_operation, "Error creating expense")
@@ -466,17 +466,17 @@ class MessageBuilder:
         """Build message for category selection."""
         return (
             f"{Emoji.MONEY} <b>Добавление расхода</b>\n"
-            f"{Emoji.FAMILY} Семья: <b>{family_name}</b>\n\n"
+            f"{Emoji.FAMILY} Семья: <b>{safe_html(family_name)}</b>\n\n"
             f"{Emoji.CATEGORY} Выберите категорию расхода:"
         )
-    
+
     @staticmethod
     def build_amount_input_message(family_name: str, category_name: str) -> str:
         """Build message for amount input."""
         return (
             f"{Emoji.MONEY} <b>Добавление расхода</b>\n"
-            f"{Emoji.FAMILY} Семья: <b>{family_name}</b>\n"
-            f"{Emoji.CATEGORY} Категория: <b>{category_name}</b>\n\n"
+            f"{Emoji.FAMILY} Семья: <b>{safe_html(family_name)}</b>\n"
+            f"{Emoji.CATEGORY} Категория: <b>{safe_html(category_name)}</b>\n\n"
             f"{Emoji.MONEY} Введите сумму расхода:\n\n"
             "💡 <b>Примеры:</b>\n"
             "• 100\n"
@@ -494,8 +494,8 @@ class MessageBuilder:
         """Build message for description input."""
         return (
             f"{Emoji.MONEY} <b>Добавление расхода</b>\n"
-            f"{Emoji.FAMILY} Семья: <b>{expense_data.family_name}</b>\n"
-            f"{Emoji.CATEGORY} Категория: <b>{expense_data.category_name}</b>\n"
+            f"{Emoji.FAMILY} Семья: <b>{safe_html(expense_data.family_name)}</b>\n"
+            f"{Emoji.CATEGORY} Категория: <b>{safe_html(expense_data.category_name)}</b>\n"
             f"{Emoji.MONEY} Сумма: <b>{format_amount(expense_data.amount)}</b>\n\n"
             f"{Emoji.DESCRIPTION} Введите описание расхода (опционально):\n\n"
             "💡 <b>Примеры:</b>\n"
@@ -511,28 +511,28 @@ class MessageBuilder:
         date_str = expense.date.strftime('%d.%m.%Y %H:%M')
         message = (
             f"{Emoji.SUCCESS} <b>Расход успешно добавлен!</b>\n\n"
-            f"{Emoji.FAMILY} <b>Семья:</b> {expense_data.family_name}\n"
-            f"{Emoji.CATEGORY} <b>Категория:</b> {expense_data.category_name}\n"
+            f"{Emoji.FAMILY} <b>Семья:</b> {safe_html(expense_data.family_name)}\n"
+            f"{Emoji.CATEGORY} <b>Категория:</b> {safe_html(expense_data.category_name)}\n"
             f"{Emoji.MONEY} <b>Сумма:</b> {format_amount(expense.amount)}\n"
         )
         
         if expense_data.description:
-            message += f"{Emoji.DESCRIPTION} <b>Описание:</b> {expense_data.description}\n"
-        
+            message += f"{Emoji.DESCRIPTION} <b>Описание:</b> {safe_html(expense_data.description)}\n"
+
         message += (
             f"{Emoji.CALENDAR} <b>Дата:</b> {date_str}\n"
-            f"{Emoji.USER} <b>Добавил:</b> {user.name}\n\n"
+            f"{Emoji.USER} <b>Добавил:</b> {safe_html(user.name)}\n\n"
             "🎉 Расход зафиксирован!"
         )
-        
+
         return message
-    
+
     @staticmethod
     def build_period_selection_message(family_name: str, title: str) -> str:
         """Build message for period selection."""
         return (
             f"{title}\n"
-            f"{Emoji.FAMILY} Семья: <b>{family_name}</b>\n\n"
+            f"{Emoji.FAMILY} Семья: <b>{safe_html(family_name)}</b>\n\n"
             f"{Emoji.CALENDAR} Выберите период для просмотра:"
         )
     
@@ -541,7 +541,7 @@ class MessageBuilder:
         """Build message when no expenses found."""
         return (
             f"{title}\n"
-            f"{Emoji.FAMILY} Семья: <b>{family_name}</b>\n"
+            f"{Emoji.FAMILY} Семья: <b>{safe_html(family_name)}</b>\n"
             f"{Emoji.CALENDAR} Период: <b>{period_name}</b>\n\n"
             f"{Emoji.EMPTY} <b>Расходов не найдено</b>\n\n"
             f"{prompt}"
@@ -916,7 +916,7 @@ async def create_category_during_expense_start(update: Update, context: ContextT
     
     message = (
         f"{Emoji.PLUS} <b>Создание новой категории</b>\n"
-        f"{Emoji.FAMILY} Семья: <b>{expense_data.family_name}</b>\n\n"
+        f"{Emoji.FAMILY} Семья: <b>{safe_html(expense_data.family_name)}</b>\n\n"
         "Введите название новой категории (например: 'Рестораны', 'Такси', 'Спорт'):"
     )
     keyboard = KeyboardBuilder._with_navigation([], context, current_state="create_category_name")
@@ -968,7 +968,7 @@ async def create_category_name_received(update: Update, context: ContextTypes.DE
     
     if exists:
         await update.message.reply_text(
-            f"{Emoji.ERROR} Категория с названием '{name}' уже существует.\nВведите другое название:"
+            f"{Emoji.ERROR} Категория с названием '{safe_html(name)}' уже существует.\nВведите другое название:"
         )
         return ConversationState.CREATE_CATEGORY_NAME
     
@@ -1460,7 +1460,7 @@ async def display_expenses_page(update: Update, context: ContextTypes.DEFAULT_TY
         
         message = (
             f"{Emoji.STATS} <b>Мои расходы</b>\n"
-            f"{Emoji.FAMILY} Семья: <b>{view_data.family_name}</b>\n"
+            f"{Emoji.FAMILY} Семья: <b>{safe_html(view_data.family_name)}</b>\n"
             f"{Emoji.CALENDAR} Период: <b>{period_name}</b>\n\n"
         )
         
@@ -1612,7 +1612,7 @@ async def pagination_handler(update: Update, context: ContextTypes.DEFAULT_TYPE)
             filename=filename,
             caption=(
                 f"{Emoji.CHECK} <b>Отчет успешно создан!</b>\n\n"
-                f"{Emoji.FAMILY} Семья: {view_data.family_name}\n"
+                f"{Emoji.FAMILY} Семья: {safe_html(view_data.family_name)}\n"
                 f"{Emoji.CALENDAR} Период: {period_name}\n\n"
                 f"📊 Откройте файл в браузере для просмотра красиво оформленного отчета"
             ),
@@ -1823,7 +1823,7 @@ async def display_family_expenses_page(update: Update, context: ContextTypes.DEF
     # Build message header
     message = (
         f"{Emoji.STATS} <b>Расходы семьи</b>\n"
-        f"{Emoji.FAMILY} Семья: <b>{view_data.family_name}</b>\n"
+        f"{Emoji.FAMILY} Семья: <b>{safe_html(view_data.family_name)}</b>\n"
         f"{Emoji.CALENDAR} Период: <b>{period_name}</b>\n\n"
     )
     
@@ -1840,9 +1840,9 @@ async def display_family_expenses_page(update: Update, context: ContextTypes.DEF
         # Display based on grouping
         if view_data.grouping == Grouping.BY_USER and by_user_data:
             for user_id_key, user_data in by_user_data.items():
-                message += f"{Emoji.USER} <b>{user_data['name']}</b> - {format_amount(user_data['amount'])}\n\n"
+                message += f"{Emoji.USER} <b>{safe_html(user_data['name'])}</b> - {format_amount(user_data['amount'])}\n\n"
                 for exp in user_data['expenses'][:5]:
-                    message += f"  {exp.category.name} - {format_amount(exp.amount)}\n"
+                    message += f"  {safe_html(exp.category.name)} - {format_amount(exp.amount)}\n"
                     message += f"  {Emoji.CALENDAR} {format_date(exp.date)}\n\n"
                 
                 if len(user_data['expenses']) > 5:
@@ -1850,9 +1850,9 @@ async def display_family_expenses_page(update: Update, context: ContextTypes.DEF
         
         elif view_data.grouping == Grouping.BY_CATEGORY and by_category_data:
             for cat_id, cat_data in by_category_data.items():
-                message += f"{cat_data['icon']} <b>{cat_data['name']}</b> - {format_amount(cat_data['amount'])}\n\n"
+                message += f"{cat_data['icon']} <b>{safe_html(cat_data['name'])}</b> - {format_amount(cat_data['amount'])}\n\n"
                 for exp in cat_data['expenses'][:5]:
-                    message += f"  {Emoji.USER} {exp.user.name} - {format_amount(exp.amount)}\n"
+                    message += f"  {Emoji.USER} {safe_html(exp.user.name)} - {format_amount(exp.amount)}\n"
                     message += f"  {Emoji.CALENDAR} {format_date(exp.date)}\n\n"
                 
                 if len(cat_data['expenses']) > 5:
@@ -2016,7 +2016,7 @@ async def family_pagination_handler(update: Update, context: ContextTypes.DEFAUL
             filename=filename,
             caption=(
                 f"{Emoji.CHECK} <b>Отчет успешно создан!</b>\n\n"
-                f"{Emoji.FAMILY} Семья: {view_data.family_name}\n"
+                f"{Emoji.FAMILY} Семья: {safe_html(view_data.family_name)}\n"
                 f"{Emoji.CALENDAR} Период: {period_name}\n\n"
                 f"📊 Откройте файл в браузере для просмотра красиво оформленного отчета"
             ),

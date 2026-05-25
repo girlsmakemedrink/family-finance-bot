@@ -1,6 +1,7 @@
 """Category management handlers with improved architecture."""
 
 import logging
+import re
 from dataclasses import dataclass
 from enum import IntEnum
 from typing import Optional, List
@@ -25,6 +26,7 @@ from bot.utils.helpers import (
     get_user_id,
     handle_db_operation as shared_handle_db_operation,
     safe_edit_message,
+    safe_html,
 )
 from bot.utils.keyboards import add_navigation_buttons, get_home_button
 
@@ -105,6 +107,36 @@ class Emoji:
     STAR = "⭐"
     PIN = "📌"
     NOTE = "📝"
+
+    @classmethod
+    def get_all_common_emojis(cls) -> List[str]:
+        """Return common emojis for category icon selection."""
+        return [
+            "🍔", "🛒", "🏠", "🚗", "⛽", "💊", "👕", "🎬", "📚", "🎮",
+            "✈️", "🎁", "💇", "🐾", "👶", "📱", "💡", "🏋️", "🍕", "☕",
+            "🎓", "🏥", "🔧", "🎵", "💼", "🏦", "📦", "🧹", "🌐", "❓",
+        ]
+
+
+_EMOJI_RE = re.compile(
+    "[\U0001F600-\U0001F64F"
+    "\U0001F300-\U0001F5FF"
+    "\U0001F680-\U0001F6FF"
+    "\U0001F1E0-\U0001F1FF"
+    "\U00002702-\U000027B0"
+    "\U000024C2-\U0001F251"
+    "\U0001F900-\U0001F9FF"
+    "\U0001FA00-\U0001FA6F"
+    "\U0001FA70-\U0001FAFF"
+    "\U00002600-\U000026FF"
+    "\U0000FE0F"
+    "]"
+)
+
+
+def validate_emoji(text: str) -> bool:
+    """Check if text contains at least one emoji character."""
+    return bool(_EMOJI_RE.search(text))
 
 
 class ErrorMessage:
@@ -274,30 +306,30 @@ class MessageBuilder:
         income_custom: List
     ) -> str:
         """Build message showing categories by type."""
-        message = f"{Emoji.TAG} <b>Категории семьи '{family_name}'</b>\n\n"
+        message = f"{Emoji.TAG} <b>Категории семьи '{safe_html(family_name)}'</b>\n\n"
         
         message += "<b>💸 Расходы:</b>\n"
         if expense_default:
             message += f"{Emoji.PIN} Стандартные:\n"
             for cat in expense_default:
-                message += f"• {cat.name}\n"
+                message += f"• {safe_html(cat.name)}\n"
         if expense_custom:
             message += f"{Emoji.STAR} Ваши:\n"
             for cat in expense_custom:
-                message += f"• {cat.name}\n"
+                message += f"• {safe_html(cat.name)}\n"
         if not expense_default and not expense_custom:
             message += "• Нет категорий расходов\n"
         message += "\n"
-        
+
         message += "<b>💹 Доходы:</b>\n"
         if income_default:
             message += f"{Emoji.PIN} Стандартные:\n"
             for cat in income_default:
-                message += f"• {cat.name}\n"
+                message += f"• {safe_html(cat.name)}\n"
         if income_custom:
             message += f"{Emoji.STAR} Ваши:\n"
             for cat in income_custom:
-                message += f"• {cat.name}\n"
+                message += f"• {safe_html(cat.name)}\n"
         if not income_default and not income_custom:
             message += "• Нет категорий доходов\n"
         message += "\n"
@@ -320,7 +352,7 @@ class MessageBuilder:
         type_label = "расходов" if category_type == CategoryTypeEnum.EXPENSE else "доходов"
         return (
             f"{Emoji.NOTE} <b>Подтверждение</b>\n\n"
-            f"Категория {type_label}: <b>{name}</b>\n\n"
+            f"Категория {type_label}: <b>{safe_html(name)}</b>\n\n"
             "Создать категорию?"
         )
     
@@ -330,7 +362,7 @@ class MessageBuilder:
         type_label = "расходов" if category_type == CategoryTypeEnum.EXPENSE else "доходов"
         return (
             f"{Emoji.SUCCESS} <b>Категория создана!</b>\n\n"
-            f"{type_label.capitalize()}: <b>{name}</b>\n\n"
+            f"{type_label.capitalize()}: <b>{safe_html(name)}</b>\n\n"
             "Теперь вы можете использовать эту категорию при добавлении операций."
         )
     
@@ -347,14 +379,14 @@ class MessageBuilder:
     def build_edit_enter_name_prompt(name: str) -> str:
         """Build prompt for entering new category name."""
         return (
-            f"{Emoji.EDIT} <b>Редактирование: {name}</b>\n\n"
+            f"{Emoji.EDIT} <b>Редактирование: {safe_html(name)}</b>\n\n"
             "Введите новое название категории:"
         )
     
     @staticmethod
     def build_category_updated_message(name: str) -> str:
         """Build success message after category update."""
-        return f"{Emoji.SUCCESS} Название категории изменено на:\n<b>{name}</b>"
+        return f"{Emoji.SUCCESS} Название категории изменено на:\n<b>{safe_html(name)}</b>"
     
     @staticmethod
     def build_delete_category_list_prompt() -> str:
@@ -371,7 +403,7 @@ class MessageBuilder:
         total_count = expense_count + income_count
         return (
             f"{Emoji.WARNING} <b>Внимание!</b>\n\n"
-            f"В категории '{name}' есть {total_count} операци(й).\n"
+            f"В категории '{safe_html(name)}' есть {total_count} операци(й).\n"
             f"Расходы: {expense_count}, доходы: {income_count}\n\n"
             "Что вы хотите сделать?"
         )
@@ -382,7 +414,7 @@ class MessageBuilder:
         return (
             f"{Emoji.DELETE} <b>Удаление категории</b>\n\n"
             f"Вы уверены, что хотите удалить категорию?\n\n"
-            f"<b>{name}</b>\n\n"
+            f"<b>{safe_html(name)}</b>\n\n"
             "В этой категории нет операций."
         )
     
@@ -397,8 +429,8 @@ class MessageBuilder:
         total_count = expense_count + income_count
         return (
             f"{Emoji.DELETE} <b>Подтверждение удаления</b>\n\n"
-            f"Удалить: <b>{from_name}</b>\n"
-            f"Переместить {total_count} операци(й) в: <b>{to_name}</b>\n"
+            f"Удалить: <b>{safe_html(from_name)}</b>\n"
+            f"Переместить {total_count} операци(й) в: <b>{safe_html(to_name)}</b>\n"
             f"Расходы: {expense_count}, доходы: {income_count}\n\n"
             "Подтвердите удаление:"
         )
@@ -413,14 +445,14 @@ class MessageBuilder:
         target_name: str = ""
     ) -> str:
         """Build success message after category deletion."""
-        message = f"{Emoji.SUCCESS} <b>Категория удалена!</b>\n\n{name}"
-        
+        message = f"{Emoji.SUCCESS} <b>Категория удалена!</b>\n\n{safe_html(name)}"
+
         moved_total = moved_expense_count + moved_income_count
         deleted_total = deleted_expense_count + deleted_income_count
-        
+
         if moved_total > 0:
             message += (
-                f"\n\nПеремещено в {target_name}: {moved_total} операци(й)"
+                f"\n\nПеремещено в {safe_html(target_name)}: {moved_total} операци(й)"
                 f"\nРасходы: {moved_expense_count}, доходы: {moved_income_count}"
             )
         elif deleted_total > 0:
@@ -736,7 +768,6 @@ async def add_category_confirm(update: Update, context: ContextTypes.DEFAULT_TYP
             family_id=cat_data.family_id,
             category_type=cat_data.category_type
         )
-        await session.commit()
         return category
     
     category = await handle_db_operation(create_category, "Error creating category")
@@ -879,7 +910,6 @@ async def edit_category_name(update: Update, context: ContextTypes.DEFAULT_TYPE)
             return None, "exists"
         
         category = await crud.update_category(session, cat_data.category_id, name=name)
-        await session.commit()
         return category, None
     
     result = await handle_db_operation(check_and_update, "Error updating category name")
@@ -1060,7 +1090,7 @@ async def delete_category_choose_move(update: Update, context: ContextTypes.DEFA
     
     message = (
         f"{Emoji.WARNING} <b>Переместить операции</b>\n\n"
-        f"В категории '{category.name}' есть {total_count} операци(й).\n"
+        f"В категории '{safe_html(category.name)}' есть {total_count} операци(й).\n"
         f"Расходы: {expense_count}, доходы: {income_count}\n\n"
         "Выберите категорию, в которую переместить эти операции:"
     )
@@ -1182,7 +1212,6 @@ async def delete_category_confirm(update: Update, context: ContextTypes.DEFAULT_
             deleted_income_count = await crud.delete_category_incomes(session, cat_data.category_id)
         
         await crud.delete_category(session, cat_data.category_id)
-        await session.commit()
         
         return (
             category_name,

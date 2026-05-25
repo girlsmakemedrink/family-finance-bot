@@ -27,6 +27,7 @@ from bot.utils.helpers import (
     extract_id_from_callback as shared_extract_id_from_callback,
     get_user_id,
     handle_db_operation as shared_handle_db_operation,
+    safe_html,
 )
 from bot.utils.keyboards import get_home_button
 
@@ -279,14 +280,14 @@ class MessageBuilder:
         """Build message for template menu."""
         message = (
             f"{Emoji.QUICK} <b>Быстрые расходы</b>\n"
-            f"{Emoji.FAMILY} Семья: <b>{family_name}</b>\n\n"
+            f"{Emoji.FAMILY} Семья: <b>{safe_html(family_name)}</b>\n\n"
         )
-        
+
         if templates:
             message += "Ваши шаблоны:\n\n"
             for template in templates:
                 message += (
-                    f"• <b>{template.name}</b> ({template.category.name})\n"
+                    f"• <b>{safe_html(template.name)}</b> ({safe_html(template.category.name)})\n"
                     f"{Emoji.MONEY} {format_amount(template.amount)}\n\n"
                 )
         else:
@@ -299,12 +300,12 @@ class MessageBuilder:
         """Build message for expense creation confirmation."""
         message = (
             f"{Emoji.SUCCESS} <b>Расход добавлен!</b>\n\n"
-            f"<b>{template.category.name}</b>\n"
+            f"<b>{safe_html(template.category.name)}</b>\n"
             f"{Emoji.MONEY} Сумма: <b>{format_amount(expense.amount)}</b>\n"
         )
         
         if expense.description:
-            message += f"{Emoji.NOTE} Описание: {expense.description}\n"
+            message += f"{Emoji.NOTE} Описание: {safe_html(expense.description)}\n"
         
         return message
     
@@ -313,7 +314,7 @@ class MessageBuilder:
         """Build message for category selection."""
         return (
             f"{Emoji.PLUS} <b>Создание шаблона</b>\n"
-            f"{Emoji.FAMILY} Семья: <b>{family_name}</b>\n\n"
+            f"{Emoji.FAMILY} Семья: <b>{safe_html(family_name)}</b>\n\n"
             "Выберите категорию:"
         )
     
@@ -322,7 +323,7 @@ class MessageBuilder:
         """Build message for amount input."""
         return (
             f"{Emoji.PLUS} <b>Создание шаблона</b>\n"
-            f"{Emoji.FAMILY} Семья: <b>{family_name}</b>\n\n"
+            f"{Emoji.FAMILY} Семья: <b>{safe_html(family_name)}</b>\n\n"
             "Введите сумму расхода:"
         )
     
@@ -331,7 +332,7 @@ class MessageBuilder:
         """Build message for name input."""
         return (
             f"{Emoji.PLUS} <b>Создание шаблона</b>\n"
-            f"{Emoji.FAMILY} Семья: <b>{family_name}</b>\n"
+            f"{Emoji.FAMILY} Семья: <b>{safe_html(family_name)}</b>\n"
             f"{Emoji.MONEY} Сумма: <b>{format_amount(amount)}</b>\n\n"
             "Введите название шаблона (например: 'Обед в кафе'):"
         )
@@ -341,8 +342,8 @@ class MessageBuilder:
         """Build message for description input."""
         return (
             f"{Emoji.PLUS} <b>Создание шаблона</b>\n"
-            f"{Emoji.FAMILY} Семья: <b>{family_name}</b>\n"
-            f"{Emoji.NOTE} Название: <b>{name}</b>\n"
+            f"{Emoji.FAMILY} Семья: <b>{safe_html(family_name)}</b>\n"
+            f"{Emoji.NOTE} Название: <b>{safe_html(name)}</b>\n"
             f"{Emoji.MONEY} Сумма: <b>{format_amount(amount)}</b>\n\n"
             "Введите описание (необязательно) или нажмите Пропустить:"
         )
@@ -352,13 +353,13 @@ class MessageBuilder:
         """Build message for template creation confirmation."""
         message = (
             f"{Emoji.SUCCESS} <b>Шаблон создан!</b>\n\n"
-            f"{Emoji.NOTE} {template.name}\n"
-            f"Категория: {template.category.name}\n"
+            f"{Emoji.NOTE} {safe_html(template.name)}\n"
+            f"Категория: {safe_html(template.category.name)}\n"
             f"{Emoji.MONEY} {format_amount(template.amount)}\n"
         )
         
         if template.description:
-            message += f"\n{Emoji.SPEECH} {template.description}\n"
+            message += f"\n{Emoji.SPEECH} {safe_html(template.description)}\n"
         
         return message
     
@@ -367,7 +368,7 @@ class MessageBuilder:
         """Build message for template deletion menu."""
         return (
             f"{Emoji.DELETE} <b>Удаление шаблона</b>\n"
-            f"{Emoji.FAMILY} Семья: <b>{family_name}</b>\n\n"
+            f"{Emoji.FAMILY} Семья: <b>{safe_html(family_name)}</b>\n\n"
             "Выберите шаблон для удаления:"
         )
 

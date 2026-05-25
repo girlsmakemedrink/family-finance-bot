@@ -106,18 +106,23 @@ def rate_limit_decorator(func):
             pass
     """
     async def wrapper(update, context):
+        if not update.effective_user:
+            return await func(update, context)
+
         user_id = update.effective_user.id
         limiter = get_rate_limiter()
-        
+
         is_allowed, wait_time = limiter.is_allowed(user_id)
-        
+
         if not is_allowed:
-            await update.message.reply_text(
-                f"⏳ Вы отправляете команды слишком часто. "
-                f"Пожалуйста, подождите {wait_time} секунд."
-            )
+            msg = update.effective_message
+            if msg:
+                await msg.reply_text(
+                    f"⏳ Вы отправляете команды слишком часто. "
+                    f"Пожалуйста, подождите {wait_time} секунд."
+                )
             return
-        
+
         return await func(update, context)
     
     return wrapper

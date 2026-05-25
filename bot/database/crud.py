@@ -147,7 +147,8 @@ async def update_user_settings(
         # Update allowed settings
         allowed_fields = {
             'currency', 'timezone', 'date_format',
-            'monthly_summary_enabled', 'monthly_summary_time'
+            'monthly_summary_enabled', 'monthly_summary_time',
+            'expense_notifications_enabled'
         }
         
         for key, value in settings.items():
@@ -1040,9 +1041,10 @@ async def category_name_exists(
         True if name exists, False otherwise
     """
     try:
+        from sqlalchemy import or_
         query = select(Category).where(
             Category.name == name,
-            Category.family_id == family_id
+            or_(Category.family_id == family_id, Category.family_id.is_(None))
         )
         if category_type:
             query = query.where(Category.category_type == category_type)
@@ -2105,22 +2107,21 @@ def calculate_date_range(period: str) -> tuple[Optional[datetime], Optional[date
     """
     from datetime import timedelta
     
-    now = datetime.now()
-    
+    # Models store UTC timestamps, so use UTC here too
+    now = datetime.utcnow()
+
     if period == "today":
         start_of_day = now.replace(hour=0, minute=0, second=0, microsecond=0)
         end_of_day = now.replace(hour=23, minute=59, second=59, microsecond=999999)
         return (start_of_day, end_of_day)
-    
+
     elif period == "week":
-        # Start from Monday of current week
         start_of_week = now - timedelta(days=now.weekday())
         start_of_week = start_of_week.replace(hour=0, minute=0, second=0, microsecond=0)
         end_of_week = now.replace(hour=23, minute=59, second=59, microsecond=999999)
         return (start_of_week, end_of_week)
-    
+
     elif period == "month":
-        # Start from first day of current month
         start_of_month = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
         end_of_month = now.replace(hour=23, minute=59, second=59, microsecond=999999)
         return (start_of_month, end_of_month)

@@ -38,6 +38,7 @@ from bot.utils.helpers import (
     end_conversation_and_route,
     extract_id_from_callback,
     get_user_id,
+    safe_html,
 )
 from bot.utils.formatters import format_amount
 from bot.utils.keyboards import (
@@ -117,7 +118,7 @@ def _create_family_success_message(family: Family) -> str:
         Formatted success message
     """
     return (
-        f"✅ <b>Семья '{family.name}' успешно создана!</b>\n\n"
+        f"✅ <b>Семья '{safe_html(family.name)}' успешно создана!</b>\n\n"
         f"🔑 <b>Код приглашения:</b> <code>{family.invite_code}</code>\n\n"
         "Поделитесь этим кодом с членами вашей семьи, "
         "чтобы они могли присоединиться.\n\n"
@@ -139,7 +140,7 @@ def _create_join_success_message(family: Family) -> str:
     """
     return (
         f"✅ <b>Вы успешно присоединились к семье!</b>\n\n"
-        f"👨‍👩‍👧‍👦 <b>Семья:</b> {family.name}\n\n"
+        f"👨‍👩‍👧‍👦 <b>Семья:</b> {safe_html(family.name)}\n\n"
         "Теперь вы можете:\n"
         "• Добавлять расходы\n"
         "• Просматривать статистику семьи\n"
@@ -236,9 +237,7 @@ async def _join_family_in_db(session, invite_code: str, user_id: int) -> Optiona
     is_member = await crud.is_user_in_family(session, user_id, family.id)
     
     if is_member:
-        # Return family with special flag to indicate already member
-        family._already_member = True
-        return family
+        return family, True
     
     # Add user to family as member
     await crud.add_family_member(
@@ -247,9 +246,9 @@ async def _join_family_in_db(session, invite_code: str, user_id: int) -> Optiona
         family_id=family.id,
         role="member"
     )
-    
+
     await session.commit()
-    return family
+    return family, False
 
 
 def _navigation_markup(
@@ -439,16 +438,17 @@ async def join_family_code_received(
     # Join family in database
     async for session in get_db():
         try:
-            family = await _join_family_in_db(session, invite_code, user_id)
-            
-            if not family:
+            result = await _join_family_in_db(session, invite_code, user_id)
+
+            if result is None:
                 logger.info(f"Family not found for invite code: {invite_code}")
                 keyboard = get_home_button()
                 await update.message.reply_text(MSG_FAMILY_NOT_FOUND, reply_markup=keyboard)
                 return INVITE_CODE
-            
-            # Check if already member
-            if getattr(family, '_already_member', False):
+
+            family, already_member = result
+
+            if already_member:
                 logger.info(f"User {user_id} is already member of family {family.id}")
                 keyboard = get_home_button()
                 await update.message.reply_text(
@@ -528,7 +528,7 @@ async def cancel_conversation(
         families = await crud.get_user_families(session, user.id)
         
         # Create welcome message
-        welcome_message = f"С возвращением, <b>{user.name}</b>! 👋\n\n"
+        welcome_message = f"С возвращением, <b>{safe_html(user.name)}</b>! 👋\n\n"
         
         if families:
             families_list = format_families_list(families)
@@ -545,7 +545,7 @@ async def cancel_conversation(
             
             if selected_id in family_ids:
                 selected_family = next((f for f in families if f.id == selected_id), None)
-                label = selected_family.name if selected_family else "Семья"
+                label = safe_html(selected_family.name) if selected_family else "Семья"
                 totals = await crud.get_family_income_expense_totals(
                     session,
                     int(selected_id),
@@ -553,7 +553,7 @@ async def cancel_conversation(
                     end_date=end_of_month,
                 )
             elif len(family_ids) == 1:
-                label = families[0].name
+                label = safe_html(families[0].name)
                 totals = await crud.get_family_income_expense_totals(
                     session,
                     int(family_ids[0]),
@@ -661,7 +661,7 @@ async def _create_family_detail_message(session, family, user_id: int) -> str:
     is_admin = await crud.is_family_admin(session, user_id, family.id)
     
     message = (
-        f"👨‍👩‍👧 <b>{family.name}</b>\n\n"
+        f"👨‍👩‍👧 <b>{safe_html(family.name)}</b>\n\n"
         f"🔑 <b>Код приглашения:</b> <code>{family.invite_code}</code>\n"
         f"👥 <b>Участников:</b> {member_count} (админов: {admin_count})\n"
         f"📅 <b>Создана:</b> {family.created_at.strftime('%d.%m.%Y')}\n\n"
@@ -863,7 +863,7 @@ async def leave_family_confirm(
             
             message = (
                 f"🚪 <b>Покинуть семью</b>\n\n"
-                f"⚠️ Вы уверены, что хотите покинуть семью <b>{family.name}</b>?\n\n"
+                f"⚠️ Вы уверены, что хотите покинуть семью <b>{safe_html(family.name)}</b>?\n\n"
                 "Ваши расходы останутся в истории семьи, но вы потеряете доступ к ней."
             )
             
@@ -923,7 +923,7 @@ async def leave_family_execute(
             if success:
                 await session.commit()
                 message = (
-                    f"✅ <b>Вы успешно покинули семью <b>{family_name}</b></b>\n\n"
+                    f"✅ <b>Вы успешно покинули семью <b>{safe_html(family_name)}</b></b>\n\n"
                     "Используйте /my_families для просмотра оставшихся семей."
                 )
                 
@@ -994,7 +994,7 @@ async def delete_family_confirm(
             message = (
                 f"🗑 <b>Удаление семьи</b>\n\n"
                 f"⚠️ <b>ВНИМАНИЕ!</b> Это действие необратимо!\n\n"
-                f"Вы собираетесь удалить семью <b>{family.name}</b>.\n\n"
+                f"Вы собираетесь удалить семью <b>{safe_html(family.name)}</b>.\n\n"
                 "При удалении семьи:\n"
                 "• Все участники потеряют доступ\n"
                 "• Вся история расходов будет удалена\n"
@@ -1065,7 +1065,7 @@ async def delete_family_execute(
                 await session.commit()
                 
                 message = (
-                    f"✅ <b>Семья <b>{family_name}</b> успешно удалена</b>\n\n"
+                    f"✅ <b>Семья <b>{safe_html(family_name)}</b> успешно удалена</b>\n\n"
                     "Все данные семьи были удалены.\n\n"
                     "Используйте /my_families для просмотра оставшихся семей."
                 )

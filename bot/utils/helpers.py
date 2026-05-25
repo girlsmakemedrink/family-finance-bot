@@ -1,5 +1,6 @@
 """Helper utilities for bot handlers."""
 
+import html
 import logging
 import re
 from decimal import Decimal, InvalidOperation
@@ -12,6 +13,11 @@ from telegram.ext import ContextTypes
 from bot.utils.constants import HTML_PARSE_MODE, TELEGRAM_MESSAGE_NOT_MODIFIED_ERROR_TEXT
 
 logger = logging.getLogger(__name__)
+
+
+def safe_html(text: str) -> str:
+    """Escape user-supplied text for safe interpolation into HTML messages."""
+    return html.escape(str(text))
 
 
 async def answer_query_safely(query) -> None:
@@ -60,7 +66,16 @@ def split_text_by_lines(text: str, max_length: int) -> list[str]:
     if current_part:
         parts.append(current_part)
 
-    return parts
+    # Split any chunks that still exceed max_length (single long lines)
+    result: list[str] = []
+    for part in parts:
+        while len(part) > max_length:
+            result.append(part[:max_length])
+            part = part[max_length:]
+        if part:
+            result.append(part)
+
+    return result
 
 
 async def end_conversation_silently(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
@@ -382,7 +397,6 @@ def sanitize_input(text: str, max_length: int = 1000) -> str:
 
 
 async def notify_expense_to_family(
-    session,
     bot,
     expense,
     family_members
@@ -425,7 +439,6 @@ async def notify_expense_to_family(
 
 
 async def notify_income_to_family(
-    session,
     bot,
     income,
     family_members
@@ -479,12 +492,12 @@ def _build_operation_notification_message(
     """Build notification text for family members about a new operation."""
     message = (
         f"{title}\n\n"
-        f"👤 <b>Добавил:</b> {actor_name}\n"
-        f"<b>Категория:</b> {category_name}\n"
+        f"👤 <b>Добавил:</b> {safe_html(actor_name)}\n"
+        f"<b>Категория:</b> {safe_html(category_name)}\n"
         f"{amount_label} {amount_value}\n"
     )
     if description:
-        message += f"📝 <b>Описание:</b> {description}\n"
+        message += f"📝 <b>Описание:</b> {safe_html(description)}\n"
     return message
 
 

@@ -118,9 +118,9 @@ async def send_monthly_summary(bot: Bot, user, summary_data: dict, month_name: s
 
 async def check_and_send_monthly_summaries(bot: Bot) -> None:
     """Check if today is 1st day of month and send summaries to users."""
-    now = datetime.now()
-    
-    # Check if today is 1st day of month
+    now = datetime.utcnow()
+
+    # Check if today is 1st day of month (UTC)
     if now.day != 1:
         logger.debug(f"Today is not 1st day of month (day={now.day}), skipping monthly summaries")
         return
@@ -198,25 +198,25 @@ async def check_and_send_monthly_summaries(bot: Bot) -> None:
                             end_date=last_day_of_previous_month,
                             is_family=True
                         )
-                        
+
                         # Send summary with HTML report
                         await send_monthly_summary(bot, user, summary, month_name, family.name)
-                        
-                        # Update last sent timestamp
-                        user.last_monthly_summary_sent = now
-                        await session.commit()
-                        
+
                         sent_count += 1
-                        
+
                         # Small delay to avoid rate limiting
                         await asyncio.sleep(SUMMARY_SEND_DELAY_SECONDS)
-                        
+
                     except Exception as e:
                         logger.error(
                             f"Error processing monthly summary for user {user.id}, "
                             f"family {family.id}: {e}"
                         )
                         error_count += 1
+
+                # Commit once after all families for this user
+                user.last_monthly_summary_sent = now
+                await session.commit()
             
             logger.info(
                 f"Monthly summaries processing complete: "

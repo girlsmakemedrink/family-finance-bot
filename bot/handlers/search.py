@@ -27,6 +27,7 @@ from bot.utils.helpers import (
     extract_id_from_callback as shared_extract_id_from_callback,
     get_user_id,
     handle_db_operation as shared_handle_db_operation,
+    safe_html,
 )
 from bot.utils.keyboards import get_home_button
 
@@ -201,7 +202,7 @@ class MessageBuilder:
         """Build message for search type selection."""
         return (
             f"{Emoji.SEARCH} <b>Поиск расходов</b>\n"
-            f"{Emoji.FAMILY} Семья: <b>{family_name}</b>\n\n"
+            f"{Emoji.FAMILY} Семья: <b>{safe_html(family_name)}</b>\n\n"
             "Выберите тип поиска:"
         )
     
@@ -210,7 +211,7 @@ class MessageBuilder:
         """Build prompt for description search."""
         return (
             f"{Emoji.SEARCH} <b>Поиск по описанию</b>\n"
-            f"{Emoji.FAMILY} Семья: <b>{family_name}</b>\n\n"
+            f"{Emoji.FAMILY} Семья: <b>{safe_html(family_name)}</b>\n\n"
             "Введите текст для поиска в описании расходов:"
         )
     
@@ -219,7 +220,7 @@ class MessageBuilder:
         """Build prompt for amount search."""
         return (
             f"{Emoji.MONEY} <b>Поиск по сумме</b>\n"
-            f"{Emoji.FAMILY} Семья: <b>{family_name}</b>\n\n"
+            f"{Emoji.FAMILY} Семья: <b>{safe_html(family_name)}</b>\n\n"
             "Введите диапазон сумм в формате:\n"
             "<code>мин-макс</code> (например: <code>100-500</code>)\n"
             "или просто сумму для точного поиска."
@@ -230,7 +231,7 @@ class MessageBuilder:
         """Build prompt for date search."""
         return (
             f"{Emoji.CALENDAR} <b>Поиск по дате</b>\n"
-            f"{Emoji.FAMILY} Семья: <b>{family_name}</b>\n\n"
+            f"{Emoji.FAMILY} Семья: <b>{safe_html(family_name)}</b>\n\n"
             "Введите дату или период:\n"
             "• <code>ДД.ММ.ГГГГ</code> - конкретная дата\n"
             "• <code>ДД.ММ-ДД.ММ</code> - период\n"
@@ -242,7 +243,7 @@ class MessageBuilder:
         """Build prompt for category selection."""
         return (
             f"{Emoji.CATEGORY} <b>Поиск по категории</b>\n"
-            f"{Emoji.FAMILY} Семья: <b>{family_name}</b>\n\n"
+            f"{Emoji.FAMILY} Семья: <b>{safe_html(family_name)}</b>\n\n"
             "Выберите категорию:"
         )
     
@@ -252,19 +253,19 @@ class MessageBuilder:
         if not expenses:
             return (
                 f"{Emoji.SEARCH} <b>Результаты поиска</b>\n"
-                f"{Emoji.FAMILY} Семья: <b>{family_name}</b>\n\n"
+                f"{Emoji.FAMILY} Семья: <b>{safe_html(family_name)}</b>\n\n"
                 f"{Emoji.EMPTY} Расходы не найдены."
             )
-        
+
         message = (
             f"{Emoji.SEARCH} <b>Результаты поиска</b>\n"
-            f"{Emoji.FAMILY} Семья: <b>{family_name}</b>\n"
+            f"{Emoji.FAMILY} Семья: <b>{safe_html(family_name)}</b>\n"
             f"{Emoji.NOTE} Найдено: <b>{len(expenses)}</b>\n\n"
         )
         
         for expense in expenses[:SEARCH_RESULT_PREVIEW_LIMIT]:
             message += format_expense(expense) + "\n"
-            message += f"{Emoji.USER} {expense.user.name}\n\n"
+            message += f"{Emoji.USER} {safe_html(expense.user.name)}\n\n"
         
         if len(expenses) > SEARCH_RESULT_PREVIEW_LIMIT:
             message += f"\n... и еще {len(expenses) - SEARCH_RESULT_PREVIEW_LIMIT} расходов\n"

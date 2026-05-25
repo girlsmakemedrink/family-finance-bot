@@ -15,7 +15,7 @@ from telegram.ext import (
     filters,
 )
 
-from bot.database import crud, get_db
+from bot.database import crud
 from bot.utils.constants import HTML_PARSE_MODE
 from bot.utils.helpers import (
     answer_query_safely as shared_answer_query_safely,
@@ -23,6 +23,7 @@ from bot.utils.helpers import (
     end_conversation_and_route,
     extract_id_from_callback,
     handle_db_operation as shared_handle_db_operation,
+    safe_html,
 )
 from bot.utils.keyboards import (
     get_back_button,
@@ -164,12 +165,6 @@ async def handle_db_operation(operation, error_message: str):
     return await shared_handle_db_operation(operation, error_message)
 
 
-async def get_first_db_session():
-    """Return first available DB session from generator."""
-    async for session in get_db():
-        return session
-
-
 # ============================================================================
 # MESSAGE BUILDERS
 # ============================================================================
@@ -190,7 +185,7 @@ class MessageBuilder:
         """Build family settings message."""
         message = (
             f"{Emoji.SETTINGS} <b>Настройки семьи</b>\n\n"
-            f"{Emoji.FAMILY} <b>Название:</b> {family_name}\n"
+            f"{Emoji.FAMILY} <b>Название:</b> {safe_html(family_name)}\n"
             f"{Emoji.USERS} <b>Участников:</b> {member_count} (админов: {admin_count})\n"
             f"{Emoji.KEY} <b>Инвайт-код:</b> <code>{invite_code}</code>\n\n"
         )
@@ -217,7 +212,7 @@ class MessageBuilder:
     @staticmethod
     def build_rename_success_message(new_name: str) -> str:
         """Build success message after rename."""
-        return f"{Emoji.SUCCESS} Название семьи изменено на: <b>{new_name}</b>"
+        return f"{Emoji.SUCCESS} Название семьи изменено на: <b>{safe_html(new_name)}</b>"
     
     @staticmethod
     def build_members_list_message(members: list) -> str:
@@ -226,9 +221,9 @@ class MessageBuilder:
         
         for user, member in members:
             role_emoji = Emoji.CROWN if member.role.value == "admin" else Emoji.USER
-            message += f"{role_emoji} {user.name}"
+            message += f"{role_emoji} {safe_html(user.name)}"
             if user.username:
-                message += f" (@{user.username})"
+                message += f" (@{safe_html(user.username)})"
             message += f"\n<code>{user.id}</code>\n\n"
         
         message += (
@@ -304,10 +299,8 @@ async def family_settings_command(update: Update, context: ContextTypes.DEFAULT_
             await message.reply_text(text, reply_markup=keyboard)
         return
     
-    session = await get_first_db_session()
-    
     if len(families) == 1:
-        await show_family_settings(update, context, user.id, families[0].id, session)
+        await show_family_settings(update, context, user.id, families[0].id)
     else:
         text = MessageBuilder.build_family_selection_message()
         family_list = [(f.id, f.name) for f in families]
@@ -325,25 +318,31 @@ async def show_family_settings(
     context: ContextTypes.DEFAULT_TYPE,
     user_id: int,
     family_id: int,
-    session
 ) -> None:
     """Show settings for a specific family."""
     message = update.callback_query.message if update.callback_query else update.message
     if not message:
         return
-    
-    is_admin = await crud.is_family_admin(session, user_id, family_id)
-    family = await crud.get_family_by_id(session, family_id)
-    
-    if not family:
+
+    async def load_settings(session):
+        is_admin = await crud.is_family_admin(session, user_id, family_id)
+        family = await crud.get_family_by_id(session, family_id)
+        if not family:
+            return None
+        members = await crud.get_family_members(session, family_id)
+        return family, members, is_admin
+
+    result = await handle_db_operation(load_settings, "Error loading family settings")
+
+    if result is None:
         keyboard = get_home_button()
         await message.reply_text(ErrorMessage.FAMILY_NOT_FOUND, reply_markup=keyboard)
         return
-    
-    members = await crud.get_family_members(session, family_id)
+
+    family, members, is_admin = result
     admin_count = sum(1 for _, member in members if member.role.value == "admin")
     member_count = len(members)
-    
+
     settings_text = MessageBuilder.build_settings_message(
         family.name,
         member_count,
@@ -351,12 +350,12 @@ async def show_family_settings(
         family.invite_code,
         is_admin
     )
-    
+
     settings_data = FamilySettingsData(selected_family_id=family_id)
     settings_data.save_to_context(context)
-    
+
     keyboard = get_family_settings_keyboard(is_admin)
-    
+
     if update.callback_query:
         await answer_query_safely(update.callback_query)
         await message.edit_text(settings_text, parse_mode=HTML_PARSE_MODE, reply_markup=keyboard)
@@ -372,18 +371,16 @@ async def family_settings_select_callback(update: Update, context: ContextTypes.
     family_id = extract_id_from_callback(update.callback_query.data)
     telegram_id = update.effective_user.id
     
-    async def get_user_and_session(session):
-        user = await crud.get_user_by_telegram_id(session, telegram_id)
-        return user, session
-    
-    result = await handle_db_operation(get_user_and_session, "Error selecting family for settings")
-    
-    if result is None or result[0] is None:
+    async def get_user(session):
+        return await crud.get_user_by_telegram_id(session, telegram_id)
+
+    user = await handle_db_operation(get_user, "Error selecting family for settings")
+
+    if user is None:
         await update.callback_query.answer(ErrorMessage.USER_NOT_FOUND)
         return
-    
-    user, session = result
-    await show_family_settings(update, context, user.id, family_id, session)
+
+    await show_family_settings(update, context, user.id, family_id)
 
 
 async def family_rename_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
@@ -453,9 +450,8 @@ async def family_rename_process(update: Update, context: ContextTypes.DEFAULT_TY
         reply_markup=keyboard
     )
     
-    session = await get_first_db_session()
-    await show_family_settings(update, context, user.id, settings_data.selected_family_id, session)
-    
+    await show_family_settings(update, context, user.id, settings_data.selected_family_id)
+
     return ConversationHandler.END
 
 
@@ -500,8 +496,7 @@ async def family_regenerate_code_callback(update: Update, context: ContextTypes.
     
     await update.callback_query.answer(f"{Emoji.SUCCESS} Новый инвайт-код сгенерирован")
     
-    session = await get_first_db_session()
-    await show_family_settings(update, context, user.id, settings_data.selected_family_id, session)
+    await show_family_settings(update, context, user.id, settings_data.selected_family_id)
 
 
 async def family_manage_members_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:

@@ -28,6 +28,7 @@ from bot.utils.helpers import (
     get_user_id,
     handle_db_operation as shared_handle_db_operation,
     notify_income_to_family,
+    safe_html,
 )
 from bot.utils.keyboards import add_navigation_buttons, get_home_button, get_add_another_income_keyboard
 
@@ -223,7 +224,7 @@ class MessageBuilder:
         """Build message for category selection."""
         return (
             f"{Emoji.MONEY} <b>Добавление дохода</b>\n"
-            f"{Emoji.FAMILY} Семья: <b>{family_name}</b>\n\n"
+            f"{Emoji.FAMILY} Семья: <b>{safe_html(family_name)}</b>\n\n"
             f"{Emoji.CATEGORY} Выберите категорию дохода:"
         )
 
@@ -232,8 +233,8 @@ class MessageBuilder:
         """Build message for amount input."""
         return (
             f"{Emoji.MONEY} <b>Добавление дохода</b>\n"
-            f"{Emoji.FAMILY} Семья: <b>{family_name}</b>\n"
-            f"{Emoji.CATEGORY} Категория: <b>{category_name}</b>\n\n"
+            f"{Emoji.FAMILY} Семья: <b>{safe_html(family_name)}</b>\n"
+            f"{Emoji.CATEGORY} Категория: <b>{safe_html(category_name)}</b>\n\n"
             f"{Emoji.MONEY} Введите сумму дохода:\n\n"
             "💡 <b>Примеры:</b>\n"
             "• 100\n"
@@ -251,8 +252,8 @@ class MessageBuilder:
         """Build message for description input."""
         return (
             f"{Emoji.MONEY} <b>Добавление дохода</b>\n"
-            f"{Emoji.FAMILY} Семья: <b>{income_data.family_name}</b>\n"
-            f"{Emoji.CATEGORY} Категория: <b>{income_data.category_name}</b>\n"
+            f"{Emoji.FAMILY} Семья: <b>{safe_html(income_data.family_name)}</b>\n"
+            f"{Emoji.CATEGORY} Категория: <b>{safe_html(income_data.category_name)}</b>\n"
             f"{Emoji.MONEY} Сумма: <b>{format_amount(income_data.amount)}</b>\n\n"
             f"{Emoji.DESCRIPTION} Введите описание дохода (опционально):\n\n"
             "💡 <b>Примеры:</b>\n"
@@ -268,15 +269,15 @@ class MessageBuilder:
         date_str = income.date.strftime('%d.%m.%Y %H:%M')
         message = (
             f"{Emoji.SUCCESS} <b>Доход успешно добавлен!</b>\n\n"
-            f"{Emoji.FAMILY} <b>Семья:</b> {income_data.family_name}\n"
-            f"{Emoji.CATEGORY} <b>Категория:</b> {income_data.category_name}\n"
+            f"{Emoji.FAMILY} <b>Семья:</b> {safe_html(income_data.family_name)}\n"
+            f"{Emoji.CATEGORY} <b>Категория:</b> {safe_html(income_data.category_name)}\n"
             f"{Emoji.MONEY} <b>Сумма:</b> {format_amount(income.amount)}\n"
         )
         if income_data.description:
-            message += f"{Emoji.DESCRIPTION} <b>Описание:</b> {income_data.description}\n"
+            message += f"{Emoji.DESCRIPTION} <b>Описание:</b> {safe_html(income_data.description)}\n"
         message += (
             f"{Emoji.CALENDAR} <b>Дата:</b> {date_str}\n"
-            f"{Emoji.USER} <b>Добавил:</b> {user.name}\n\n"
+            f"{Emoji.USER} <b>Добавил:</b> {safe_html(user.name)}\n\n"
             "🎉 Доход зафиксирован!"
         )
         return message
@@ -544,10 +545,9 @@ async def _save_income(update: Update, context: ContextTypes.DEFAULT_TYPE, incom
             user_id=user_id,
             family_id=income_data.family_id,
             category_id=income_data.category_id,
-            amount=float(income_data.amount),
+            amount=income_data.amount,
             description=income_data.description
         )
-        await session.commit()
         
         user = await crud.get_user_by_id(session, user_id)
         category = await crud.get_category_by_id(session, income_data.category_id)
@@ -565,7 +565,7 @@ async def _save_income(update: Update, context: ContextTypes.DEFAULT_TYPE, incom
     income, user, category, family_members = result
     
     # Send notifications to family members about the new income
-    await notify_income_to_family(None, context.bot, income, family_members)
+    await notify_income_to_family(context.bot, income, family_members)
     income_data.category_name = category.name
     
     message = MessageBuilder.build_income_created_message(income_data, income, user)

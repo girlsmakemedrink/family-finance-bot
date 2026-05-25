@@ -624,7 +624,7 @@ async def search_text_msg(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
         elif mode == "name":
             stmt = (
                 select(Family)
-                .where(Family.name.ilike(f"%{query_text}%"))
+                .where(Family.name.ilike(f"%{query_text.replace('%', '').replace('_', '')}%"))
                 .order_by(Family.created_at.desc())
                 .limit(10)
             )
@@ -638,7 +638,7 @@ async def search_text_msg(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
                 .join(FamilyMember, FamilyMember.family_id == Family.id)
                 .join(User, User.id == FamilyMember.user_id)
                 .where(User.username.is_not(None))
-                .where(User.username.ilike(f"%{uname}%"))
+                .where(User.username.ilike(f"%{uname.replace('%', '').replace('_', '')}%"))
                 .distinct()
                 .order_by(Family.created_at.desc())
                 .limit(TOP_FAMILIES_LIMIT)

@@ -172,8 +172,6 @@ async def create_default_categories() -> None:
                     category_type=CategoryTypeEnum.INCOME
                 )
                 session.add(category)
-        
-        await session.commit()
 
 
 async def reset_database() -> None:
