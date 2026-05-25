@@ -115,3 +115,86 @@ async def test_revoke_user_premium(test_session):
     revoked = await crud.revoke_user_premium(test_session, user.id)
     assert revoked.is_premium is False
     assert revoked.premium_activated_at is not None
+
+
+from unittest.mock import AsyncMock, MagicMock, patch
+
+from bot.utils.premium import (
+    check_transaction_limit,
+    check_family_limit,
+    check_category_limit,
+    build_upgrade_keyboard,
+)
+
+
+async def test_check_transaction_limit_under(test_session):
+    """Under limit should return None (no block)."""
+    user = User(telegram_id=999000301, name="Limit Under", is_premium=False)
+    test_session.add(user)
+    await test_session.commit()
+    await test_session.refresh(user)
+
+    result = await check_transaction_limit(test_session, user)
+    assert result is None
+
+
+async def test_check_transaction_limit_premium_bypass(test_session):
+    """Premium users should never be blocked."""
+    user = User(telegram_id=999000302, name="Limit Premium", is_premium=True)
+    family = Family(name="Limit Fam", invite_code="LIMTEST1")
+    category = Category(name="Limit Cat", icon="🧪", is_default=True)
+    test_session.add_all([user, family, category])
+    await test_session.commit()
+    await test_session.refresh(user)
+    await test_session.refresh(family)
+    await test_session.refresh(category)
+
+    member = FamilyMember(user_id=user.id, family_id=family.id, role=RoleEnum.MEMBER)
+    test_session.add(member)
+    for _ in range(60):
+        test_session.add(Expense(
+            user_id=user.id, family_id=family.id,
+            category_id=category.id, amount=Decimal("1.00"),
+        ))
+    await test_session.commit()
+
+    result = await check_transaction_limit(test_session, user)
+    assert result is None
+
+
+async def test_check_family_limit_blocks(test_session):
+    """Free user with 1 family should be blocked from creating another."""
+    user = User(telegram_id=999000303, name="Fam Limit")
+    family = Family(name="Existing Fam", invite_code="FAMLIM01")
+    test_session.add_all([user, family])
+    await test_session.commit()
+    await test_session.refresh(user)
+    await test_session.refresh(family)
+
+    member = FamilyMember(user_id=user.id, family_id=family.id, role=RoleEnum.ADMIN)
+    test_session.add(member)
+    await test_session.commit()
+
+    result = await check_family_limit(test_session, user)
+    assert result is not None  # returns a message string
+
+
+async def test_check_category_limit_allows_under(test_session):
+    """Under the custom category limit should return None."""
+    user = User(telegram_id=999000304, name="Cat Limit Under")
+    family = Family(name="Cat Limit Fam", invite_code="CATLIM01")
+    test_session.add_all([user, family])
+    await test_session.commit()
+    await test_session.refresh(user)
+    await test_session.refresh(family)
+
+    result = await check_category_limit(test_session, user, family.id)
+    assert result is None
+
+
+def test_build_upgrade_keyboard():
+    """Upgrade keyboard should have a pay button."""
+    kb = build_upgrade_keyboard()
+    assert kb is not None
+    # Should have at least one button
+    assert len(kb.inline_keyboard) >= 1
