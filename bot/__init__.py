@@ -147,6 +147,11 @@ class FamilyFinanceBot:
             premium_buy_callback,
         )
         from bot.handlers.screenshot import scan_receipt_handler
+        from bot.handlers.text_expense import (
+            text_category_callback_handler,
+            text_expense_handler,
+            text_family_callback_handler,
+        )
 
         def register_handlers(*handlers) -> None:
             """Register multiple handlers preserving input order."""
@@ -267,6 +272,13 @@ class FamilyFinanceBot:
         app.add_handler(start_callback_handler)
 
         # Navigation handler already registered in group=-1 at the beginning
+
+        # Register text expense handlers (MUST be last — catches all text)
+        register_handlers(
+            text_family_callback_handler,
+            text_category_callback_handler,
+        )
+        app.add_handler(text_expense_handler)
 
         # Register enhanced error handler
         app.add_error_handler(enhanced_error_handler)
