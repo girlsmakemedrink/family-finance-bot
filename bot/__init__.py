@@ -157,6 +157,10 @@ class FamilyFinanceBot:
             text_expense_handler,
             text_family_callback_handler,
         )
+        from bot.handlers.inline_expense import (
+            chosen_inline_result_handler,
+            inline_query_handler,
+        )
 
         def register_handlers(*handlers) -> None:
             """Register multiple handlers preserving input order."""
@@ -290,6 +294,10 @@ class FamilyFinanceBot:
         )
         app.add_handler(text_expense_handler)
 
+        # Register inline mode handlers
+        app.add_handler(inline_query_handler)
+        app.add_handler(chosen_inline_result_handler)
+
         # Register enhanced error handler
         app.add_error_handler(enhanced_error_handler)
         app.add_error_handler(error_handler)
@@ -315,7 +323,13 @@ class FamilyFinanceBot:
 
         # Start polling for updates
         await self.application.updater.start_polling(
-            allowed_updates=["message", "callback_query", "pre_checkout_query"]
+            allowed_updates=[
+                "message",
+                "callback_query",
+                "pre_checkout_query",
+                "inline_query",
+                "chosen_inline_result",
+            ]
         )
 
         logger.info("Bot is running. Press Ctrl+C to stop.")

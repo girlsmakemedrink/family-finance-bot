@@ -319,3 +319,21 @@ MSG_SHARE_INVITE_SELECT_FAMILY = (
     "Выберите семью, в которую хотите пригласить:"
 )
 MSG_SHARE_INVITE_NO_FAMILIES = "❌ Вы не состоите ни в одной семье."
+
+# ============================================================================
+# Inline Mode
+# ============================================================================
+
+MSG_INLINE_EXPENSE_TITLE = "💸 Расход: {amount} — {description}"
+MSG_INLINE_EXPENSE_TITLE_NO_DESC = "💸 Расход: {amount}"
+MSG_INLINE_INCOME_TITLE = "💰 Доход: {amount} — {description}"
+MSG_INLINE_INCOME_TITLE_NO_DESC = "💰 Доход: {amount}"
+MSG_INLINE_EXPENSE_BODY = "✅ {icon} {category}: {amount} — {description}"
+MSG_INLINE_EXPENSE_BODY_NO_DESC = "✅ {icon} {category}: {amount}"
+MSG_INLINE_INCOME_BODY = "✅ Доход: {amount} — {description}"
+MSG_INLINE_INCOME_BODY_NO_DESC = "✅ Доход: {amount}"
+MSG_INLINE_DESCRIPTION = "Нажмите, чтобы сохранить"
+MSG_INLINE_NO_PARSE = "Введите сумму, например: 500 кофе"
+MSG_INLINE_NOT_REGISTERED = (
+    "Вы не зарегистрированы. Откройте бота и нажмите /start"
+)
