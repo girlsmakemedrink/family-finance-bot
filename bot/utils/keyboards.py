@@ -116,12 +116,9 @@ def get_main_menu_keyboard(has_families: bool = False) -> InlineKeyboardMarkup:
             [("📊 Статистика", "stats_start"), ("🏷️ Категории", "categories")],
             [("📸 Сканировать чек", "scan_receipt")],
             [("🕘 Мои последние операции", "recent_ops")],
-            [
-                ("👨‍👩‍👧‍👦 Мои семьи", "my_families"),
-                ("📤 Пригласить", "share_invite"),
-            ],
-            [("🔗 Присоединиться", "join_family"), ("⚙️ Настройки", "settings")],
+            [("👨‍👩‍👧‍👦 Мои семьи", "my_families"), ("⚙️ Настройки", "settings")],
             [("❓ Помощь", "help")],
+            [("📤 Пригласить", "share_invite"), ("🔗 Присоединиться", "join_family")],
         ]
 
     return build_inline_keyboard(buttons)
