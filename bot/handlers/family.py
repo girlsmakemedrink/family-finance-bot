@@ -286,7 +286,7 @@ async def create_family_start(
 
     # Check family limit for free users
     async for session in get_db():
-        user = await crud.get_user_by_telegram_id(session, user_id)
+        user = await crud.get_user_by_id(session, user_id)
         if user:
             limit_msg = await check_family_limit(session, user)
             if limit_msg:

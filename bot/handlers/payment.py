@@ -33,7 +33,7 @@ async def premium_buy_callback(
         return
 
     async for session in get_db():
-        user = await crud.get_user_by_telegram_id(session, user_id)
+        user = await crud.get_user_by_id(session, user_id)
         if user and user.is_premium:
             await query.edit_message_text(MSG_PREMIUM_ALREADY_ACTIVE)
             return
@@ -68,7 +68,7 @@ async def handle_successful_payment(
         return
 
     async for session in get_db():
-        user = await crud.get_user_by_telegram_id(session, user_id)
+        user = await crud.get_user_by_id(session, user_id)
         if not user:
             return
         await crud.set_user_premium(session, user.id)

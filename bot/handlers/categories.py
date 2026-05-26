@@ -930,7 +930,7 @@ async def add_category_confirm(
     if user_id:
 
         async def check_cat_limit(session):
-            user = await crud.get_user_by_telegram_id(session, user_id)
+            user = await crud.get_user_by_id(session, user_id)
             if not user:
                 return None
             return await check_category_limit(session, user, cat_data.family_id)

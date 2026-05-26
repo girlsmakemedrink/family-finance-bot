@@ -456,7 +456,7 @@ async def add_income_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -
 
     # Check transaction limit for free users
     async def check_limit(session):
-        user = await crud.get_user_by_telegram_id(session, user_id)
+        user = await crud.get_user_by_id(session, user_id)
         if not user:
             return None
         return await check_transaction_limit(session, user)

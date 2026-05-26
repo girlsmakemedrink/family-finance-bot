@@ -827,7 +827,7 @@ async def stats_select_period_type(
 
     # Check premium status
     async def check_premium(session):
-        user_obj = await crud.get_user_by_telegram_id(session, user_id)
+        user_obj = await crud.get_user_by_id(session, user_id)
         return user_obj.is_premium if user_obj else False
 
     is_premium = (
