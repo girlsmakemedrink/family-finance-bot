@@ -11,11 +11,13 @@ from telegram.ext import CallbackQueryHandler, CommandHandler, ContextTypes
 
 from bot.database import crud, get_db
 from bot.utils.constants import (
+    AUTO_FAMILY_NAME,
     HTML_PARSE_MODE,
     MSG_WITHOUT_FAMILIES,
     MSG_WITH_FAMILIES,
     MSG_QUICK_ACTIONS_FOOTER,
     WELCOME_NEW_USER,
+    WELCOME_NEW_USER_WITH_FAMILY,
     WELCOME_RETURNING_USER,
 )
 from bot.utils.keyboards import get_main_menu_keyboard
@@ -62,6 +64,30 @@ async def _get_or_create_user(
     return user, False
 
 
+async def _get_or_create_user_with_family(
+    session, telegram_id: int, full_name: str, username: Optional[str]
+) -> Tuple[object, bool, Optional[object]]:
+    """Get existing user or create new one with an auto-created personal family.
+
+    Args:
+        session: Database session
+        telegram_id: User's Telegram ID
+        full_name: User's full name
+        username: User's username (optional)
+
+    Returns:
+        Tuple of (user object, is_new_user, family or None)
+    """
+    user, is_new = await _get_or_create_user(session, telegram_id, full_name, username)
+    if not is_new:
+        return user, False, None
+    family = await crud.create_family(session, name=AUTO_FAMILY_NAME)
+    await crud.add_family_member(session, user_id=user.id, family_id=family.id, role="admin")
+    await session.commit()
+    logger.info(f"Auto-created family '{AUTO_FAMILY_NAME}' for new user {user.id}")
+    return user, True, family
+
+
 def _build_welcome_message(user, families, is_new_user: bool = False) -> str:
     """Build welcome message based on user state.
 
@@ -75,7 +101,7 @@ def _build_welcome_message(user, families, is_new_user: bool = False) -> str:
     """
     # Start with greeting
     if is_new_user:
-        message = WELCOME_NEW_USER.format(name=user.name)
+        message = WELCOME_NEW_USER_WITH_FAMILY.format(name=user.name)
     else:
         message = WELCOME_RETURNING_USER.format(name=user.name)
 
@@ -216,8 +242,8 @@ async def _process_start_command(
     NavigationManager.clear_history(context)
 
     async def process_with_session(session) -> None:
-        # Get or create user
-        user, is_new_user = await _get_or_create_user(
+        # Get or create user (auto-creates personal family for new users)
+        user, is_new_user, _ = await _get_or_create_user_with_family(
             session, telegram_id, full_name, username
         )
 

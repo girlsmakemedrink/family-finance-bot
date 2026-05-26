@@ -23,6 +23,7 @@ from bot.utils.constants import (
     ERROR_USER_NOT_REGISTERED,
     HTML_PARSE_MODE,
     MAX_AMOUNT_DECIMAL,
+    MSG_TEXT_EXPENSE_TIP,
     TELEGRAM_MESSAGE_NOT_MODIFIED_ERROR_TEXT,
 )
 from bot.utils.formatters import (
@@ -471,6 +472,23 @@ async def create_expense_and_load_related_data(
         return expense, user, category
 
     return await handle_db_operation(create_expense_operation, "Error creating expense")
+
+
+# ============================================================================
+# TEXT EXPENSE TIP HELPERS
+# ============================================================================
+
+MAX_TIPS_SHOWN = 3
+
+
+def should_show_text_expense_tip(context: ContextTypes.DEFAULT_TYPE) -> bool:
+    """Check if we should show the text expense tip to the user."""
+    return context.user_data.get("tips_shown", 0) < MAX_TIPS_SHOWN
+
+
+def increment_tip_counter(context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Increment the text expense tip counter."""
+    context.user_data["tips_shown"] = context.user_data.get("tips_shown", 0) + 1
 
 
 # ============================================================================
@@ -1327,6 +1345,9 @@ async def amount_received(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     expense_data.category_name = category.name
 
     message = MessageBuilder.build_expense_created_message(expense_data, expense, user)
+    if should_show_text_expense_tip(context):
+        message += MSG_TEXT_EXPENSE_TIP
+        increment_tip_counter(context)
     reply_markup = get_add_another_keyboard()
 
     sent_message = await update.message.reply_text(
@@ -1397,6 +1418,9 @@ async def description_received(
     expense_data.category_name = category.name
 
     message = MessageBuilder.build_expense_created_message(expense_data, expense, user)
+    if should_show_text_expense_tip(context):
+        message += MSG_TEXT_EXPENSE_TIP
+        increment_tip_counter(context)
     reply_markup = get_add_another_keyboard()
 
     if update.callback_query:
