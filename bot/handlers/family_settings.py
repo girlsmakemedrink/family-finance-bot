@@ -16,7 +16,7 @@ from telegram.ext import (
 )
 
 from bot.database import crud
-from bot.utils.constants import HTML_PARSE_MODE
+from bot.utils.constants import HTML_PARSE_MODE, MSG_SHARE_INVITE, MSG_SHARE_INVITE_SENT
 from bot.utils.helpers import (
     answer_query_safely as shared_answer_query_safely,
     end_conversation_silently,
@@ -712,6 +712,33 @@ async def confirm_delete_family_callback(
         await update.callback_query.answer(error)
 
 
+async def family_share_invite_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Handle share invite button — send deep link for family invitation."""
+    if not update.callback_query or not update.callback_query.message:
+        return
+    settings_data = FamilySettingsData.from_context(context)
+    if not settings_data.selected_family_id:
+        await update.callback_query.answer(ErrorMessage.FAMILY_NOT_SELECTED)
+        return
+    await update.callback_query.answer()
+
+    async def get_family(session):
+        return await crud.get_family_by_id(session, settings_data.selected_family_id)
+
+    family = await handle_db_operation(get_family, "Error getting family for share")
+    if family is None:
+        return
+
+    bot_info = await context.bot.get_me()
+    deep_link = f"https://t.me/{bot_info.username}?start=join_{family.invite_code}"
+    share_text = MSG_SHARE_INVITE.format(family_name=family.name, deep_link=deep_link)
+    await context.bot.send_message(chat_id=update.effective_user.id, text=share_text)
+
+    info_text = MSG_SHARE_INVITE_SENT.format(deep_link=deep_link)
+    keyboard = get_back_button(CallbackPattern.FAMILY_SETTINGS)
+    await update.callback_query.message.edit_text(info_text, parse_mode=HTML_PARSE_MODE, reply_markup=keyboard)
+
+
 async def cancel_rename(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     """Cancel rename operation."""
     if update.message:
@@ -740,6 +767,10 @@ family_settings_select_handler = CallbackQueryHandler(
 family_regenerate_code_handler = CallbackQueryHandler(
     family_regenerate_code_callback,
     pattern=f"^{CallbackPattern.FAMILY_REGENERATE_CODE}$",
+)
+
+family_share_invite_handler = CallbackQueryHandler(
+    family_share_invite_callback, pattern="^family_share_invite$"
 )
 
 family_manage_members_handler = CallbackQueryHandler(

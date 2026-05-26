@@ -13,6 +13,9 @@ from bot.database import crud, get_db
 from bot.utils.constants import (
     AUTO_FAMILY_NAME,
     HTML_PARSE_MODE,
+    MSG_DEEP_LINK_JOINED,
+    MSG_DEEP_LINK_ALREADY_MEMBER,
+    MSG_DEEP_LINK_INVALID,
     MSG_WITHOUT_FAMILIES,
     MSG_WITH_FAMILIES,
     MSG_QUICK_ACTIONS_FOOTER,
@@ -86,6 +89,21 @@ async def _get_or_create_user_with_family(
     await session.commit()
     logger.info(f"Auto-created family '{AUTO_FAMILY_NAME}' for new user {user.id}")
     return user, True, family
+
+
+async def _handle_deep_link_join(session, user, invite_code: str):
+    """Handle join_{invite_code} deep link.
+    Returns (family, already_member) tuple, or None if code is invalid.
+    """
+    family = await crud.get_family_by_invite_code(session, invite_code)
+    if not family:
+        return None
+    is_member = await crud.is_user_in_family(session, user.id, family.id)
+    if is_member:
+        return family, True
+    await crud.add_family_member(session, user_id=user.id, family_id=family.id, role="member")
+    await session.commit()
+    return family, False
 
 
 def _build_welcome_message(user, families, is_new_user: bool = False) -> str:
@@ -250,6 +268,26 @@ async def _process_start_command(
         # Save user data to context
         _save_user_to_context(context, user.id, telegram_id)
 
+        # Handle deep link join
+        deep_link_message = None
+        if (
+            not is_callback
+            and isinstance(getattr(context, "args", None), list)
+            and context.args
+            and isinstance(context.args[0], str)
+            and context.args[0].startswith("join_")
+        ):
+            invite_code = context.args[0][5:]
+            result = await _handle_deep_link_join(session, user, invite_code)
+            if result is None:
+                deep_link_message = MSG_DEEP_LINK_INVALID
+            else:
+                family, already_member = result
+                if already_member:
+                    deep_link_message = MSG_DEEP_LINK_ALREADY_MEMBER.format(family_name=family.name)
+                else:
+                    deep_link_message = MSG_DEEP_LINK_JOINED.format(family_name=family.name)
+
         # Get user's families
         families = await crud.get_user_families(session, user.id)
 
@@ -264,6 +302,9 @@ async def _process_start_command(
         # Move "quick actions" hint to the very end (right above the buttons)
         if families:
             welcome_message += "\n\n" + MSG_QUICK_ACTIONS_FOOTER
+
+        if deep_link_message:
+            welcome_message = deep_link_message + "\n\n" + welcome_message
 
         # Get appropriate keyboard
         reply_markup = get_main_menu_keyboard(has_families=bool(families))

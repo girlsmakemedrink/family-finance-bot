@@ -262,10 +262,13 @@ def get_family_settings_keyboard(is_admin: bool = False) -> InlineKeyboardMarkup
             [
                 [("✏️ Изменить название", "family_rename")],
                 [("🔄 Новый инвайт-код", "family_regenerate_code")],
+                [("📤 Пригласить в семью", "family_share_invite")],
                 [("👥 Управление участниками", "family_manage_members")],
                 [("🗑️ Удалить семью", "family_delete")],
             ]
         )
+    else:
+        buttons.append([("📤 Пригласить в семью", "family_share_invite")])
 
     buttons.extend(
         [[("🚪 Покинуть семью", "family_leave")], [("◀️ Назад", "my_families")]]
