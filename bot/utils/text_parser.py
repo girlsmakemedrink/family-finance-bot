@@ -16,16 +16,10 @@ from bot.utils.constants import MAX_AMOUNT_DECIMAL
 _CURRENCY_SUFFIX = r"(?:₽|р\.?|руб\.?|\$|€)"
 
 _AMOUNT_WITH_SPACES = re.compile(
-    r"(\d{1,3}(?:\s\d{3})+)"
-    r"([.,]\d{1,2})?"
-    r"\s*" + _CURRENCY_SUFFIX + r"?"
+    r"(\d{1,3}(?:\s\d{3})+)" r"([.,]\d{1,2})?" r"\s*" + _CURRENCY_SUFFIX + r"?"
 )
 
-_AMOUNT_SIMPLE = re.compile(
-    r"(\d+)"
-    r"([.,]\d{1,2})?"
-    r"\s*" + _CURRENCY_SUFFIX + r"?"
-)
+_AMOUNT_SIMPLE = re.compile(r"(\d+)" r"([.,]\d{1,2})?" r"\s*" + _CURRENCY_SUFFIX + r"?")
 
 
 @dataclass(frozen=True)
@@ -35,7 +29,9 @@ class ParsedTransaction:
     is_income: bool
 
 
-def _try_extract_amount(text: str, pattern: re.Pattern) -> Optional[tuple[Decimal, int, int]]:
+def _try_extract_amount(
+    text: str, pattern: re.Pattern
+) -> Optional[tuple[Decimal, int, int]]:
     match = pattern.search(text)
     if not match:
         return None

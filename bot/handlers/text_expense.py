@@ -26,7 +26,11 @@ from bot.utils.constants import (
 )
 from bot.utils.formatters import format_amount
 from bot.utils.helpers import notify_expense_to_family, notify_income_to_family
-from bot.utils.text_parser import ParsedTransaction, match_category_by_keywords, parse_transaction_text
+from bot.utils.text_parser import (
+    ParsedTransaction,
+    match_category_by_keywords,
+    parse_transaction_text,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -42,7 +46,9 @@ def _find_category_id(parsed: ParsedTransaction, categories: list) -> Optional[i
     return None
 
 
-async def handle_text_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+async def handle_text_message(
+    update: Update, context: ContextTypes.DEFAULT_TYPE
+) -> None:
     if not update.message or not update.message.text or not update.effective_user:
         return
 
@@ -68,7 +74,11 @@ async def handle_text_message(update: Update, context: ContextTypes.DEFAULT_TYPE
                 "is_income": parsed.is_income,
             }
             buttons = [
-                [InlineKeyboardButton(f"👨‍👩‍👧 {f.name}", callback_data=f"text_family_{f.id}")]
+                [
+                    InlineKeyboardButton(
+                        f"👨‍👩‍👧 {f.name}", callback_data=f"text_family_{f.id}"
+                    )
+                ]
                 for f in families
             ]
             keyboard = InlineKeyboardMarkup(buttons)
@@ -82,7 +92,9 @@ async def handle_text_message(update: Update, context: ContextTypes.DEFAULT_TYPE
             )
             return
 
-        cat_type = CategoryTypeEnum.INCOME if parsed.is_income else CategoryTypeEnum.EXPENSE
+        cat_type = (
+            CategoryTypeEnum.INCOME if parsed.is_income else CategoryTypeEnum.EXPENSE
+        )
         categories = await crud.get_family_categories(session, family.id)
         categories = [c for c in categories if c.category_type == cat_type]
 
@@ -96,7 +108,11 @@ async def handle_text_message(update: Update, context: ContextTypes.DEFAULT_TYPE
                 "family_id": family.id,
             }
             buttons = [
-                [InlineKeyboardButton(f"{c.icon} {c.name}", callback_data=f"text_cat_{c.id}")]
+                [
+                    InlineKeyboardButton(
+                        f"{c.icon} {c.name}", callback_data=f"text_cat_{c.id}"
+                    )
+                ]
                 for c in categories
             ]
             keyboard = InlineKeyboardMarkup(buttons)
@@ -110,28 +126,49 @@ async def handle_text_message(update: Update, context: ContextTypes.DEFAULT_TYPE
             )
             return
 
-        await _save_and_reply(update, context, session, user_id, family.id, category_id, parsed, categories)
+        await _save_and_reply(
+            update,
+            context,
+            session,
+            user_id,
+            family.id,
+            category_id,
+            parsed,
+            categories,
+        )
 
 
-async def _save_and_reply(update, context, session, user_id, family_id, category_id, parsed, categories) -> None:
+async def _save_and_reply(
+    update, context, session, user_id, family_id, category_id, parsed, categories
+) -> None:
     category = next((c for c in categories if c.id == category_id), None)
 
     if parsed.is_income:
         income = await crud.create_income(
-            session, user_id=user_id, family_id=family_id,
-            category_id=category_id, amount=parsed.amount,
+            session,
+            user_id=user_id,
+            family_id=family_id,
+            category_id=category_id,
+            amount=parsed.amount,
             description=parsed.description or None,
         )
         family_members = await crud.get_family_members(session, family_id)
         await notify_income_to_family(context.bot, income, family_members)
         if parsed.description:
-            msg = MSG_TEXT_INCOME_SAVED.format(amount=format_amount(parsed.amount), description=parsed.description)
+            msg = MSG_TEXT_INCOME_SAVED.format(
+                amount=format_amount(parsed.amount), description=parsed.description
+            )
         else:
-            msg = MSG_TEXT_INCOME_SAVED_NO_DESC.format(amount=format_amount(parsed.amount))
+            msg = MSG_TEXT_INCOME_SAVED_NO_DESC.format(
+                amount=format_amount(parsed.amount)
+            )
     else:
         expense = await crud.create_expense(
-            session, user_id=user_id, family_id=family_id,
-            category_id=category_id, amount=parsed.amount,
+            session,
+            user_id=user_id,
+            family_id=family_id,
+            category_id=category_id,
+            amount=parsed.amount,
             description=parsed.description or None,
         )
         family_members = await crud.get_family_members(session, family_id)
@@ -139,25 +176,44 @@ async def _save_and_reply(update, context, session, user_id, family_id, category
         icon = category.icon if category else "📦"
         cat_name = category.name if category else "Прочее"
         if parsed.description:
-            msg = MSG_TEXT_EXPENSE_SAVED.format(icon=icon, category=cat_name, amount=format_amount(parsed.amount), description=parsed.description)
+            msg = MSG_TEXT_EXPENSE_SAVED.format(
+                icon=icon,
+                category=cat_name,
+                amount=format_amount(parsed.amount),
+                description=parsed.description,
+            )
         else:
-            msg = MSG_TEXT_EXPENSE_SAVED_NO_DESC.format(icon=icon, category=cat_name, amount=format_amount(parsed.amount))
+            msg = MSG_TEXT_EXPENSE_SAVED_NO_DESC.format(
+                icon=icon, category=cat_name, amount=format_amount(parsed.amount)
+            )
 
     await update.message.reply_text(msg, parse_mode=HTML_PARSE_MODE)
-    logger.info(f"Text {'income' if parsed.is_income else 'expense'}: user={user_id}, amount={parsed.amount}, desc='{parsed.description}'")
+    kind = "income" if parsed.is_income else "expense"
+    logger.info(
+        f"Text {kind}: user={user_id}, "
+        f"amount={parsed.amount}, desc='{parsed.description}'"
+    )
 
 
-async def text_family_selected(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+async def text_family_selected(
+    update: Update, context: ContextTypes.DEFAULT_TYPE
+) -> None:
     if not update.callback_query or not update.effective_user:
         return
     await update.callback_query.answer()
     data = context.user_data.get("text_expense_parsed")
     if not data:
-        await update.callback_query.edit_message_text("❌ Данные устарели, попробуйте снова.")
+        await update.callback_query.edit_message_text(
+            "❌ Данные устарели, попробуйте снова."
+        )
         return
     family_id = int(update.callback_query.data.replace("text_family_", ""))
     user_id = context.user_data.get("user_id")
-    parsed = ParsedTransaction(amount=Decimal(data["amount"]), description=data["description"], is_income=data["is_income"])
+    parsed = ParsedTransaction(
+        amount=Decimal(data["amount"]),
+        description=data["description"],
+        is_income=data["is_income"],
+    )
     cat_type = CategoryTypeEnum.INCOME if parsed.is_income else CategoryTypeEnum.EXPENSE
 
     async for session in get_db():
@@ -167,58 +223,102 @@ async def text_family_selected(update: Update, context: ContextTypes.DEFAULT_TYP
         if category_id is None:
             context.user_data["text_expense_parsed"]["family_id"] = family_id
             buttons = [
-                [InlineKeyboardButton(f"{c.icon} {c.name}", callback_data=f"text_cat_{c.id}")]
+                [
+                    InlineKeyboardButton(
+                        f"{c.icon} {c.name}", callback_data=f"text_cat_{c.id}"
+                    )
+                ]
                 for c in categories
             ]
             keyboard = InlineKeyboardMarkup(buttons)
             await update.callback_query.edit_message_text(
                 MSG_TEXT_EXPENSE_SELECT_CATEGORY.format(
-                    amount=format_amount(parsed.amount), description=parsed.description or "—",
+                    amount=format_amount(parsed.amount),
+                    description=parsed.description or "—",
                 ),
-                parse_mode=HTML_PARSE_MODE, reply_markup=keyboard,
+                parse_mode=HTML_PARSE_MODE,
+                reply_markup=keyboard,
             )
             return
-        await _save_and_reply_callback(update, context, session, user_id, family_id, category_id, parsed, categories)
+        await _save_and_reply_callback(
+            update,
+            context,
+            session,
+            user_id,
+            family_id,
+            category_id,
+            parsed,
+            categories,
+        )
     context.user_data.pop("text_expense_parsed", None)
 
 
-async def text_category_selected(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+async def text_category_selected(
+    update: Update, context: ContextTypes.DEFAULT_TYPE
+) -> None:
     if not update.callback_query or not update.effective_user:
         return
     await update.callback_query.answer()
     data = context.user_data.get("text_expense_parsed")
     if not data:
-        await update.callback_query.edit_message_text("❌ Данные устарели, попробуйте снова.")
+        await update.callback_query.edit_message_text(
+            "❌ Данные устарели, попробуйте снова."
+        )
         return
     category_id = int(update.callback_query.data.replace("text_cat_", ""))
     family_id = data.get("family_id")
     user_id = context.user_data.get("user_id")
-    parsed = ParsedTransaction(amount=Decimal(data["amount"]), description=data["description"], is_income=data["is_income"])
+    parsed = ParsedTransaction(
+        amount=Decimal(data["amount"]),
+        description=data["description"],
+        is_income=data["is_income"],
+    )
 
     async for session in get_db():
         categories = await crud.get_family_categories(session, family_id)
-        await _save_and_reply_callback(update, context, session, user_id, family_id, category_id, parsed, categories)
+        await _save_and_reply_callback(
+            update,
+            context,
+            session,
+            user_id,
+            family_id,
+            category_id,
+            parsed,
+            categories,
+        )
     context.user_data.pop("text_expense_parsed", None)
 
 
-async def _save_and_reply_callback(update, context, session, user_id, family_id, category_id, parsed, categories) -> None:
+async def _save_and_reply_callback(
+    update, context, session, user_id, family_id, category_id, parsed, categories
+) -> None:
     category = next((c for c in categories if c.id == category_id), None)
     if parsed.is_income:
         income = await crud.create_income(
-            session, user_id=user_id, family_id=family_id,
-            category_id=category_id, amount=parsed.amount,
+            session,
+            user_id=user_id,
+            family_id=family_id,
+            category_id=category_id,
+            amount=parsed.amount,
             description=parsed.description or None,
         )
         family_members = await crud.get_family_members(session, family_id)
         await notify_income_to_family(context.bot, income, family_members)
         if parsed.description:
-            msg = MSG_TEXT_INCOME_SAVED.format(amount=format_amount(parsed.amount), description=parsed.description)
+            msg = MSG_TEXT_INCOME_SAVED.format(
+                amount=format_amount(parsed.amount), description=parsed.description
+            )
         else:
-            msg = MSG_TEXT_INCOME_SAVED_NO_DESC.format(amount=format_amount(parsed.amount))
+            msg = MSG_TEXT_INCOME_SAVED_NO_DESC.format(
+                amount=format_amount(parsed.amount)
+            )
     else:
         expense = await crud.create_expense(
-            session, user_id=user_id, family_id=family_id,
-            category_id=category_id, amount=parsed.amount,
+            session,
+            user_id=user_id,
+            family_id=family_id,
+            category_id=category_id,
+            amount=parsed.amount,
             description=parsed.description or None,
         )
         family_members = await crud.get_family_members(session, family_id)
@@ -226,12 +326,25 @@ async def _save_and_reply_callback(update, context, session, user_id, family_id,
         icon = category.icon if category else "📦"
         cat_name = category.name if category else "Прочее"
         if parsed.description:
-            msg = MSG_TEXT_EXPENSE_SAVED.format(icon=icon, category=cat_name, amount=format_amount(parsed.amount), description=parsed.description)
+            msg = MSG_TEXT_EXPENSE_SAVED.format(
+                icon=icon,
+                category=cat_name,
+                amount=format_amount(parsed.amount),
+                description=parsed.description,
+            )
         else:
-            msg = MSG_TEXT_EXPENSE_SAVED_NO_DESC.format(icon=icon, category=cat_name, amount=format_amount(parsed.amount))
+            msg = MSG_TEXT_EXPENSE_SAVED_NO_DESC.format(
+                icon=icon, category=cat_name, amount=format_amount(parsed.amount)
+            )
     await update.callback_query.edit_message_text(msg, parse_mode=HTML_PARSE_MODE)
 
 
-text_expense_handler = MessageHandler(filters.TEXT & ~filters.COMMAND, handle_text_message)
-text_family_callback_handler = CallbackQueryHandler(text_family_selected, pattern=r"^text_family_\d+$")
-text_category_callback_handler = CallbackQueryHandler(text_category_selected, pattern=r"^text_cat_\d+$")
+text_expense_handler = MessageHandler(
+    filters.TEXT & ~filters.COMMAND, handle_text_message
+)
+text_family_callback_handler = CallbackQueryHandler(
+    text_family_selected, pattern=r"^text_family_\d+$"
+)
+text_category_callback_handler = CallbackQueryHandler(
+    text_category_selected, pattern=r"^text_cat_\d+$"
+)

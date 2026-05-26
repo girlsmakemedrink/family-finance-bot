@@ -3459,9 +3459,7 @@ async def get_user_daily_summary_data(
     ]
     expense_total = sum(r["total"] for r in expenses_by_category)
 
-    stmt_income = select(
-        func.coalesce(func.sum(Income.amount), Decimal("0"))
-    ).where(
+    stmt_income = select(func.coalesce(func.sum(Income.amount), Decimal("0"))).where(
         and_(
             Income.user_id == user_id,
             Income.family_id.in_(family_ids),
@@ -3483,9 +3481,7 @@ async def get_user_daily_summary_data(
             Expense.date < day_end,
         )
     )
-    stmt_month_inc = select(
-        func.coalesce(func.sum(Income.amount), Decimal("0"))
-    ).where(
+    stmt_month_inc = select(func.coalesce(func.sum(Income.amount), Decimal("0"))).where(
         and_(
             Income.user_id == user_id,
             Income.family_id.in_(family_ids),

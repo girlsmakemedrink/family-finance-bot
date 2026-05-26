@@ -6,26 +6,35 @@ from bot.utils.text_parser import parse_transaction_text, ParsedTransaction
 
 
 class TestParseTransactionText:
-
     def test_amount_first_then_description(self):
         result = parse_transaction_text("500 кофе")
-        assert result == ParsedTransaction(amount=Decimal("500"), description="кофе", is_income=False)
+        assert result == ParsedTransaction(
+            amount=Decimal("500"), description="кофе", is_income=False
+        )
 
     def test_description_first_then_amount(self):
         result = parse_transaction_text("такси 350")
-        assert result == ParsedTransaction(amount=Decimal("350"), description="такси", is_income=False)
+        assert result == ParsedTransaction(
+            amount=Decimal("350"), description="такси", is_income=False
+        )
 
     def test_multiword_description_with_currency_suffix(self):
         result = parse_transaction_text("обед в столовой 280р")
-        assert result == ParsedTransaction(amount=Decimal("280"), description="обед в столовой", is_income=False)
+        assert result == ParsedTransaction(
+            amount=Decimal("280"), description="обед в столовой", is_income=False
+        )
 
     def test_amount_first_multiword_description(self):
         result = parse_transaction_text("1200 продукты пятёрочка")
-        assert result == ParsedTransaction(amount=Decimal("1200"), description="продукты пятёрочка", is_income=False)
+        assert result == ParsedTransaction(
+            amount=Decimal("1200"), description="продукты пятёрочка", is_income=False
+        )
 
     def test_income_with_plus_prefix(self):
         result = parse_transaction_text("+50000 зарплата")
-        assert result == ParsedTransaction(amount=Decimal("50000"), description="зарплата", is_income=True)
+        assert result == ParsedTransaction(
+            amount=Decimal("50000"), description="зарплата", is_income=True
+        )
 
     def test_ruble_sign_suffix(self):
         result = parse_transaction_text("300₽ метро")
@@ -95,39 +104,44 @@ class TestParseTransactionText:
 
 
 class TestMatchCategory:
-
     def test_match_food_category(self):
         from bot.utils.text_parser import match_category_by_keywords
         from bot.utils.constants import CATEGORY_KEYWORDS
+
         result = match_category_by_keywords("кофе в старбаксе", CATEGORY_KEYWORDS)
         assert result == "Продукты"
 
     def test_match_transport_category(self):
         from bot.utils.text_parser import match_category_by_keywords
         from bot.utils.constants import CATEGORY_KEYWORDS
+
         result = match_category_by_keywords("такси до работы", CATEGORY_KEYWORDS)
         assert result == "Транспорт"
 
     def test_match_health_category(self):
         from bot.utils.text_parser import match_category_by_keywords
         from bot.utils.constants import CATEGORY_KEYWORDS
+
         result = match_category_by_keywords("аптека лекарства", CATEGORY_KEYWORDS)
         assert result == "Здоровье"
 
     def test_no_match_returns_none(self):
         from bot.utils.text_parser import match_category_by_keywords
         from bot.utils.constants import CATEGORY_KEYWORDS
+
         result = match_category_by_keywords("что-то непонятное", CATEGORY_KEYWORDS)
         assert result is None
 
     def test_case_insensitive(self):
         from bot.utils.text_parser import match_category_by_keywords
         from bot.utils.constants import CATEGORY_KEYWORDS
+
         result = match_category_by_keywords("ТАКСИ домой", CATEGORY_KEYWORDS)
         assert result == "Транспорт"
 
     def test_match_income_category(self):
         from bot.utils.text_parser import match_category_by_keywords
         from bot.utils.constants import INCOME_CATEGORY_KEYWORDS
+
         result = match_category_by_keywords("зарплата за май", INCOME_CATEGORY_KEYWORDS)
         assert result == "Зарплата"

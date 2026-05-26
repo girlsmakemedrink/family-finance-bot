@@ -62,7 +62,7 @@ def _create_settings_text(user) -> str:
     if user.monthly_summary_enabled and user.monthly_summary_time:
         text += f" (1-го числа в {user.monthly_summary_time})"
 
-    text += f"\n📋 <b>Ежедневный отчёт:</b> "
+    text += "\n📋 <b>Ежедневный отчёт:</b> "
     if hasattr(user, "daily_summary_enabled") and user.daily_summary_enabled:
         hour = getattr(user, "daily_summary_time", 21) or 21
         text += f"✅ Включён (в {hour}:00)"
