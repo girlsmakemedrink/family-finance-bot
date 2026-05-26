@@ -35,6 +35,9 @@ class Settings:
         if user_id.strip()
     ]
 
+    # AI Configuration (optional — bot works without it)
+    ANTHROPIC_API_KEY: str = os.getenv("ANTHROPIC_API_KEY", "")
+
     # Bot Settings
     MAX_RETRIES: int = 3
     TIMEOUT: int = 30
