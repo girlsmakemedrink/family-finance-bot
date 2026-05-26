@@ -92,6 +92,14 @@ class User(Base):
         Boolean, default=True, nullable=False
     )  # Receive notifications when family members add expenses
 
+    # Daily summary
+    daily_summary_enabled: Mapped[bool] = mapped_column(
+        Boolean, default=True, nullable=False
+    )
+    daily_summary_time: Mapped[Optional[int]] = mapped_column(
+        Integer, default=21, nullable=True
+    )
+
     # Premium
     is_premium: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     premium_activated_at: Mapped[Optional[datetime]] = mapped_column(

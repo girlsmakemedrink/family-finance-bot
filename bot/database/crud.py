@@ -138,6 +138,8 @@ async def update_user_settings(
             "monthly_summary_enabled",
             "monthly_summary_time",
             "expense_notifications_enabled",
+            "daily_summary_enabled",
+            "daily_summary_time",
             "is_premium",
         }
 
@@ -3402,3 +3404,101 @@ async def get_detailed_statistics(
             f"Error getting detailed statistics for {entity_type} {entity_id}: {e}"
         )
         raise
+
+
+# ============================================================================
+# Daily Digest
+# ============================================================================
+
+
+async def get_user_daily_summary_data(
+    session: AsyncSession, user_id: int, target_date
+) -> dict:
+    """Get daily summary data for a user across all families."""
+    from datetime import datetime, timedelta
+
+    from sqlalchemy import and_, func
+
+    day_start = datetime.combine(target_date, datetime.min.time())
+    day_end = day_start + timedelta(days=1)
+
+    families = await get_user_families(session, user_id)
+    family_ids = [f.id for f in families]
+
+    if not family_ids:
+        return {
+            "expense_total": Decimal("0"),
+            "income_total": Decimal("0"),
+            "expenses_by_category": [],
+            "month_balance": Decimal("0"),
+        }
+
+    stmt = (
+        select(
+            Category.icon,
+            Category.name,
+            func.sum(Expense.amount).label("total"),
+        )
+        .join(Category, Expense.category_id == Category.id)
+        .where(
+            and_(
+                Expense.user_id == user_id,
+                Expense.family_id.in_(family_ids),
+                Expense.date >= day_start,
+                Expense.date < day_end,
+            )
+        )
+        .group_by(Category.id, Category.icon, Category.name)
+        .order_by(func.sum(Expense.amount).desc())
+    )
+    result = await session.execute(stmt)
+    rows = result.all()
+
+    expenses_by_category = [
+        {"icon": r.icon, "name": r.name, "total": r.total} for r in rows
+    ]
+    expense_total = sum(r["total"] for r in expenses_by_category)
+
+    stmt_income = select(
+        func.coalesce(func.sum(Income.amount), Decimal("0"))
+    ).where(
+        and_(
+            Income.user_id == user_id,
+            Income.family_id.in_(family_ids),
+            Income.date >= day_start,
+            Income.date < day_end,
+        )
+    )
+    income_result = await session.execute(stmt_income)
+    income_total = income_result.scalar() or Decimal("0")
+
+    month_start = day_start.replace(day=1)
+    stmt_month_exp = select(
+        func.coalesce(func.sum(Expense.amount), Decimal("0"))
+    ).where(
+        and_(
+            Expense.user_id == user_id,
+            Expense.family_id.in_(family_ids),
+            Expense.date >= month_start,
+            Expense.date < day_end,
+        )
+    )
+    stmt_month_inc = select(
+        func.coalesce(func.sum(Income.amount), Decimal("0"))
+    ).where(
+        and_(
+            Income.user_id == user_id,
+            Income.family_id.in_(family_ids),
+            Income.date >= month_start,
+            Income.date < day_end,
+        )
+    )
+    month_exp = (await session.execute(stmt_month_exp)).scalar() or Decimal("0")
+    month_inc = (await session.execute(stmt_month_inc)).scalar() or Decimal("0")
+
+    return {
+        "expense_total": expense_total,
+        "income_total": income_total,
+        "expenses_by_category": expenses_by_category,
+        "month_balance": month_inc - month_exp,
+    }

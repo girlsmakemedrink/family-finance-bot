@@ -230,6 +230,57 @@ def format_user_contribution(
     return f"👤 {user_name} - {format_amount(amount)} ({percentage:.1f}%)"
 
 
+DAY_MONTH_NAMES_RU = {
+    1: "января",
+    2: "февраля",
+    3: "марта",
+    4: "апреля",
+    5: "мая",
+    6: "июня",
+    7: "июля",
+    8: "августа",
+    9: "сентября",
+    10: "октября",
+    11: "ноября",
+    12: "декабря",
+}
+
+
+def format_daily_digest(
+    date,
+    expenses_by_category: list,
+    expense_total,
+    income_total,
+    month_balance,
+    currency: str = "₽",
+):
+    """Format daily digest message. Returns None if no operations that day."""
+    if not expenses_by_category and income_total == 0:
+        return None
+
+    day = date.day
+    month_name = DAY_MONTH_NAMES_RU.get(date.month, "")
+    header = f"📊 <b>Итоги дня — {day} {month_name}</b>\n\n"
+    lines = [header]
+
+    if expenses_by_category:
+        lines.append(f"Расходы: <b>{format_amount(expense_total)}</b>")
+        for i, cat in enumerate(expenses_by_category):
+            prefix = "└" if i == len(expenses_by_category) - 1 else "├"
+            lines.append(
+                f"{prefix} {cat['icon']} {cat['name']}: {format_amount(cat['total'])}"
+            )
+        lines.append("")
+
+    lines.append(f"Доходы: <b>{format_amount(income_total)}</b>")
+    balance_sign = "+" if month_balance >= 0 else ""
+    lines.append(
+        f"Баланс за месяц: <b>{balance_sign}{format_amount(month_balance)}</b>"
+    )
+
+    return "\n".join(lines)
+
+
 def format_family_summary(summary_data: dict) -> str:
     """Format family expenses summary.
 

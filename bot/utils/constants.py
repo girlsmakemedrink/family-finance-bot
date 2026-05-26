@@ -289,6 +289,13 @@ MSG_TEXT_EXPENSE_SELECT_FAMILY = (
 # Deep Link Invitations
 # ============================================================================
 
+DAILY_SUMMARY_TIME_MAPPING: Dict[str, int] = {
+    "daily_time_18": 18,
+    "daily_time_20": 20,
+    "daily_time_21": 21,
+    "daily_time_22": 22,
+}
+
 MSG_DEEP_LINK_JOINED = (
     "🎉 Вы присоединились к семье <b>{family_name}</b>!\n\n"
     "Теперь вы можете вести совместный бюджет."

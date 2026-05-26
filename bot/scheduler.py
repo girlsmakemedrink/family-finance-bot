@@ -254,6 +254,74 @@ async def check_and_send_monthly_summaries(bot: Bot) -> None:
             )
 
 
+async def check_and_send_daily_digests(bot: Bot) -> None:
+    """Check and send daily digests to eligible users."""
+    now = datetime.utcnow()
+    current_hour = now.hour
+    today = now.date()
+
+    logger.debug(f"Checking daily digests, current hour={current_hour}")
+
+    async for session in get_db():
+        try:
+            from sqlalchemy import select
+
+            from bot.database.models import User
+
+            result = await session.execute(
+                select(User).where(User.daily_summary_enabled == True)  # noqa: E712
+            )
+            users = result.scalars().all()
+
+            logger.info(f"Found {len(users)} users with daily digest enabled")
+
+            sent_count = 0
+            for user in users:
+                target_hour = user.daily_summary_time or 21
+                if current_hour != target_hour:
+                    continue
+                try:
+                    summary = await crud.get_user_daily_summary_data(
+                        session, user.id, today
+                    )
+
+                    from bot.utils.formatters import format_daily_digest
+
+                    message = format_daily_digest(
+                        date=now,
+                        expenses_by_category=summary["expenses_by_category"],
+                        expense_total=summary["expense_total"],
+                        income_total=summary["income_total"],
+                        month_balance=summary["month_balance"],
+                        currency=user.currency,
+                    )
+                    if message is None:
+                        continue
+
+                    await bot.send_message(
+                        chat_id=user.telegram_id,
+                        text=message,
+                        parse_mode=HTML_PARSE_MODE,
+                    )
+                    sent_count += 1
+                    await asyncio.sleep(SUMMARY_SEND_DELAY_SECONDS)
+                except TelegramError as e:
+                    logger.error(
+                        f"Failed to send daily digest to user {user.id}: {e}"
+                    )
+                except Exception as e:
+                    logger.error(
+                        f"Error processing daily digest for user {user.id}: {e}",
+                        exc_info=True,
+                    )
+
+            logger.info(f"Daily digest: sent {sent_count} messages")
+        except Exception as e:
+            logger.error(
+                f"Error in check_and_send_daily_digests: {e}", exc_info=True
+            )
+
+
 async def run_scheduler(bot: Bot) -> None:
     """Run the scheduler loop.
 
@@ -266,15 +334,13 @@ async def run_scheduler(bot: Bot) -> None:
 
     while True:
         try:
-            # Check if we need to send monthly summaries
             await check_and_send_monthly_summaries(bot)
+            await check_and_send_daily_digests(bot)
 
-            # Sleep for 1 hour
             await asyncio.sleep(SCHEDULER_CHECK_INTERVAL_SECONDS)
 
         except Exception as e:
             logger.error(f"Error in scheduler loop: {e}", exc_info=True)
-            # Sleep a bit before retrying
             await asyncio.sleep(SCHEDULER_RETRY_INTERVAL_SECONDS)
 
 

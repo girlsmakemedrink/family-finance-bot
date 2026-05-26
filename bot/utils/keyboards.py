@@ -240,8 +240,24 @@ def get_settings_keyboard() -> InlineKeyboardMarkup:
         [("🌍 Часовой пояс", "settings_timezone")],
         [("📅 Формат даты", "settings_date_format")],
         [("📊 Месячная сводка", "settings_monthly_summary")],
+        [("📋 Ежедневный отчёт", "settings_daily_summary")],
         [("🔔 Уведомления об операциях", "settings_expense_notifications")],
         [HOME_BUTTON],
+    ]
+    return build_inline_keyboard(buttons)
+
+
+def get_daily_summary_time_keyboard() -> InlineKeyboardMarkup:
+    """Get keyboard for daily summary time selection.
+
+    Returns:
+        InlineKeyboardMarkup with time options
+    """
+    buttons = [
+        [("🌆 18:00", "daily_time_18"), ("🌇 20:00", "daily_time_20")],
+        [("🌙 21:00 (по умолч.)", "daily_time_21"), ("🌑 22:00", "daily_time_22")],
+        [("❌ Отключить", "daily_disable")],
+        [("◀️ Назад", "settings")],
     ]
     return build_inline_keyboard(buttons)
 

@@ -13,6 +13,7 @@ from telegram.ext import (
 from bot.database import crud, get_db
 from bot.utils.constants import (
     CURRENCY_MAPPING,
+    DAILY_SUMMARY_TIME_MAPPING,
     DATE_FORMAT_MAPPING,
     HTML_PARSE_MODE,
     TIME_MAPPING,
@@ -20,6 +21,7 @@ from bot.utils.constants import (
 )
 from bot.utils.keyboards import (
     get_currency_keyboard,
+    get_daily_summary_time_keyboard,
     get_date_format_keyboard,
     get_monthly_summary_time_keyboard,
     get_settings_keyboard,
@@ -59,6 +61,13 @@ def _create_settings_text(user) -> str:
 
     if user.monthly_summary_enabled and user.monthly_summary_time:
         text += f" (1-го числа в {user.monthly_summary_time})"
+
+    text += f"\n📋 <b>Ежедневный отчёт:</b> "
+    if hasattr(user, "daily_summary_enabled") and user.daily_summary_enabled:
+        hour = getattr(user, "daily_summary_time", 21) or 21
+        text += f"✅ Включён (в {hour}:00)"
+    else:
+        text += "❌ Выключен"
 
     text += "\n🔔 <b>Уведомления об операциях:</b> "
     text += "✅ Включены" if user.expense_notifications_enabled else "❌ Выключены"
@@ -479,4 +488,68 @@ monthly_summary_time_handler = CallbackQueryHandler(
 
 settings_expense_notifications_handler = CallbackQueryHandler(
     settings_expense_notifications_callback, pattern="^settings_expense_notifications$"
+)
+
+
+# ============================================================================
+# Daily Summary Settings
+# ============================================================================
+
+
+async def settings_daily_summary_callback(
+    update: Update, context: ContextTypes.DEFAULT_TYPE
+) -> None:
+    """Show daily summary settings menu."""
+    if not update.callback_query or not update.callback_query.message:
+        return
+    text = (
+        "📋 <b>Ежедневный отчёт</b>\n\n"
+        "Каждый вечер вы будете получать краткую сводку "
+        "расходов за текущий день.\n\n"
+        "Выберите время отправки:"
+    )
+    await _show_selection_menu(update, text, get_daily_summary_time_keyboard())
+
+
+async def daily_summary_time_callback(
+    update: Update, context: ContextTypes.DEFAULT_TYPE
+) -> None:
+    """Handle daily summary time selection."""
+    if not update.callback_query or not update.effective_user:
+        return
+    callback_data = update.callback_query.data
+    telegram_id = update.effective_user.id
+
+    if callback_data == "daily_disable":
+        success = await _update_user_setting(telegram_id, daily_summary_enabled=False)
+        if success:
+            await update.callback_query.answer("✅ Ежедневный отчёт отключён")
+            await settings_command(update, context)
+        else:
+            await update.callback_query.answer(ERROR_UNKNOWN_USER_MESSAGE)
+        return
+
+    hour = DAILY_SUMMARY_TIME_MAPPING.get(callback_data)
+    if hour is None:
+        await update.callback_query.answer("❌ Неизвестное время")
+        return
+
+    success = await _update_user_setting(
+        telegram_id, daily_summary_enabled=True, daily_summary_time=hour
+    )
+    if success:
+        await update.callback_query.answer(
+            f"✅ Ежедневный отчёт включён! Будет приходить в {hour}:00"
+        )
+        await settings_command(update, context)
+    else:
+        await update.callback_query.answer(ERROR_UNKNOWN_USER_MESSAGE)
+
+
+settings_daily_summary_handler = CallbackQueryHandler(
+    settings_daily_summary_callback, pattern="^settings_daily_summary$"
+)
+
+daily_summary_time_handler_setting = CallbackQueryHandler(
+    daily_summary_time_callback, pattern="^daily_(time_|disable)"
 )

@@ -125,10 +125,12 @@ class FamilyFinanceBot:
         from bot.handlers.search import search_handler
         from bot.handlers.settings import (
             currency_selection_handler,
+            daily_summary_time_handler_setting,
             date_format_selection_handler,
             monthly_summary_time_handler,
             settings_callback_handler,
             settings_currency_handler,
+            settings_daily_summary_handler,
             settings_date_format_handler,
             settings_expense_notifications_handler,
             settings_handler,
@@ -242,6 +244,8 @@ class FamilyFinanceBot:
             date_format_selection_handler,
             settings_monthly_summary_handler,
             monthly_summary_time_handler,
+            settings_daily_summary_handler,
+            daily_summary_time_handler_setting,
             settings_expense_notifications_handler,
         )
 
