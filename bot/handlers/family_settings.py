@@ -16,7 +16,13 @@ from telegram.ext import (
 )
 
 from bot.database import crud
-from bot.utils.constants import HTML_PARSE_MODE, MSG_SHARE_INVITE, MSG_SHARE_INVITE_SENT
+from bot.utils.constants import (
+    HTML_PARSE_MODE,
+    MSG_SHARE_INVITE,
+    MSG_SHARE_INVITE_NO_FAMILIES,
+    MSG_SHARE_INVITE_SELECT_FAMILY,
+    MSG_SHARE_INVITE_SENT,
+)
 from bot.utils.helpers import (
     answer_query_safely as shared_answer_query_safely,
     end_conversation_silently,
@@ -739,6 +745,96 @@ async def family_share_invite_callback(update: Update, context: ContextTypes.DEF
     await update.callback_query.message.edit_text(info_text, parse_mode=HTML_PARSE_MODE, reply_markup=keyboard)
 
 
+async def share_invite_from_menu_callback(
+    update: Update, context: ContextTypes.DEFAULT_TYPE
+) -> None:
+    """Handle share invite from main menu — auto-detect family."""
+    if not update.callback_query or not update.effective_user:
+        return
+    await update.callback_query.answer()
+    telegram_id = update.effective_user.id
+
+    async def get_user_families(session):
+        user = await crud.get_user_by_telegram_id(session, telegram_id)
+        if not user:
+            return None, None
+        families = await crud.get_user_families(session, user.id)
+        return user, families
+
+    result = await handle_db_operation(get_user_families, "Error in share_invite")
+    if result is None or result[0] is None:
+        keyboard = get_home_button()
+        await update.callback_query.message.edit_text(
+            ErrorMessage.USER_NOT_FOUND, reply_markup=keyboard
+        )
+        return
+
+    user, families = result
+    if not families:
+        keyboard = get_home_button()
+        await update.callback_query.message.edit_text(
+            MSG_SHARE_INVITE_NO_FAMILIES, reply_markup=keyboard
+        )
+        return
+
+    if len(families) == 1:
+        family = families[0]
+        bot_info = await context.bot.get_me()
+        deep_link = f"https://t.me/{bot_info.username}?start=join_{family.invite_code}"
+        share_text = MSG_SHARE_INVITE.format(
+            family_name=family.name, deep_link=deep_link
+        )
+        await context.bot.send_message(
+            chat_id=update.effective_user.id, text=share_text
+        )
+        info_text = MSG_SHARE_INVITE_SENT.format(deep_link=deep_link)
+        keyboard = get_home_button()
+        await update.callback_query.message.edit_text(
+            info_text, parse_mode=HTML_PARSE_MODE, reply_markup=keyboard
+        )
+    else:
+        from bot.utils.keyboards import get_family_selection_keyboard
+
+        family_list = [(f.id, f.name) for f in families]
+        keyboard = get_family_selection_keyboard(family_list, "share_family")
+        await update.callback_query.message.edit_text(
+            MSG_SHARE_INVITE_SELECT_FAMILY,
+            parse_mode=HTML_PARSE_MODE,
+            reply_markup=keyboard,
+        )
+
+
+async def share_invite_family_selected_callback(
+    update: Update, context: ContextTypes.DEFAULT_TYPE
+) -> None:
+    """Handle family selection for share invite from main menu."""
+    if not update.callback_query or not update.effective_user:
+        return
+    await update.callback_query.answer()
+    family_id = extract_id_from_callback(update.callback_query.data)
+
+    async def get_family(session):
+        return await crud.get_family_by_id(session, family_id)
+
+    family = await handle_db_operation(get_family, "Error getting family for share")
+    if family is None:
+        return
+
+    bot_info = await context.bot.get_me()
+    deep_link = f"https://t.me/{bot_info.username}?start=join_{family.invite_code}"
+    share_text = MSG_SHARE_INVITE.format(
+        family_name=family.name, deep_link=deep_link
+    )
+    await context.bot.send_message(
+        chat_id=update.effective_user.id, text=share_text
+    )
+    info_text = MSG_SHARE_INVITE_SENT.format(deep_link=deep_link)
+    keyboard = get_home_button()
+    await update.callback_query.message.edit_text(
+        info_text, parse_mode=HTML_PARSE_MODE, reply_markup=keyboard
+    )
+
+
 async def cancel_rename(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     """Cancel rename operation."""
     if update.message:
@@ -791,6 +887,14 @@ family_delete_handler = CallbackQueryHandler(
 
 confirm_delete_family_handler = CallbackQueryHandler(
     confirm_delete_family_callback, pattern=f"^{CallbackPattern.CONFIRM_DELETE_FAMILY}$"
+)
+
+share_invite_menu_handler = CallbackQueryHandler(
+    share_invite_from_menu_callback, pattern="^share_invite$"
+)
+
+share_invite_family_selected_handler = CallbackQueryHandler(
+    share_invite_family_selected_callback, pattern=r"^share_family_\d+$"
 )
 
 family_rename_handler = ConversationHandler(

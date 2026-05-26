@@ -46,6 +46,22 @@ def _find_category_id(parsed: ParsedTransaction, categories: list) -> Optional[i
     return None
 
 
+async def _resolve_user_id(
+    update: Update, context: ContextTypes.DEFAULT_TYPE
+) -> Optional[int]:
+    user_id = context.user_data.get("user_id")
+    if user_id:
+        return user_id
+    telegram_id = update.effective_user.id
+    async for session in get_db():
+        user = await crud.get_user_by_telegram_id(session, telegram_id)
+        if user:
+            context.user_data["user_id"] = user.id
+            context.user_data["telegram_id"] = telegram_id
+            return user.id
+    return None
+
+
 async def handle_text_message(
     update: Update, context: ContextTypes.DEFAULT_TYPE
 ) -> None:
@@ -56,7 +72,7 @@ async def handle_text_message(
     if parsed is None:
         return
 
-    user_id = context.user_data.get("user_id")
+    user_id = await _resolve_user_id(update, context)
     if not user_id:
         return
 

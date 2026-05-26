@@ -118,7 +118,7 @@ def get_main_menu_keyboard(has_families: bool = False) -> InlineKeyboardMarkup:
             [("🕘 Мои последние операции", "recent_ops")],
             [
                 ("👨‍👩‍👧‍👦 Мои семьи", "my_families"),
-                ("➕ Создать семью", "create_family"),
+                ("📤 Пригласить", "share_invite"),
             ],
             [("🔗 Присоединиться", "join_family"), ("⚙️ Настройки", "settings")],
             [("❓ Помощь", "help")],

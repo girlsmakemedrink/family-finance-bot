@@ -314,3 +314,8 @@ MSG_SHARE_INVITE_SENT = (
     "<code>{deep_link}</code>\n\n"
     "Или перешлите сообщение выше."
 )
+MSG_SHARE_INVITE_SELECT_FAMILY = (
+    "📤 <b>Пригласить в семью</b>\n\n"
+    "Выберите семью, в которую хотите пригласить:"
+)
+MSG_SHARE_INVITE_NO_FAMILIES = "❌ Вы не состоите ни в одной семье."

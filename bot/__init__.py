@@ -105,6 +105,8 @@ class FamilyFinanceBot:
             family_settings_handler_cmd,
             family_settings_select_handler,
             family_share_invite_handler,
+            share_invite_family_selected_handler,
+            share_invite_menu_handler,
         )
         from bot.handlers.help import (
             help_callback_handler,
@@ -255,6 +257,8 @@ class FamilyFinanceBot:
             family_settings_select_handler,
             family_regenerate_code_handler,
             family_share_invite_handler,
+            share_invite_menu_handler,
+            share_invite_family_selected_handler,
             family_manage_members_handler,
             family_leave_handler,
             confirm_leave_family_handler,
