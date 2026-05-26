@@ -56,3 +56,46 @@ def test_parse_extraction_response_invalid_amount():
     raw = json.dumps({"amount": "abc", "confidence": 0.5})
     result = parse_extraction_response(raw)
     assert result is None
+
+
+from bot.database import crud
+from bot.database.models import (
+    Category,
+    CategoryTypeEnum,
+    Expense,
+    Family,
+    FamilyMember,
+    RoleEnum,
+    User,
+)
+
+
+async def test_create_expense_with_receipt_photo_id(test_session):
+    """create_expense should accept and store receipt_photo_id."""
+    user = User(telegram_id=888000101, name="Receipt Test")
+    family = Family(name="Receipt Fam", invite_code="RCPTST01")
+    category = Category(name="Receipt Cat", icon="🧪", is_default=True)
+    test_session.add_all([user, family, category])
+    await test_session.commit()
+    await test_session.refresh(user)
+    await test_session.refresh(family)
+    await test_session.refresh(category)
+
+    member = FamilyMember(user_id=user.id, family_id=family.id, role=RoleEnum.MEMBER)
+    test_session.add(member)
+    await test_session.commit()
+
+    expense = await crud.create_expense(
+        test_session,
+        user_id=user.id,
+        family_id=family.id,
+        category_id=category.id,
+        amount=Decimal("1500.00"),
+        description="Пятёрочка",
+        receipt_photo_id="AgACAgIAAxkBAAI_test_photo_id",
+    )
+    await test_session.refresh(expense)
+
+    assert expense.receipt_photo_id == "AgACAgIAAxkBAAI_test_photo_id"
+    assert expense.amount == Decimal("1500.00")
+    assert expense.description == "Пятёрочка"

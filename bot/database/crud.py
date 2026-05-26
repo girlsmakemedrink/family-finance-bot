@@ -1098,6 +1098,7 @@ async def create_expense(
     category_id: int,
     amount: float,
     description: Optional[str] = None,
+    receipt_photo_id: Optional[str] = None,
 ) -> Expense:
     """Create a new expense.
 
@@ -1108,6 +1109,7 @@ async def create_expense(
         category_id: Category ID
         amount: Expense amount
         description: Optional description
+        receipt_photo_id: Optional Telegram photo file ID of receipt
 
     Returns:
         Created Expense object
@@ -1119,6 +1121,7 @@ async def create_expense(
             category_id=category_id,
             amount=Decimal(str(amount)),
             description=description,
+            receipt_photo_id=receipt_photo_id,
         )
         session.add(expense)
         await session.flush()
