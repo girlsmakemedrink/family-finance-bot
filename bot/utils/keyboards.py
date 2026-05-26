@@ -312,9 +312,10 @@ def get_help_keyboard() -> InlineKeyboardMarkup:
     """
     buttons = [
         [("🏠 Управление семьями", "help_families")],
-        [("💰 Учет финансов", "help_expenses")],
-        [("📊 Аналитика", "help_stats")],
+        [("💰 Учёт финансов", "help_expenses")],
+        [("📊 Аналитика и отчёты", "help_stats")],
         [("⚙️ Настройки", "help_settings")],
+        [("⭐ Premium и сканирование", "help_premium")],
         [HOME_BUTTON],
     ]
     return build_inline_keyboard(buttons)

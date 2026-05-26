@@ -110,6 +110,7 @@ class FamilyFinanceBot:
             help_expenses_handler,
             help_families_handler,
             help_handler,
+            help_premium_handler,
             help_settings_handler,
             help_stats_handler,
         )
@@ -221,6 +222,7 @@ class FamilyFinanceBot:
             help_expenses_handler,
             help_stats_handler,
             help_settings_handler,
+            help_premium_handler,
         )
 
         # Register settings callback handlers
