@@ -145,6 +145,7 @@ class FamilyFinanceBot:
             handle_successful_payment,
             premium_buy_callback,
         )
+        from bot.handlers.screenshot import scan_receipt_handler
 
         def register_handlers(*handlers) -> None:
             """Register multiple handlers preserving input order."""
@@ -185,6 +186,7 @@ class FamilyFinanceBot:
             edit_category_handler,
             delete_category_handler,
             family_rename_handler,
+            scan_receipt_handler,
         )
 
         # Register family command handlers
