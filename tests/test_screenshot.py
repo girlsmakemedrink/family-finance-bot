@@ -1,6 +1,5 @@
 """Tests for screenshot scanning system."""
 
-import json
 from decimal import Decimal
 
 from bot.database import crud
@@ -15,8 +14,8 @@ from bot.database.models import (
 from bot.handlers.screenshot import ScanData
 from bot.utils.ai_extractor import (
     ExtractedTransaction,
+    extract_from_text,
     match_category,
-    parse_extraction_response,
 )
 
 
@@ -30,47 +29,84 @@ def test_extracted_transaction_defaults():
     assert tx.confidence == 0.0
 
 
-def test_parse_extraction_response_valid():
-    raw = json.dumps(
-        {
-            "amount": "1500.00",
-            "currency": "RUB",
-            "description": "Пятёрочка",
-            "category_suggestion": "Продукты",
-            "transaction_type": "expense",
-            "confidence": 0.95,
-        }
-    )
-    result = parse_extraction_response(raw)
+def test_extract_from_text_total_keyword():
+    """Should extract amount after ИТОГО keyword."""
+    text = "Молоко 89.00\nХлеб 45.00\nИТОГО 134.00"
+    result = extract_from_text(text)
+    assert result is not None
+    assert result.amount == Decimal("134.00")
+    assert result.confidence == 0.8
+
+
+def test_extract_from_text_itog():
+    """Should extract amount after ИТОГ keyword."""
+    text = "ИТОГ: 2500,50"
+    result = extract_from_text(text)
+    assert result is not None
+    assert result.amount == Decimal("2500.50")
+
+
+def test_extract_from_text_vsego():
+    """Should extract amount after ВСЕГО keyword."""
+    text = "Позиция 1\nВСЕГО = 999.99"
+    result = extract_from_text(text)
+    assert result is not None
+    assert result.amount == Decimal("999.99")
+
+
+def test_extract_from_text_summa():
+    """Should extract amount after СУММА keyword."""
+    text = "СУММА: 1 500.00"
+    result = extract_from_text(text)
+    assert result is not None
     assert result.amount == Decimal("1500.00")
+
+
+def test_extract_from_text_k_oplate():
+    """Should extract amount after К ОПЛАТЕ keyword."""
+    text = "К ОПЛАТЕ 3200.00"
+    result = extract_from_text(text)
+    assert result is not None
+    assert result.amount == Decimal("3200.00")
+
+
+def test_extract_from_text_fallback_largest():
+    """Without total keyword, should pick the largest price."""
+    text = "Молоко 150.00\nХлеб 300.50\nСок 75.00"
+    result = extract_from_text(text)
+    assert result is not None
+    assert result.amount == Decimal("300.50")
+    assert result.confidence == 0.4
+
+
+def test_extract_from_text_merchant_ooo():
+    """Should extract merchant name from ООО pattern."""
+    text = 'ООО "Пятёрочка"\nИТОГО 500.00'
+    result = extract_from_text(text)
+    assert result is not None
+    assert result.amount == Decimal("500.00")
     assert result.description == "Пятёрочка"
-    assert result.category_suggestion == "Продукты"
-    assert result.confidence == 0.95
 
 
-def test_parse_extraction_response_partial():
-    raw = json.dumps({"amount": "250", "confidence": 0.6})
-    result = parse_extraction_response(raw)
-    assert result.amount == Decimal("250")
-    assert result.description is None
-    assert result.category_suggestion is None
+def test_extract_from_text_empty():
+    """Empty text should return None."""
+    assert extract_from_text("") is None
+    assert extract_from_text("   ") is None
+    assert extract_from_text(None) is None
 
 
-def test_parse_extraction_response_invalid_json():
-    result = parse_extraction_response("not json at all")
+def test_extract_from_text_no_numbers():
+    """Text without numbers should return None."""
+    result = extract_from_text("просто текст без чисел")
     assert result is None
 
 
-def test_parse_extraction_response_no_amount():
-    raw = json.dumps({"description": "Something", "confidence": 0.5})
-    result = parse_extraction_response(raw)
-    assert result is None
-
-
-def test_parse_extraction_response_invalid_amount():
-    raw = json.dumps({"amount": "abc", "confidence": 0.5})
-    result = parse_extraction_response(raw)
-    assert result is None
+def test_extract_from_text_comma_decimal():
+    """Should handle comma as decimal separator."""
+    text = "ИТОГО 1234,56"
+    result = extract_from_text(text)
+    assert result is not None
+    assert result.amount == Decimal("1234.56")
 
 
 async def test_create_expense_with_receipt_photo_id(test_session):

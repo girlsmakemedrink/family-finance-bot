@@ -27,7 +27,6 @@ from bot.utils.constants import (
     MSG_SCAN_DAILY_LIMIT,
     MSG_SCAN_DESCRIPTION_LINE,
     MSG_SCAN_ERROR,
-    MSG_SCAN_NO_API_KEY,
     MSG_SCAN_PROCESSING,
     MSG_SCAN_RESULT,
     MSG_SCAN_SAVED,
@@ -49,7 +48,6 @@ from bot.utils.helpers import (
 )
 from bot.utils.keyboards import get_home_button
 from bot.utils.premium import build_upgrade_keyboard
-from config.settings import settings
 
 logger = logging.getLogger(__name__)
 
@@ -265,12 +263,6 @@ async def scan_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
         await _send_or_edit_message(update, text, reply_markup=keyboard)
         return ConversationHandler.END
 
-    # Check API key availability
-    if not settings.ANTHROPIC_API_KEY:
-        keyboard = get_home_button()
-        await _send_or_edit_message(update, MSG_SCAN_NO_API_KEY, reply_markup=keyboard)
-        return ConversationHandler.END
-
     # Check daily limit
     count = _get_scan_count(context)
     if count >= SCAN_DAILY_LIMIT:
@@ -315,10 +307,10 @@ async def scan_receive_photo(update: Update, context: ContextTypes.DEFAULT_TYPE)
         await processing_msg.edit_text(MSG_SCAN_ERROR)
         return ConversationState.WAITING_PHOTO
 
-    # Call AI extractor
+    # Run OCR extraction
     from bot.utils.ai_extractor import extract_from_image
 
-    result = await extract_from_image(bytes(image_bytes), settings.ANTHROPIC_API_KEY)
+    result = await extract_from_image(bytes(image_bytes))
 
     if result is None or result.amount is None:
         cancel_keyboard = InlineKeyboardMarkup(
