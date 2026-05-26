@@ -8,24 +8,33 @@ from typing import Optional
 
 logger = logging.getLogger(__name__)
 
-EXTRACTION_SYSTEM_PROMPT = """You are a financial receipt data extractor. You analyze images of receipts, bank app screenshots, and payment confirmations.
-
-Extract the following data and return ONLY a JSON object (no markdown, no explanation):
-{
-    "amount": "numeric string, e.g. '1500.00'",
-    "currency": "3-letter code or symbol, e.g. 'RUB' or '₽'",
-    "description": "merchant name or payment description, in Russian if visible",
-    "category_suggestion": "one of: Продукты, Транспорт, Развлечения, Здоровье, Одежда, Дом, Кафе и рестораны, Связь, Подписки, Образование, Подарки, Прочее",
-    "transaction_type": "expense or income",
-    "confidence": 0.0 to 1.0
-}
-
-Rules:
-- amount MUST be a plain number string without currency symbols or spaces
-- If you cannot determine a field, omit it from the JSON
-- If you cannot determine the amount at all, return {"confidence": 0.0}
-- For Russian receipts, extract the total (ИТОГО/ИТОГ/ВСЕГО) amount
-- confidence reflects how certain you are about the extraction overall"""
+EXTRACTION_SYSTEM_PROMPT = (  # noqa: E501
+    "You are a financial receipt data extractor. "
+    "You analyze images of receipts, bank app screenshots, "
+    "and payment confirmations.\n\n"
+    "Extract the following data and return ONLY a JSON object "
+    "(no markdown, no explanation):\n"
+    "{\n"
+    '    "amount": "numeric string, e.g. \'1500.00\'",\n'
+    '    "currency": "3-letter code or symbol, e.g. \'RUB\'",\n'
+    '    "description": "merchant name or payment description",\n'
+    '    "category_suggestion": "one of: Продукты, Транспорт, '
+    "Развлечения, Здоровье, Одежда, Дом, "
+    'Кафе и рестораны, Связь, Подписки, Образование, Подарки, Прочее",\n'
+    '    "transaction_type": "expense or income",\n'
+    '    "confidence": 0.0 to 1.0\n'
+    "}\n\n"
+    "Rules:\n"
+    "- amount MUST be a plain number string without currency "
+    "symbols or spaces\n"
+    "- If you cannot determine a field, omit it from the JSON\n"
+    "- If you cannot determine the amount at all, "
+    'return {"confidence": 0.0}\n'
+    "- For Russian receipts, extract the total "
+    "(ИТОГО/ИТОГ/ВСЕГО) amount\n"
+    "- confidence reflects how certain you are about the "
+    "extraction overall"
+)
 
 
 @dataclass

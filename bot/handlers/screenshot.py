@@ -18,7 +18,7 @@ from telegram.ext import (
     filters,
 )
 
-from bot.database import CategoryTypeEnum, crud, get_db
+from bot.database import CategoryTypeEnum, crud
 from bot.utils.constants import (
     HTML_PARSE_MODE,
     MSG_PREMIUM_REQUIRED,
@@ -47,7 +47,7 @@ from bot.utils.helpers import (
     notify_expense_to_family,
     safe_html,
 )
-from bot.utils.keyboards import add_navigation_buttons, get_home_button
+from bot.utils.keyboards import get_home_button
 from bot.utils.premium import build_upgrade_keyboard
 from config.settings import settings
 
@@ -80,7 +80,11 @@ class CallbackPattern:
 
 # Main navigation pattern to catch callbacks from other sections
 # so the conversation can be ended and rerouted.
-MAIN_NAV_PATTERN = "^(start|categories|settings|help|add_expense|add_income|my_expenses|family_expenses|my_families|create_family|join_family|family_settings|stats_start|quick_expense|search)$"
+MAIN_NAV_PATTERN = (
+    "^(start|categories|settings|help|add_expense|add_income"
+    "|my_expenses|family_expenses|my_families|create_family"
+    "|join_family|family_settings|stats_start|quick_expense|search)$"
+)
 
 
 # ============================================================================
@@ -254,7 +258,9 @@ async def scan_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
         return ConversationHandler.END
 
     if not user.is_premium:
-        text = MSG_PREMIUM_REQUIRED + MSG_PREMIUM_UPGRADE.format(price=PREMIUM_STARS_PRICE)
+        text = MSG_PREMIUM_REQUIRED + MSG_PREMIUM_UPGRADE.format(
+            price=PREMIUM_STARS_PRICE
+        )
         keyboard = build_upgrade_keyboard()
         await _send_or_edit_message(update, text, reply_markup=keyboard)
         return ConversationHandler.END
@@ -275,13 +281,7 @@ async def scan_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
 
     # Ask user to send a photo
     cancel_keyboard = InlineKeyboardMarkup(
-        [
-            [
-                InlineKeyboardButton(
-                    "❌ Отмена", callback_data=CallbackPattern.CANCEL
-                )
-            ]
-        ]
+        [[InlineKeyboardButton("❌ Отмена", callback_data=CallbackPattern.CANCEL)]]
     )
     await _send_or_edit_message(
         update, MSG_SCAN_SEND_PHOTO, reply_markup=cancel_keyboard
@@ -291,9 +291,7 @@ async def scan_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     return ConversationState.WAITING_PHOTO
 
 
-async def scan_receive_photo(
-    update: Update, context: ContextTypes.DEFAULT_TYPE
-) -> int:
+async def scan_receive_photo(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     """Receive photo, send to Claude API, show extracted data."""
     if not update.message or not update.message.photo:
         await update.message.reply_text(
@@ -324,13 +322,7 @@ async def scan_receive_photo(
 
     if result is None or result.amount is None:
         cancel_keyboard = InlineKeyboardMarkup(
-            [
-                [
-                    InlineKeyboardButton(
-                        "❌ Отмена", callback_data=CallbackPattern.CANCEL
-                    )
-                ]
-            ]
+            [[InlineKeyboardButton("❌ Отмена", callback_data=CallbackPattern.CANCEL)]]
         )
         await processing_msg.edit_text(
             MSG_SCAN_ERROR,
@@ -376,15 +368,13 @@ async def scan_receive_photo(
                     "✅ Подтвердить", callback_data=CallbackPattern.CONFIRM_AMOUNT
                 )
             ],
-            [
-                InlineKeyboardButton(
-                    "❌ Отмена", callback_data=CallbackPattern.CANCEL
-                )
-            ],
+            [InlineKeyboardButton("❌ Отмена", callback_data=CallbackPattern.CANCEL)],
         ]
     )
 
-    await processing_msg.edit_text(text, parse_mode=HTML_PARSE_MODE, reply_markup=keyboard)
+    await processing_msg.edit_text(
+        text, parse_mode=HTML_PARSE_MODE, reply_markup=keyboard
+    )
 
     logger.info(
         f"Extracted from screenshot: amount={result.amount}, "
@@ -458,16 +448,13 @@ async def scan_confirm(update: Update, context: ContextTypes.DEFAULT_TYPE) -> in
 
     await _edit_message_text_safely(
         query,
-        "👨‍👩‍👧‍👦 <b>Выберите семью</b>\n\n"
-        "Для какой семьи сохранить расход?",
+        "👨‍👩‍👧‍👦 <b>Выберите семью</b>\n\n" "Для какой семьи сохранить расход?",
         reply_markup=keyboard,
     )
     return ConversationState.SELECT_FAMILY
 
 
-async def scan_select_family(
-    update: Update, context: ContextTypes.DEFAULT_TYPE
-) -> int:
+async def scan_select_family(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     """Handle family selection after screenshot confirmation."""
     query = update.callback_query
     await answer_query_safely(query)
@@ -497,9 +484,7 @@ async def scan_select_family(
     return await _show_category_selection(query, context)
 
 
-async def _show_category_selection(
-    query, context: ContextTypes.DEFAULT_TYPE
-) -> int:
+async def _show_category_selection(query, context: ContextTypes.DEFAULT_TYPE) -> int:
     """Show category selection with AI suggestion highlighted."""
     scan_data = ScanData.from_context(context)
 
@@ -550,10 +535,7 @@ async def _show_category_selection(
     keyboard = InlineKeyboardMarkup(keyboard_rows)
 
     amount_str = format_amount(scan_data.amount) if scan_data.amount else "?"
-    text = (
-        f"🏷️ <b>Выберите категорию</b>\n\n"
-        f"💰 Сумма: <b>{amount_str}</b>\n"
-    )
+    text = f"🏷️ <b>Выберите категорию</b>\n\n" f"💰 Сумма: <b>{amount_str}</b>\n"
     if scan_data.description:
         text += f"📝 Описание: {safe_html(scan_data.description)}\n"
     text += "\nВыберите категорию расхода:"
@@ -683,7 +665,9 @@ async def scan_cancel(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int
     scan_data = ScanData()
     scan_data.clear_from_context(context)
 
-    logger.info(f"User {context.user_data.get('user_id')} cancelled screenshot scanning")
+    logger.info(
+        f"User {context.user_data.get('user_id')} cancelled screenshot scanning"
+    )
     return ConversationHandler.END
 
 
@@ -693,9 +677,7 @@ async def scan_cancel(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int
 
 scan_receipt_handler = ConversationHandler(
     entry_points=[
-        CallbackQueryHandler(
-            scan_start, pattern=f"^{CallbackPattern.SCAN_START}$"
-        ),
+        CallbackQueryHandler(scan_start, pattern=f"^{CallbackPattern.SCAN_START}$"),
         CommandHandler("scan", scan_start),
     ],
     states={
@@ -722,16 +704,10 @@ scan_receipt_handler = ConversationHandler(
     },
     fallbacks=[
         CommandHandler("cancel", scan_cancel),
-        CallbackQueryHandler(
-            scan_cancel, pattern=f"^{CallbackPattern.CANCEL}$"
-        ),
-        CallbackQueryHandler(
-            end_conversation_silently, pattern="^nav_back$"
-        ),
+        CallbackQueryHandler(scan_cancel, pattern=f"^{CallbackPattern.CANCEL}$"),
+        CallbackQueryHandler(end_conversation_silently, pattern="^nav_back$"),
         # Main navigation fallbacks - end conversation and route to new section
-        CallbackQueryHandler(
-            end_conversation_and_route, pattern=MAIN_NAV_PATTERN
-        ),
+        CallbackQueryHandler(end_conversation_and_route, pattern=MAIN_NAV_PATTERN),
     ],
     allow_reentry=True,
     name="scan_receipt_conversation",

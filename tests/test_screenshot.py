@@ -2,9 +2,22 @@
 
 import json
 from decimal import Decimal
-from unittest.mock import AsyncMock, MagicMock, patch
 
-from bot.utils.ai_extractor import ExtractedTransaction, parse_extraction_response
+from bot.database import crud
+from bot.database.models import (
+    Category,
+    CategoryTypeEnum,
+    Family,
+    FamilyMember,
+    RoleEnum,
+    User,
+)
+from bot.handlers.screenshot import ScanData
+from bot.utils.ai_extractor import (
+    ExtractedTransaction,
+    match_category,
+    parse_extraction_response,
+)
 
 
 def test_extracted_transaction_defaults():
@@ -18,14 +31,16 @@ def test_extracted_transaction_defaults():
 
 
 def test_parse_extraction_response_valid():
-    raw = json.dumps({
-        "amount": "1500.00",
-        "currency": "RUB",
-        "description": "Пятёрочка",
-        "category_suggestion": "Продукты",
-        "transaction_type": "expense",
-        "confidence": 0.95,
-    })
+    raw = json.dumps(
+        {
+            "amount": "1500.00",
+            "currency": "RUB",
+            "description": "Пятёрочка",
+            "category_suggestion": "Продукты",
+            "transaction_type": "expense",
+            "confidence": 0.95,
+        }
+    )
     result = parse_extraction_response(raw)
     assert result.amount == Decimal("1500.00")
     assert result.description == "Пятёрочка"
@@ -58,18 +73,6 @@ def test_parse_extraction_response_invalid_amount():
     assert result is None
 
 
-from bot.database import crud
-from bot.database.models import (
-    Category,
-    CategoryTypeEnum,
-    Expense,
-    Family,
-    FamilyMember,
-    RoleEnum,
-    User,
-)
-
-
 async def test_create_expense_with_receipt_photo_id(test_session):
     """create_expense should accept and store receipt_photo_id."""
     user = User(telegram_id=888000101, name="Receipt Test")
@@ -99,9 +102,6 @@ async def test_create_expense_with_receipt_photo_id(test_session):
     assert expense.receipt_photo_id == "AgACAgIAAxkBAAI_test_photo_id"
     assert expense.amount == Decimal("1500.00")
     assert expense.description == "Пятёрочка"
-
-
-from bot.utils.ai_extractor import match_category
 
 
 async def test_match_category_exact(test_session):
@@ -164,9 +164,6 @@ async def test_match_category_none_suggestion(test_session):
 
     result = await match_category(test_session, family.id, None)
     assert result is None
-
-
-from bot.handlers.screenshot import ScanData
 
 
 def test_scan_data_defaults():
