@@ -172,25 +172,36 @@ SCAN_DAILY_LIMIT = 10
 MSG_SCAN_SEND_PHOTO = (
     "📸 <b>Сканирование чека</b>\n\n"
     "Отправьте фото чека или скриншот банковского приложения.\n\n"
-    "Я распознаю сумму, описание и предложу категорию."
+    "Я распознаю все суммы и предложу добавить каждую отдельно."
 )
 
 MSG_SCAN_PROCESSING = "⏳ Анализирую изображение..."
 
-MSG_SCAN_RESULT = (
+MSG_SCAN_FOUND_ITEMS = (
     "📸 <b>Результат сканирования</b>\n\n"
-    "💰 Сумма: <b>{amount}</b>\n"
+    "Найдено сумм: <b>{count}</b>\n\n"
+    "{items_preview}"
+)
+
+MSG_SCAN_ITEM = (
+    "💰 <b>Сумма {current}/{total}</b>\n\n"
+    "Сумма: <b>{amount}</b>\n"
     "{description_line}"
-    "{category_line}"
     "\nВыберите действие:"
 )
 
 MSG_SCAN_DESCRIPTION_LINE = "📝 Описание: {description}\n"
-MSG_SCAN_CATEGORY_LINE = "🏷️ Категория (предложение): {category}\n"
 
-MSG_SCAN_ERROR = (
-    "❌ Не удалось распознать данные из изображения.\n\n"
-    "Попробуйте отправить более чёткое фото чека."
+MSG_SCAN_ENTER_DESCRIPTION = (
+    "📝 <b>Описание расхода</b>\n\n"
+    "💰 Сумма: <b>{amount}</b>\n"
+    "🏷️ Категория: {category}\n\n"
+    "Введите описание или нажмите кнопку ниже:"
+)
+
+MSG_SCAN_NO_AMOUNTS = (
+    "❌ Не удалось найти суммы на изображении.\n\n"
+    "Попробуйте отправить более чёткое фото."
 )
 
 MSG_SCAN_DAILY_LIMIT = (
@@ -198,10 +209,11 @@ MSG_SCAN_DAILY_LIMIT = (
     "Лимит обновится завтра."
 )
 
-MSG_SCAN_SAVED = (
-    "✅ <b>Расход сохранён!</b>\n\n"
-    "💰 Сумма: <b>{amount}</b>\n"
-    "🏷️ Категория: {category}\n"
-    "{description_line}"
-    "👨‍👩‍👧‍👦 Семья: {family}"
+MSG_SCAN_SAVED = "✅ Сохранено: <b>{amount}</b> → {category}"
+
+MSG_SCAN_SUMMARY = (
+    "📊 <b>Сканирование завершено!</b>\n\n"
+    "Найдено: <b>{total}</b>\n"
+    "Сохранено: <b>{saved}</b>\n"
+    "Пропущено: <b>{skipped}</b>"
 )

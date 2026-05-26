@@ -1,4 +1,4 @@
-"""Tests for screenshot scanning system."""
+"""Tests for screenshot scanning system — batch mode."""
 
 from decimal import Decimal
 
@@ -14,7 +14,7 @@ from bot.database.models import (
 from bot.handlers.screenshot import ScanData
 from bot.utils.ai_extractor import (
     ExtractedTransaction,
-    extract_from_text,
+    extract_all_from_text,
     match_category,
 )
 
@@ -29,84 +29,123 @@ def test_extracted_transaction_defaults():
     assert tx.confidence == 0.0
 
 
-def test_extract_from_text_total_keyword():
-    """Should extract amount after ИТОГО keyword."""
+def test_extract_all_total_keyword():
+    """Should extract all amounts including ИТОГО."""
     text = "Молоко 89.00\nХлеб 45.00\nИТОГО 134.00"
-    result = extract_from_text(text)
-    assert result is not None
-    assert result.amount == Decimal("134.00")
-    assert result.confidence == 0.8
+    results = extract_all_from_text(text)
+    assert len(results) == 3
+    amounts = [r.amount for r in results]
+    assert Decimal("89.00") in amounts
+    assert Decimal("45.00") in amounts
+    assert Decimal("134.00") in amounts
 
 
-def test_extract_from_text_itog():
+def test_extract_all_total_high_confidence():
+    """ИТОГО lines should have higher confidence."""
+    text = "Молоко 89.00\nИТОГО 134.00"
+    results = extract_all_from_text(text)
+    total_tx = [r for r in results if r.amount == Decimal("134.00")][0]
+    item_tx = [r for r in results if r.amount == Decimal("89.00")][0]
+    assert total_tx.confidence == 0.8
+    assert item_tx.confidence == 0.5
+
+
+def test_extract_all_itog():
     """Should extract amount after ИТОГ keyword."""
     text = "ИТОГ: 2500,50"
-    result = extract_from_text(text)
-    assert result is not None
-    assert result.amount == Decimal("2500.50")
+    results = extract_all_from_text(text)
+    assert len(results) == 1
+    assert results[0].amount == Decimal("2500.50")
 
 
-def test_extract_from_text_vsego():
+def test_extract_all_vsego():
     """Should extract amount after ВСЕГО keyword."""
-    text = "Позиция 1\nВСЕГО = 999.99"
-    result = extract_from_text(text)
-    assert result is not None
-    assert result.amount == Decimal("999.99")
+    text = "Позиция 1 100.00\nВСЕГО = 999.99"
+    results = extract_all_from_text(text)
+    assert len(results) == 2
+    amounts = [r.amount for r in results]
+    assert Decimal("999.99") in amounts
 
 
-def test_extract_from_text_summa():
+def test_extract_all_summa():
     """Should extract amount after СУММА keyword."""
     text = "СУММА: 1 500.00"
-    result = extract_from_text(text)
-    assert result is not None
-    assert result.amount == Decimal("1500.00")
+    results = extract_all_from_text(text)
+    assert len(results) == 1
+    assert results[0].amount == Decimal("1500.00")
 
 
-def test_extract_from_text_k_oplate():
+def test_extract_all_k_oplate():
     """Should extract amount after К ОПЛАТЕ keyword."""
     text = "К ОПЛАТЕ 3200.00"
-    result = extract_from_text(text)
-    assert result is not None
-    assert result.amount == Decimal("3200.00")
+    results = extract_all_from_text(text)
+    assert len(results) == 1
+    assert results[0].amount == Decimal("3200.00")
 
 
-def test_extract_from_text_fallback_largest():
-    """Without total keyword, should pick the largest price."""
+def test_extract_all_multiple_items():
+    """Should extract all individual amounts from receipt."""
     text = "Молоко 150.00\nХлеб 300.50\nСок 75.00"
-    result = extract_from_text(text)
-    assert result is not None
-    assert result.amount == Decimal("300.50")
-    assert result.confidence == 0.4
+    results = extract_all_from_text(text)
+    assert len(results) == 3
+    amounts = sorted([r.amount for r in results])
+    assert amounts == [Decimal("75.00"), Decimal("150.00"), Decimal("300.50")]
 
 
-def test_extract_from_text_merchant_ooo():
-    """Should extract merchant name from ООО pattern."""
-    text = 'ООО "Пятёрочка"\nИТОГО 500.00'
-    result = extract_from_text(text)
-    assert result is not None
-    assert result.amount == Decimal("500.00")
-    assert result.description == "Пятёрочка"
+def test_extract_all_with_descriptions():
+    """Should extract descriptions from text before amounts."""
+    text = "Молоко 89.00\nХлеб белый 45.00"
+    results = extract_all_from_text(text)
+    assert len(results) == 2
+    milk = [r for r in results if r.amount == Decimal("89.00")][0]
+    bread = [r for r in results if r.amount == Decimal("45.00")][0]
+    assert milk.description == "Молоко"
+    assert bread.description == "Хлеб белый"
 
 
-def test_extract_from_text_empty():
-    """Empty text should return None."""
-    assert extract_from_text("") is None
-    assert extract_from_text("   ") is None
-    assert extract_from_text(None) is None
+def test_extract_all_bank_history_style():
+    """Should handle bank history format with descriptions."""
+    text = "Пятёрочка 1500.00\nЯндекс Такси 350.00\nАптека 220.50"
+    results = extract_all_from_text(text)
+    assert len(results) == 3
+    assert results[0].description == "Пятёрочка"
+    assert results[0].amount == Decimal("1500.00")
 
 
-def test_extract_from_text_no_numbers():
-    """Text without numbers should return None."""
-    result = extract_from_text("просто текст без чисел")
-    assert result is None
+def test_extract_all_empty():
+    """Empty text should return empty list."""
+    assert extract_all_from_text("") == []
+    assert extract_all_from_text("   ") == []
+    assert extract_all_from_text(None) == []
 
 
-def test_extract_from_text_comma_decimal():
+def test_extract_all_no_numbers():
+    """Text without numbers should return empty list."""
+    results = extract_all_from_text("просто текст без чисел")
+    assert results == []
+
+
+def test_extract_all_comma_decimal():
     """Should handle comma as decimal separator."""
     text = "ИТОГО 1234,56"
-    result = extract_from_text(text)
-    assert result is not None
-    assert result.amount == Decimal("1234.56")
+    results = extract_all_from_text(text)
+    assert len(results) == 1
+    assert results[0].amount == Decimal("1234.56")
+
+
+def test_extract_all_small_amounts_filtered():
+    """Amounts less than 1.00 should be filtered out."""
+    text = "Скидка 0.50\nМолоко 89.00"
+    results = extract_all_from_text(text)
+    assert len(results) == 1
+    assert results[0].amount == Decimal("89.00")
+
+
+def test_extract_all_fallback_single():
+    """When no per-line matches, fallback returns largest amount."""
+    text = "some text 42.99 embedded in line with 10.50 too"
+    results = extract_all_from_text(text)
+    assert len(results) >= 1
 
 
 async def test_create_expense_with_receipt_photo_id(test_session):
@@ -120,7 +159,9 @@ async def test_create_expense_with_receipt_photo_id(test_session):
     await test_session.refresh(family)
     await test_session.refresh(category)
 
-    member = FamilyMember(user_id=user.id, family_id=family.id, role=RoleEnum.MEMBER)
+    member = FamilyMember(
+        user_id=user.id, family_id=family.id, role=RoleEnum.MEMBER
+    )
     test_session.add(member)
     await test_session.commit()
 
@@ -206,6 +247,8 @@ def test_scan_data_defaults():
     data = ScanData()
     assert data.family_id is None
     assert data.photo_file_id is None
-    assert data.amount is None
+    assert data.transactions == []
+    assert data.current_index == 0
+    assert data.saved_count == 0
+    assert data.skipped_count == 0
     assert data.category_id is None
-    assert data.description is None
