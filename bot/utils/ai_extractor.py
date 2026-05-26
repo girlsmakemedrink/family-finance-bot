@@ -114,3 +114,32 @@ async def extract_from_image(
     except Exception as e:
         logger.error(f"Claude API extraction failed: {e}")
         return None
+
+
+async def match_category(session, family_id: int, suggestion: Optional[str]):
+    """Match an AI-suggested category name to an existing category.
+
+    Args:
+        session: Database session
+        family_id: Family ID to look up categories for
+        suggestion: Category name suggested by AI extraction
+
+    Returns:
+        Matching Category object or None
+    """
+    if not suggestion:
+        return None
+
+    from bot.database.crud import get_family_categories
+    from bot.database.models import CategoryTypeEnum
+
+    categories = await get_family_categories(
+        session, family_id, category_type=CategoryTypeEnum.EXPENSE
+    )
+
+    suggestion_lower = suggestion.lower().strip()
+    for cat in categories:
+        if cat.name.lower().strip() == suggestion_lower:
+            return cat
+
+    return None

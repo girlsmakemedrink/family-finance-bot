@@ -99,3 +99,68 @@ async def test_create_expense_with_receipt_photo_id(test_session):
     assert expense.receipt_photo_id == "AgACAgIAAxkBAAI_test_photo_id"
     assert expense.amount == Decimal("1500.00")
     assert expense.description == "Пятёрочка"
+
+
+from bot.utils.ai_extractor import match_category
+
+
+async def test_match_category_exact(test_session):
+    family = Family(name="Match Fam", invite_code="MATCH001")
+    test_session.add(family)
+    await test_session.commit()
+    await test_session.refresh(family)
+
+    cat = Category(
+        name="Продукты",
+        icon="🛒",
+        is_default=True,
+        category_type=CategoryTypeEnum.EXPENSE,
+    )
+    test_session.add(cat)
+    await test_session.commit()
+    await test_session.refresh(cat)
+
+    result = await match_category(test_session, family.id, "Продукты")
+    assert result is not None
+    assert result.name == "Продукты"
+
+
+async def test_match_category_case_insensitive(test_session):
+    family = Family(name="Match Fam 2", invite_code="MATCH002")
+    test_session.add(family)
+    await test_session.commit()
+    await test_session.refresh(family)
+
+    cat = Category(
+        name="Транспорт",
+        icon="🚗",
+        is_default=True,
+        category_type=CategoryTypeEnum.EXPENSE,
+    )
+    test_session.add(cat)
+    await test_session.commit()
+    await test_session.refresh(cat)
+
+    result = await match_category(test_session, family.id, "транспорт")
+    assert result is not None
+    assert result.name == "Транспорт"
+
+
+async def test_match_category_no_match(test_session):
+    family = Family(name="Match Fam 3", invite_code="MATCH003")
+    test_session.add(family)
+    await test_session.commit()
+    await test_session.refresh(family)
+
+    result = await match_category(test_session, family.id, "Несуществующая")
+    assert result is None
+
+
+async def test_match_category_none_suggestion(test_session):
+    family = Family(name="Match Fam 4", invite_code="MATCH004")
+    test_session.add(family)
+    await test_session.commit()
+    await test_session.refresh(family)
+
+    result = await match_category(test_session, family.id, None)
+    assert result is None
