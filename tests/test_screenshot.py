@@ -164,3 +164,15 @@ async def test_match_category_none_suggestion(test_session):
 
     result = await match_category(test_session, family.id, None)
     assert result is None
+
+
+from bot.handlers.screenshot import ScanData
+
+
+def test_scan_data_defaults():
+    data = ScanData()
+    assert data.family_id is None
+    assert data.photo_file_id is None
+    assert data.amount is None
+    assert data.category_id is None
+    assert data.description is None
