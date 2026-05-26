@@ -29,6 +29,7 @@ NAVIGATION_ROUTES: Dict[str, tuple[str, str]] = {
     "stats_start": ("bot.handlers.statistics", "stats_start"),
     "my_families": ("bot.handlers.family", "my_families_command"),
     "family_settings": ("bot.handlers.family_settings", "family_settings_command"),
+    "scan_receipt": ("bot.handlers.screenshot", "scan_start"),
 }
 
 
@@ -36,12 +37,12 @@ async def _import_and_call_handler(
     module_name: str,
     function_name: str,
     update: Update,
-    context: ContextTypes.DEFAULT_TYPE
+    context: ContextTypes.DEFAULT_TYPE,
 ) -> None:
     """Dynamically import and call a handler function.
-    
+
     This approach avoids circular dependencies by importing handlers only when needed.
-    
+
     Args:
         module_name: Full module path (e.g., "bot.handlers.start")
         function_name: Name of the function to call
@@ -50,6 +51,7 @@ async def _import_and_call_handler(
     """
     try:
         import importlib
+
         module = importlib.import_module(module_name)
         handler_func = getattr(module, function_name)
         await handler_func(update, context)
@@ -57,16 +59,15 @@ async def _import_and_call_handler(
         logger.error(f"Failed to import handler {module_name}.{function_name}: {e}")
         # Fallback to start
         from bot.handlers.start import start_callback
+
         await start_callback(update, context)
 
 
 async def _handle_navigation_state(
-    previous_state: str,
-    update: Update,
-    context: ContextTypes.DEFAULT_TYPE
+    previous_state: str, update: Update, context: ContextTypes.DEFAULT_TYPE
 ) -> None:
     """Route to appropriate handler based on navigation state.
-    
+
     Args:
         previous_state: State to navigate to
         update: Telegram update object
@@ -78,8 +79,11 @@ async def _handle_navigation_state(
         await _import_and_call_handler(module_name, function_name, update, context)
     else:
         # Unknown state, go to start
-        logger.warning(f"Unknown navigation state: {previous_state}, redirecting to start")
+        logger.warning(
+            f"Unknown navigation state: {previous_state}, redirecting to start"
+        )
         from bot.handlers.start import start_callback
+
         await start_callback(update, context)
 
 
@@ -87,15 +91,15 @@ async def _handle_navigation_state(
 # Navigation Handler
 # ============================================================================
 
+
 async def navigation_back_handler(
-    update: Update,
-    context: ContextTypes.DEFAULT_TYPE
+    update: Update, context: ContextTypes.DEFAULT_TYPE
 ) -> None:
     """Handle navigation back button press.
-    
+
     This handler manages the navigation history and routes users to the
     appropriate previous state.
-    
+
     Args:
         update: Telegram update object
         context: Telegram context object
@@ -103,26 +107,27 @@ async def navigation_back_handler(
     query = update.callback_query
     if not query:
         return
-    
+
     # Answer callback to remove loading state
     await query.answer()
-    
+
     # Get previous state from history
     previous_state = NavigationManager.get_previous_state(context)
-    
+
     if not previous_state:
         # No history, go to start
         logger.info("No navigation history, redirecting to start")
         NavigationManager.pop_state(context)
         from bot.handlers.start import start_callback
+
         await start_callback(update, context)
         return
-    
+
     logger.info(f"Navigating back to state: {previous_state}")
-    
+
     # Pop the state now that we know where we're going
     NavigationManager.pop_state(context)
-    
+
     # Route to appropriate handler
     await _handle_navigation_state(previous_state, update, context)
 
@@ -132,8 +137,7 @@ async def navigation_back_handler(
 # ============================================================================
 
 navigation_back_callback_handler = CallbackQueryHandler(
-    navigation_back_handler,
-    pattern="^nav_back$"
+    navigation_back_handler, pattern="^nav_back$"
 )
 
 

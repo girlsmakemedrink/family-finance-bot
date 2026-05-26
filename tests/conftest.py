@@ -37,13 +37,13 @@ async def test_engine(mock_settings) -> AsyncGenerator[AsyncEngine, None]:
         "sqlite+aiosqlite:///:memory:",
         echo=False,
     )
-    
+
     # Create all tables
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
-    
+
     yield engine
-    
+
     # Cleanup
     await engine.dispose()
 
@@ -52,11 +52,9 @@ async def test_engine(mock_settings) -> AsyncGenerator[AsyncEngine, None]:
 async def test_session(test_engine: AsyncEngine) -> AsyncGenerator[AsyncSession, None]:
     """Create a test database session."""
     async_session = sessionmaker(
-        test_engine,
-        class_=AsyncSession,
-        expire_on_commit=False
+        test_engine, class_=AsyncSession, expire_on_commit=False
     )
-    
+
     async with async_session() as session:
         yield session
         await session.rollback()
@@ -65,11 +63,7 @@ async def test_session(test_engine: AsyncEngine) -> AsyncGenerator[AsyncSession,
 @pytest_asyncio.fixture
 async def test_user(test_session: AsyncSession) -> User:
     """Create a test user."""
-    user = User(
-        telegram_id=123456789,
-        name="Test User",
-        username="testuser"
-    )
+    user = User(telegram_id=123456789, name="Test User", username="testuser")
     test_session.add(user)
     await test_session.commit()
     await test_session.refresh(user)
@@ -79,10 +73,7 @@ async def test_user(test_session: AsyncSession) -> User:
 @pytest_asyncio.fixture
 async def test_family(test_session: AsyncSession) -> Family:
     """Create a test family."""
-    family = Family(
-        name="Test Family",
-        invite_code="TESTCODE"
-    )
+    family = Family(name="Test Family", invite_code="TESTCODE")
     test_session.add(family)
     await test_session.commit()
     await test_session.refresh(family)
@@ -92,11 +83,7 @@ async def test_family(test_session: AsyncSession) -> Family:
 @pytest_asyncio.fixture
 async def test_category(test_session: AsyncSession) -> Category:
     """Create a test category."""
-    category = Category(
-        name="Test Category",
-        icon="🧪",
-        is_default=True
-    )
+    category = Category(name="Test Category", icon="🧪", is_default=True)
     test_session.add(category)
     await test_session.commit()
     await test_session.refresh(category)
@@ -105,17 +92,13 @@ async def test_category(test_session: AsyncSession) -> Category:
 
 @pytest_asyncio.fixture
 async def test_family_member(
-    test_session: AsyncSession,
-    test_user: User,
-    test_family: Family
+    test_session: AsyncSession, test_user: User, test_family: Family
 ) -> FamilyMember:
     """Create a test family member."""
     from bot.database.models import RoleEnum
-    
+
     member = FamilyMember(
-        user_id=test_user.id,
-        family_id=test_family.id,
-        role=RoleEnum.ADMIN
+        user_id=test_user.id, family_id=test_family.id, role=RoleEnum.ADMIN
     )
     test_session.add(member)
     await test_session.commit()
@@ -128,17 +111,17 @@ async def test_expense(
     test_session: AsyncSession,
     test_user: User,
     test_family: Family,
-    test_category: Category
+    test_category: Category,
 ) -> Expense:
     """Create a test expense."""
     from decimal import Decimal
-    
+
     expense = Expense(
         user_id=test_user.id,
         family_id=test_family.id,
         category_id=test_category.id,
         amount=Decimal("100.50"),
-        description="Test expense"
+        description="Test expense",
     )
     test_session.add(expense)
     await test_session.commit()
@@ -170,4 +153,3 @@ def mock_telegram_context():
     context.chat_data = {}
     context.bot_data = {}
     return context
-
