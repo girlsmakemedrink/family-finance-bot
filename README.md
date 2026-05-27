@@ -1,5 +1,13 @@
 # Family Finance Bot 💰
 
+![CI](https://github.com/girlsmakemedrink/family-finance-bot/actions/workflows/ci.yml/badge.svg)
+![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)
+![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)
+
+<p align="center">
+  <img src="assets/bot_animation_640x360.gif" alt="Family Finance Bot Demo" width="640">
+</p>
+
 Telegram-бот для учета семейных расходов и доходов с поддержкой нескольких пользователей.
 
 ## Описание проекта
@@ -232,7 +240,7 @@ open htmlcov/index.html  # macOS
 xdg-open htmlcov/index.html  # Linux
 ```
 
-**Текущее покрытие: >70%** ✅
+**Текущее покрытие: 32%**
 
 ### Форматирование и проверка кода
 
@@ -359,7 +367,7 @@ tail -f logs/errors.log
 
 Проект полностью готов к развертыванию в production:
 
-- ✅ **Тесты**: Покрытие >70%, полная интеграция с pytest
+- ✅ **Тесты**: Покрытие 32%, полная интеграция с pytest
 - ✅ **Docker**: Multi-stage build, оптимизированный размер образа
 - ✅ **Docker Compose**: PostgreSQL + бот с health checks
 - ✅ **Systemd**: Service файл для автозапуска на VPS
@@ -464,9 +472,9 @@ MIT License
 ## Поддержка
 
 Для вопросов и предложений:
-- 🐛 **Баги**: создавайте [Issues](https://github.com/your-repo/issues)
-- 💡 **Идеи**: создавайте [Discussions](https://github.com/your-repo/discussions)
-- 📧 **Email**: your-email@example.com
+- 🐛 **Баги**: создавайте [Issues](https://github.com/girlsmakemedrink/family-finance-bot/issues)
+- 💡 **Идеи**: создавайте [Discussions](https://github.com/girlsmakemedrink/family-finance-bot/discussions)
+- 📧 **Email**: ter.kir777@gmail.com
 
 ## Благодарности
 
