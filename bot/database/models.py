@@ -599,3 +599,33 @@ class RecurringTransaction(Base):
         Index("ix_recurring_family_active", "family_id", "is_active"),
         Index("ix_recurring_next_run", "next_run_date", "is_active"),
     )
+
+
+class Feedback(Base):
+    __tablename__ = "feedback"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    trigger_type: Mapped[str] = mapped_column(String(50), nullable=False)
+    trigger_entity_id: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    is_positive: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    complaint_category: Mapped[Optional[str]] = mapped_column(
+        String(50), nullable=True
+    )
+    comment: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=datetime.utcnow, nullable=False
+    )
+
+    user: Mapped["User"] = relationship("User")
+
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id", "trigger_type", "trigger_entity_id",
+            name="uq_feedback_user_trigger",
+        ),
+        Index("ix_feedback_user_trigger", "user_id", "trigger_type"),
+        Index("ix_feedback_created", "created_at"),
+    )
