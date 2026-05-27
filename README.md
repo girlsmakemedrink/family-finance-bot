@@ -5,7 +5,7 @@
 ![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)
 
 <p align="center">
-  <img src="assets/bot_animation_640x360.gif" alt="Family Finance Bot Demo" width="640">
+  <img src="assets/hero.png" alt="Family Finance Bot" width="400">
 </p>
 
 Telegram-бот для учета семейных расходов и доходов с поддержкой нескольких пользователей.
