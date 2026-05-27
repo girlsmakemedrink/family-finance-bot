@@ -20,6 +20,8 @@ from telegram.ext import (
 
 from bot.database import CategoryTypeEnum, crud, get_db
 from bot.utils.analytics import track_event, EVENT_EXPENSE_ADDED, EVENT_FIRST_EXPENSE
+from bot.utils.constants import FEEDBACK_TRIGGER_10TH_EXPENSE, MSG_FEEDBACK_10TH_EXPENSE
+from bot.utils.feedback import append_feedback_row, should_show_feedback
 from bot.utils.constants import (
     AMOUNT_CONFIRM_THRESHOLD,
     ERROR_USER_NOT_REGISTERED,
@@ -481,9 +483,13 @@ async def create_expense_and_load_related_data(
             session,
             user_id=user_id,
             event_type=EVENT_EXPENSE_ADDED,
-            metadata={"amount": str(expense_data.amount), "family_id": expense_data.family_id},
+            metadata={
+                "amount": str(expense_data.amount),
+                "family_id": expense_data.family_id,
+            },
         )
         from bot.utils.budget_checker import check_budget_after_expense
+
         await check_budget_after_expense(
             context.bot, session, expense_data.family_id, expense_data.category_id
         )
@@ -1400,6 +1406,7 @@ async def _save_expense_and_reply(
 
     # Check if this is the user's first expense
     is_first_expense = False
+    show_10th_feedback = False
     async for session in get_db():
         expense_count = await crud.get_user_expense_count(session, user.id)
         is_first_expense = expense_count == 1
@@ -1409,6 +1416,10 @@ async def _save_expense_and_reply(
                 user_id=user.id,
                 event_type=EVENT_FIRST_EXPENSE,
                 metadata={"via": "button"},
+            )
+        elif expense_count == 10:
+            show_10th_feedback = await should_show_feedback(
+                session, user.id, FEEDBACK_TRIGGER_10TH_EXPENSE
             )
 
     if is_first_expense:
@@ -1428,6 +1439,9 @@ async def _save_expense_and_reply(
             message += MSG_TEXT_EXPENSE_TIP
             increment_tip_counter(context)
         reply_markup = get_add_another_keyboard()
+        if show_10th_feedback:
+            reply_markup = append_feedback_row(reply_markup, FEEDBACK_TRIGGER_10TH_EXPENSE)
+            message += MSG_FEEDBACK_10TH_EXPENSE
 
     if is_callback:
         sent_message = await edit_message_text_safely(
@@ -1463,9 +1477,7 @@ async def _handle_confirm_amount(
     await query.answer()
 
     if query.data == "cancel_amount":
-        await edit_message_text_safely(
-            query, "❌ Отменено. Введи сумму заново:"
-        )
+        await edit_message_text_safely(query, "❌ Отменено. Введи сумму заново:")
         return ConversationState.ENTER_AMOUNT
 
     # Proceed with the confirmed amount
