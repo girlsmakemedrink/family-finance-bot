@@ -65,8 +65,13 @@ Add thumbs-up/down feedback buttons after key milestone actions in the bot. Nega
 ### 👍 Flow (positive)
 1. Milestone action completes → confirmation message includes extra row of buttons: `👍` | `👎`
 2. User taps 👍
-3. Message edits to remove feedback buttons, appends "Спасибо! 😊"
-4. `Feedback(is_positive=True)` saved, analytics event tracked
+3. `Feedback(is_positive=True)` saved, analytics event tracked
+4. Message edits to: "Спасибо! 😊 Что мы могли бы улучшить, добавить или изменить?"
+   - Buttons: `✏️ Написать` | `Нет, спасибо`
+5a. If "Нет, спасибо" → message edits to "Спасибо! 😊"
+5b. If "Написать" → bot sends new message: "Напиши, что можно улучшить, добавить или изменить:"
+6. User types free-text comment → saved to `Feedback.comment`
+7. Bot replies: "Спасибо! Мы обязательно это рассмотрим. 🙏"
 
 ### 👎 Flow (negative)
 1. User taps 👎

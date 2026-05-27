@@ -205,6 +205,7 @@ FEEDBACK_COMPLAINT_LABELS = {
 }
 
 MSG_FEEDBACK_THANKS_POSITIVE = "Спасибо! 😊"
+MSG_FEEDBACK_POSITIVE_ASK_COMMENT = "Спасибо! 😊 Что мы могли бы улучшить, добавить или изменить?"
 MSG_FEEDBACK_SELECT_COMPLAINT = "Что именно не понравилось?"
 MSG_FEEDBACK_WANT_COMMENT = "Спасибо за отзыв! Хочешь написать подробнее?"
 MSG_FEEDBACK_ASK_COMMENT = "Напиши, что можно улучшить, добавить или изменить:"
@@ -711,7 +712,7 @@ class TestFeedbackHandlers:
         return context
 
     @patch("bot.handlers.feedback.get_db")
-    async def test_positive_feedback_saves(self, mock_get_db):
+    async def test_positive_feedback_saves_and_asks_comment(self, mock_get_db):
         mock_session = AsyncMock()
         mock_fb = MagicMock(spec=Feedback)
         mock_fb.id = 1
@@ -733,6 +734,8 @@ class TestFeedbackHandlers:
                 call_kwargs = mock_crud.create_feedback.call_args[1]
                 assert call_kwargs["is_positive"] is True
                 assert call_kwargs["trigger_type"] == "10th_expense"
+                # Positive flow now asks for optional comment
+                update.callback_query.edit_message_text.assert_called_once()
 
     @patch("bot.handlers.feedback.get_db")
     async def test_negative_feedback_shows_complaints(self, mock_get_db):
@@ -834,6 +837,7 @@ from bot.utils.constants import (
     MSG_FEEDBACK_ASK_COMMENT,
     MSG_FEEDBACK_COMMENT_SAVED,
     MSG_FEEDBACK_NO_THANKS,
+    MSG_FEEDBACK_POSITIVE_ASK_COMMENT,
     MSG_FEEDBACK_SELECT_COMPLAINT,
     MSG_FEEDBACK_THANKS_NEGATIVE,
     MSG_FEEDBACK_THANKS_POSITIVE,
@@ -891,10 +895,26 @@ async def handle_feedback_positive(
         )
         await session.commit()
 
+    keyboard = InlineKeyboardMarkup(
+        [
+            [
+                InlineKeyboardButton(
+                    MSG_FEEDBACK_WRITE_BUTTON,
+                    callback_data=f"feedback_comment_{feedback_id}",
+                ),
+                InlineKeyboardButton(
+                    MSG_FEEDBACK_NO_THANKS,
+                    callback_data=f"feedback_done_pos_{feedback_id}",
+                ),
+            ]
+        ]
+    )
+
     try:
         await query.edit_message_text(
-            query.message.text + f"\n\n{MSG_FEEDBACK_THANKS_POSITIVE}",
+            MSG_FEEDBACK_POSITIVE_ASK_COMMENT,
             parse_mode=HTML_PARSE_MODE,
+            reply_markup=keyboard,
         )
     except Exception:
         pass
@@ -1029,10 +1049,11 @@ async def handle_feedback_comment_decline(
     query = update.callback_query
     await answer_query_safely(query)
 
+    is_positive = "feedback_done_pos_" in query.data
+    thanks_msg = MSG_FEEDBACK_THANKS_POSITIVE if is_positive else MSG_FEEDBACK_THANKS_NEGATIVE
+
     try:
-        await query.edit_message_text(
-            MSG_FEEDBACK_THANKS_NEGATIVE, parse_mode=HTML_PARSE_MODE
-        )
+        await query.edit_message_text(thanks_msg, parse_mode=HTML_PARSE_MODE)
     except Exception:
         pass
 
@@ -1073,7 +1094,7 @@ feedback_comment_accept_handler = CallbackQueryHandler(
     handle_feedback_comment_accept, pattern=r"^feedback_comment_\d+$"
 )
 feedback_comment_decline_handler = CallbackQueryHandler(
-    handle_feedback_comment_decline, pattern=r"^feedback_done_\d+$"
+    handle_feedback_comment_decline, pattern=r"^feedback_done_(pos_)?\d+$"
 )
 feedback_comment_text_handler = MessageHandler(
     filters.TEXT & ~filters.COMMAND,
