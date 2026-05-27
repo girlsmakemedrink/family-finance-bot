@@ -506,42 +506,6 @@ async def about_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
     await update.message.reply_text(about_text, parse_mode=HTML_PARSE_MODE)
 
 
-async def test_onboarding_command(
-    update: Update, context: ContextTypes.DEFAULT_TYPE
-) -> None:
-    """Admin-only: preview both onboarding screens without modifying data."""
-    if not update.message or not update.effective_user:
-        return
-
-    from config.settings import settings
-
-    if update.effective_user.id not in settings.ADMIN_USER_IDS:
-        return
-
-    from bot.utils.keyboards import get_first_expense_celebration_keyboard
-    from bot.utils.constants import MSG_FIRST_EXPENSE_CELEBRATION
-
-    # Screen 1: New user welcome with CTA
-    welcome = WELCOME_NEW_USER_WITH_FAMILY.format(
-        name=update.effective_user.first_name
-    )
-    await update.message.reply_text(
-        "⬇️ <b>Screen 1: New user welcome</b>\n\n" + welcome,
-        parse_mode=HTML_PARSE_MODE,
-        reply_markup=get_first_launch_keyboard(),
-    )
-
-    # Screen 2: First expense celebration
-    celebration = MSG_FIRST_EXPENSE_CELEBRATION.format(
-        expense_details="📝 кофе\n💰 500 ₽\n🏷 Продукты\n👨‍👩‍👧 Мои финансы"
-    )
-    await update.message.reply_text(
-        "⬇️ <b>Screen 2: First expense celebration</b>\n\n" + celebration,
-        parse_mode=HTML_PARSE_MODE,
-        reply_markup=get_first_expense_celebration_keyboard(),
-    )
-
-
 # ============================================================================
 # Handler Registration
 # ============================================================================
@@ -549,4 +513,3 @@ async def test_onboarding_command(
 start_handler = CommandHandler("start", start_command)
 start_callback_handler = CallbackQueryHandler(start_callback, pattern="^start$")
 about_handler = CommandHandler("about", about_command)
-test_onboarding_handler = CommandHandler("test_onboarding", test_onboarding_command)

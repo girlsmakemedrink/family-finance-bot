@@ -153,7 +153,6 @@ class FamilyFinanceBot:
             about_handler,
             start_callback_handler,
             start_handler,
-            test_onboarding_handler,
         )
         from bot.handlers.statistics import stats_handler
         from bot.handlers.payment import (
@@ -212,7 +211,6 @@ class FamilyFinanceBot:
             about_handler,
             categories_handler,
             recent_operations_command_handler,
-            test_onboarding_handler,
         )
 
         # Register conversation handlers (must be before callback handlers)
