@@ -35,6 +35,7 @@ from telegram.ext import (
 from bot.database import get_db, init_database
 from bot.database import crud
 from bot.database.models import Category, CategoryTypeEnum, Expense, Family, FamilyMember, Income, User
+from bot.utils.analytics import get_event_counts, get_active_users_count
 from bot.handlers.errors import error_handler
 from bot.handlers.middleware import enhanced_error_handler
 from bot.utils.formatters import format_amount, format_date, format_datetime, truncate_text
@@ -818,6 +819,34 @@ async def premium_revoke_cb(update: Update, context: ContextTypes.DEFAULT_TYPE) 
             )
 
 
+async def analytics_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Show analytics dashboard."""
+    if not update.message or not update.effective_user:
+        return
+    if update.effective_user.id not in settings.ADMIN_USER_IDS:
+        return
+
+    async for session in get_db():
+        counts_7d = await get_event_counts(session, days=7)
+        counts_30d = await get_event_counts(session, days=30)
+        wau = await get_active_users_count(session, days=7)
+        mau = await get_active_users_count(session, days=30)
+
+    text = (
+        "📊 <b>Analytics Dashboard</b>\n\n"
+        f"<b>Active users:</b> WAU={wau}, MAU={mau}\n\n"
+        "<b>Last 7 days:</b>\n"
+    )
+    for event_type, count in sorted(counts_7d.items()):
+        text += f"  • {event_type}: {count}\n"
+
+    text += "\n<b>Last 30 days:</b>\n"
+    for event_type, count in sorted(counts_30d.items()):
+        text += f"  • {event_type}: {count}\n"
+
+    await update.message.reply_text(text, parse_mode=ParseMode.HTML)
+
+
 class AdminBotRunner:
     def __init__(self) -> None:
         self.application: Optional[Application] = None
@@ -835,6 +864,7 @@ class AdminBotRunner:
 
         # Commands
         self.application.add_handler(CommandHandler("start", start_cmd))
+        self.application.add_handler(CommandHandler("analytics", analytics_command))
 
         # Menu callbacks
         self.application.add_handler(CallbackQueryHandler(menu_cb, pattern=r"^menu:(home|stats|families|search|top_exp|top_inc)$"))
