@@ -395,3 +395,75 @@ class AnalyticsEvent(Base):
         Index("ix_analytics_user_event", "user_id", "event_type"),
         Index("ix_analytics_created", "created_at"),
     )
+
+
+class SavingsGoal(Base):
+    """Savings goal model for tracking family savings targets."""
+
+    __tablename__ = "savings_goals"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    family_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("families.id", ondelete="CASCADE"), nullable=False
+    )
+    created_by_user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    name: Mapped[str] = mapped_column(String(100), nullable=False)
+    target_amount: Mapped[Decimal] = mapped_column(
+        Numeric(precision=12, scale=2), nullable=False
+    )
+    current_amount: Mapped[Decimal] = mapped_column(
+        Numeric(precision=12, scale=2), nullable=False, default=Decimal("0")
+    )
+    deadline: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=datetime.utcnow, nullable=False
+    )
+    completed_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+
+    family: Mapped["Family"] = relationship("Family")
+    created_by: Mapped["User"] = relationship("User")
+    deposits: Mapped[list["SavingsDeposit"]] = relationship(
+        "SavingsDeposit", back_populates="goal", cascade="all, delete-orphan"
+    )
+
+    __table_args__ = (
+        Index("ix_savings_goals_family", "family_id"),
+        Index("ix_savings_goals_family_active", "family_id", "is_active"),
+    )
+
+    def __repr__(self) -> str:
+        return f"<SavingsGoal(id={self.id}, name={self.name}, target={self.target_amount})>"
+
+
+class SavingsDeposit(Base):
+    """Savings deposit model for tracking deposits to savings goals."""
+
+    __tablename__ = "savings_deposits"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    goal_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("savings_goals.id", ondelete="CASCADE"), nullable=False
+    )
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    amount: Mapped[Decimal] = mapped_column(
+        Numeric(precision=12, scale=2), nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=datetime.utcnow, nullable=False
+    )
+
+    goal: Mapped["SavingsGoal"] = relationship("SavingsGoal", back_populates="deposits")
+    user: Mapped["User"] = relationship("User")
+
+    __table_args__ = (
+        Index("ix_savings_deposits_goal", "goal_id"),
+        Index("ix_savings_deposits_goal_created", "goal_id", "created_at"),
+    )
+
+    def __repr__(self) -> str:
+        return f"<SavingsDeposit(id={self.id}, goal_id={self.goal_id}, amount={self.amount})>"

@@ -21,6 +21,8 @@ from .models import (
     Family,
     FamilyMember,
     Income,
+    SavingsDeposit,
+    SavingsGoal,
     User,
 )
 
