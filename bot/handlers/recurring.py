@@ -121,9 +121,7 @@ def _build_recurring_list_keyboard(items: list, family_id: int):
 def _build_recurring_detail_text(rt) -> str:
     icon = rt.category.icon if rt.category else "📦"
     cat_name = rt.category.name if rt.category else "?"
-    type_str = (
-        "Расход" if rt.transaction_type == CategoryTypeEnum.EXPENSE else "Доход"
-    )
+    type_str = "Расход" if rt.transaction_type == CategoryTypeEnum.EXPENSE else "Доход"
     status_str = "⏸ Приостановлен" if not rt.is_active else "✅ Активен"
     desc = safe_html(rt.description) if rt.description else "—"
     created_by = safe_html(rt.created_by.name) if rt.created_by else "—"
@@ -163,9 +161,7 @@ def _build_recurring_detail_keyboard(rt):
 # ===========================================================================
 
 
-async def recurring_command(
-    update: Update, context: ContextTypes.DEFAULT_TYPE
-) -> None:
+async def recurring_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     user_id = await get_user_id(update, context)
     if not user_id:
         await MsgHandler.send_or_edit(update, MSG_RECURRING_NO_FAMILY)
@@ -183,8 +179,7 @@ async def recurring_command(
             await _show_recurring(update, context, families[0].id)
         else:
             buttons = [
-                [(safe_html(fam.name), f"recurring_fam_{fam.id}")]
-                for fam in families
+                [(safe_html(fam.name), f"recurring_fam_{fam.id}")] for fam in families
             ]
             buttons.append([HOME_BUTTON])
             keyboard = build_inline_keyboard(buttons)
@@ -251,9 +246,7 @@ async def recurring_family_select(
 # ===========================================================================
 
 
-async def recurring_detail(
-    update: Update, context: ContextTypes.DEFAULT_TYPE
-) -> None:
+async def recurring_detail(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     query = update.callback_query
     if query:
         await query.answer()
@@ -275,9 +268,7 @@ async def recurring_detail(
 # ===========================================================================
 
 
-async def recurring_toggle(
-    update: Update, context: ContextTypes.DEFAULT_TYPE
-) -> None:
+async def recurring_toggle(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     query = update.callback_query
     if query:
         await query.answer()
@@ -301,9 +292,7 @@ async def recurring_toggle(
 # ===========================================================================
 
 
-async def recurring_delete(
-    update: Update, context: ContextTypes.DEFAULT_TYPE
-) -> None:
+async def recurring_delete(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     query = update.callback_query
     if query:
         await query.answer()
@@ -333,14 +322,10 @@ async def recurring_confirm_delete(
     query = update.callback_query
     if query:
         await query.answer()
-        recurring_id = int(
-            query.data.replace("recurring_confirm_delete_", "")
-        )
+        recurring_id = int(query.data.replace("recurring_confirm_delete_", ""))
 
         async for session in get_db():
-            deleted = await crud.delete_recurring_transaction(
-                session, recurring_id
-            )
+            deleted = await crud.delete_recurring_transaction(session, recurring_id)
             await session.commit()
 
             if deleted:
@@ -348,9 +333,7 @@ async def recurring_confirm_delete(
                 if family_id:
                     await _show_recurring(update, context, family_id)
             else:
-                await query.edit_message_text(
-                    "❌ Автоплатёж не найден или уже удалён."
-                )
+                await query.edit_message_text("❌ Автоплатёж не найден или уже удалён.")
 
 
 # ===========================================================================
@@ -371,9 +354,7 @@ async def create_recurring_start(
             context.user_data["recurring_family_id"] = family_id
 
             async for session in get_db():
-                count = await crud.count_recurring_transactions(
-                    session, family_id
-                )
+                count = await crud.count_recurring_transactions(session, family_id)
                 if count >= MAX_RECURRING_PER_FAMILY:
                     await MsgHandler.send_or_edit(
                         update,
@@ -429,9 +410,7 @@ async def create_type_selected(
             categories = list(result.scalars().all())
 
         if not categories:
-            await MsgHandler.send_or_edit(
-                update, "❌ Нет доступных категорий."
-            )
+            await MsgHandler.send_or_edit(update, "❌ Нет доступных категорий.")
             return ConversationHandler.END
 
         buttons = [
@@ -528,9 +507,7 @@ async def create_day_received(
     category_id = context.user_data.get("new_recurring_category_id")
     amount = context.user_data.get("new_recurring_amount", Decimal("0"))
     description = context.user_data.get("new_recurring_description")
-    txn_type = context.user_data.get(
-        "new_recurring_type", CategoryTypeEnum.EXPENSE
-    )
+    txn_type = context.user_data.get("new_recurring_type", CategoryTypeEnum.EXPENSE)
 
     if not user_id or not family_id or not category_id:
         await update.message.reply_text(
@@ -550,9 +527,7 @@ async def create_day_received(
             description=description,
             day_of_month=day,
         )
-        await track_event(
-            session, user_id=user_id, event_type=EVENT_RECURRING_CREATED
-        )
+        await track_event(session, user_id=user_id, event_type=EVENT_RECURRING_CREATED)
         await session.commit()
 
         cat_name = rt.category.name if rt.category else "?"
@@ -637,9 +612,7 @@ async def edit_recurring_start(
                 ],
             ]
             keyboard = build_inline_keyboard(buttons)
-            await MsgHandler.send_or_edit(
-                update, text, reply_markup=keyboard
-            )
+            await MsgHandler.send_or_edit(update, text, reply_markup=keyboard)
             return EDIT_WAITING_VALUE
 
     return ConversationHandler.END
@@ -690,9 +663,7 @@ async def edit_value_received(
     if field == "amount":
         is_valid, error_msg, amount = ValidationHelper.validate_amount(text)
         if not is_valid:
-            await update.message.reply_text(
-                error_msg, parse_mode=HTML_PARSE_MODE
-            )
+            await update.message.reply_text(error_msg, parse_mode=HTML_PARSE_MODE)
             return EDIT_WAITING_VALUE
         update_kwargs["amount"] = amount
     elif field == "description":
@@ -773,9 +744,7 @@ recurring_confirm_delete_handler = CallbackQueryHandler(
 
 create_recurring_handler = ConversationHandler(
     entry_points=[
-        CallbackQueryHandler(
-            create_recurring_start, pattern=r"^recurring_create_\d+$"
-        ),
+        CallbackQueryHandler(create_recurring_start, pattern=r"^recurring_create_\d+$"),
     ],
     states={
         RC_SELECT_TYPE: [
@@ -790,9 +759,7 @@ create_recurring_handler = ConversationHandler(
             ),
         ],
         RC_ENTER_AMOUNT: [
-            MessageHandler(
-                filters.TEXT & ~filters.COMMAND, create_amount_received
-            ),
+            MessageHandler(filters.TEXT & ~filters.COMMAND, create_amount_received),
         ],
         RC_ENTER_DESCRIPTION: [
             CallbackQueryHandler(
@@ -803,19 +770,13 @@ create_recurring_handler = ConversationHandler(
             ),
         ],
         RC_SELECT_DAY: [
-            MessageHandler(
-                filters.TEXT & ~filters.COMMAND, create_day_received
-            ),
+            MessageHandler(filters.TEXT & ~filters.COMMAND, create_day_received),
         ],
     },
     fallbacks=[
         CommandHandler("cancel", cancel_create_recurring),
-        CallbackQueryHandler(
-            end_conversation_silently, pattern=r"^nav_back$"
-        ),
-        CallbackQueryHandler(
-            end_conversation_and_route, pattern=MAIN_NAV_PATTERN
-        ),
+        CallbackQueryHandler(end_conversation_silently, pattern=r"^nav_back$"),
+        CallbackQueryHandler(end_conversation_and_route, pattern=MAIN_NAV_PATTERN),
     ],
     per_message=False,
     allow_reentry=True,
@@ -824,9 +785,7 @@ create_recurring_handler = ConversationHandler(
 
 edit_recurring_handler = ConversationHandler(
     entry_points=[
-        CallbackQueryHandler(
-            edit_recurring_start, pattern=r"^recurring_edit_\d+$"
-        ),
+        CallbackQueryHandler(edit_recurring_start, pattern=r"^recurring_edit_\d+$"),
     ],
     states={
         EDIT_WAITING_VALUE: [
@@ -834,19 +793,13 @@ edit_recurring_handler = ConversationHandler(
                 edit_field_selected,
                 pattern=r"^edit_recurring_field_(amount|description|day)$",
             ),
-            MessageHandler(
-                filters.TEXT & ~filters.COMMAND, edit_value_received
-            ),
+            MessageHandler(filters.TEXT & ~filters.COMMAND, edit_value_received),
         ],
     },
     fallbacks=[
         CommandHandler("cancel", cancel_create_recurring),
-        CallbackQueryHandler(
-            end_conversation_silently, pattern=r"^nav_back$"
-        ),
-        CallbackQueryHandler(
-            end_conversation_and_route, pattern=MAIN_NAV_PATTERN
-        ),
+        CallbackQueryHandler(end_conversation_silently, pattern=r"^nav_back$"),
+        CallbackQueryHandler(end_conversation_and_route, pattern=MAIN_NAV_PATTERN),
     ],
     per_message=False,
     allow_reentry=True,

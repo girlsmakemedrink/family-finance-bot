@@ -1440,7 +1440,9 @@ async def _save_expense_and_reply(
             increment_tip_counter(context)
         reply_markup = get_add_another_keyboard()
         if show_10th_feedback:
-            reply_markup = append_feedback_row(reply_markup, FEEDBACK_TRIGGER_10TH_EXPENSE)
+            reply_markup = append_feedback_row(
+                reply_markup, FEEDBACK_TRIGGER_10TH_EXPENSE
+            )
             message += MSG_FEEDBACK_10TH_EXPENSE
 
     if is_callback:

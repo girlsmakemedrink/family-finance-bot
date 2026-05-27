@@ -735,7 +735,9 @@ async def _show_summary_msg(message, context: ContextTypes.DEFAULT_TYPE) -> int:
         from bot.utils.feedback import append_feedback_row, should_show_feedback
 
         async for session in get_db():
-            if await should_show_feedback(session, user_id, FEEDBACK_TRIGGER_FIRST_SCAN):
+            if await should_show_feedback(
+                session, user_id, FEEDBACK_TRIGGER_FIRST_SCAN
+            ):
                 keyboard = append_feedback_row(keyboard, FEEDBACK_TRIGGER_FIRST_SCAN)
 
     await message.edit_text(text, parse_mode=HTML_PARSE_MODE, reply_markup=keyboard)

@@ -34,11 +34,24 @@ from telegram.ext import (
 
 from bot.database import get_db, init_database
 from bot.database import crud
-from bot.database.models import Category, CategoryTypeEnum, Expense, Family, FamilyMember, Income, User
+from bot.database.models import (
+    Category,
+    CategoryTypeEnum,
+    Expense,
+    Family,
+    FamilyMember,
+    Income,
+    User,
+)
 from bot.utils.analytics import get_event_counts, get_active_users_count
 from bot.handlers.errors import error_handler
 from bot.handlers.middleware import enhanced_error_handler
-from bot.utils.formatters import format_amount, format_date, format_datetime, truncate_text
+from bot.utils.formatters import (
+    format_amount,
+    format_date,
+    format_datetime,
+    truncate_text,
+)
 from bot.utils.logging_config import get_logger, setup_logging
 from config.settings import settings
 
@@ -77,7 +90,9 @@ async def _deny_if_not_admin(update: Update) -> bool:
     if _is_admin(update):
         return False
     if update.effective_message:
-        await update.effective_message.reply_text("⛔️ Доступ только для администраторов.")
+        await update.effective_message.reply_text(
+            "⛔️ Доступ только для администраторов."
+        )
     return True
 
 
@@ -103,23 +118,30 @@ def _home_kb() -> InlineKeyboardMarkup:
             [InlineKeyboardButton("📊 Статистика", callback_data="menu:stats")],
             [InlineKeyboardButton("👨‍👩‍👧‍👦 Все семьи", callback_data="menu:families")],
             [InlineKeyboardButton("🔍 Поиск семьи", callback_data="menu:search")],
-            [InlineKeyboardButton("📈 Топ семей по расходам", callback_data="menu:top_exp")],
-            [InlineKeyboardButton("📉 Топ семей по доходам", callback_data="menu:top_inc")],
+            [
+                InlineKeyboardButton(
+                    "📈 Топ семей по расходам", callback_data="menu:top_exp"
+                )
+            ],
+            [
+                InlineKeyboardButton(
+                    "📉 Топ семей по доходам", callback_data="menu:top_inc"
+                )
+            ],
         ]
     )
 
 
 def _back_to_menu_kb() -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup([[InlineKeyboardButton("⬅️ В меню", callback_data="menu:home")]])
+    return InlineKeyboardMarkup(
+        [[InlineKeyboardButton("⬅️ В меню", callback_data="menu:home")]]
+    )
 
 
 async def start_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if await _deny_if_not_admin(update):
         return
-    text = (
-        "🛠 <b>Админ-панель</b>\n\n"
-        "Выберите раздел:"
-    )
+    text = "🛠 <b>Админ-панель</b>\n\n" "Выберите раздел:"
     await update.effective_message.reply_text(
         text,
         parse_mode=ParseMode.HTML,
@@ -172,14 +194,18 @@ async def show_global_stats(update: Update, context: ContextTypes.DEFAULT_TYPE) 
     cutoff = now - timedelta(days=30)
 
     async for session in get_db():
-        total_families = (await session.execute(select(func.count(Family.id)))).scalar() or 0
+        total_families = (
+            await session.execute(select(func.count(Family.id)))
+        ).scalar() or 0
         total_users = (await session.execute(select(func.count(User.id)))).scalar() or 0
 
         active_ids_stmt = union(
             select(distinct(Expense.family_id)).where(Expense.date >= cutoff),
             select(distinct(Income.family_id)).where(Income.date >= cutoff),
         ).subquery()
-        active_families = (await session.execute(select(func.count()).select_from(active_ids_stmt))).scalar() or 0
+        active_families = (
+            await session.execute(select(func.count()).select_from(active_ids_stmt))
+        ).scalar() or 0
 
         total_expenses = (
             await session.execute(select(func.coalesce(func.sum(Expense.amount), 0)))
@@ -209,7 +235,9 @@ async def show_global_stats(update: Update, context: ContextTypes.DEFAULT_TYPE) 
     )
 
 
-async def show_families_page(update: Update, context: ContextTypes.DEFAULT_TYPE, page: int) -> None:
+async def show_families_page(
+    update: Update, context: ContextTypes.DEFAULT_TYPE, page: int
+) -> None:
     if not update.callback_query:
         return
 
@@ -249,14 +277,22 @@ async def show_families_page(update: Update, context: ContextTypes.DEFAULT_TYPE,
     keyboard: list[list[InlineKeyboardButton]] = []
     for fam_id, name, *_ in rows:
         keyboard.append(
-            [InlineKeyboardButton(f"Подробнее #{fam_id}", callback_data=f"family:detail:{fam_id}")]
+            [
+                InlineKeyboardButton(
+                    f"Подробнее #{fam_id}", callback_data=f"family:detail:{fam_id}"
+                )
+            ]
         )
 
     nav_row: list[InlineKeyboardButton] = []
     if page > 0:
-        nav_row.append(InlineKeyboardButton("⬅️", callback_data=f"families:page:{page - 1}"))
+        nav_row.append(
+            InlineKeyboardButton("⬅️", callback_data=f"families:page:{page - 1}")
+        )
     if page < pages - 1:
-        nav_row.append(InlineKeyboardButton("➡️", callback_data=f"families:page:{page + 1}"))
+        nav_row.append(
+            InlineKeyboardButton("➡️", callback_data=f"families:page:{page + 1}")
+        )
     if nav_row:
         keyboard.append(nav_row)
 
@@ -305,7 +341,9 @@ async def _family_money_breakdown(
         family_col = Income.family_id
         join_col = Income.category_id
 
-    total_stmt = select(func.coalesce(func.sum(amount_col), 0)).where(family_col == family_id)
+    total_stmt = select(func.coalesce(func.sum(amount_col), 0)).where(
+        family_col == family_id
+    )
     if start:
         total_stmt = total_stmt.where(date_col >= start)
     if end:
@@ -326,9 +364,9 @@ async def _family_money_breakdown(
         breakdown_stmt = breakdown_stmt.where(date_col >= start)
     if end:
         breakdown_stmt = breakdown_stmt.where(date_col < end)
-    breakdown_stmt = breakdown_stmt.group_by(Category.id, Category.name, Category.icon).order_by(
-        func.sum(amount_col).desc()
-    )
+    breakdown_stmt = breakdown_stmt.group_by(
+        Category.id, Category.name, Category.icon
+    ).order_by(func.sum(amount_col).desc())
 
     breakdown_rows = (await session.execute(breakdown_stmt)).all()
     breakdown = [(r.name, r.icon, Decimal(str(r.total_amount))) for r in breakdown_rows]
@@ -336,7 +374,9 @@ async def _family_money_breakdown(
     return Decimal(str(total)), breakdown
 
 
-async def _family_members(session, family_id: int) -> list[tuple[int, str, Optional[str], str, bool]]:
+async def _family_members(
+    session, family_id: int
+) -> list[tuple[int, str, Optional[str], str, bool]]:
     stmt = (
         select(User.id, User.name, User.username, FamilyMember.role, User.is_premium)
         .join(FamilyMember, FamilyMember.user_id == User.id)
@@ -345,7 +385,10 @@ async def _family_members(session, family_id: int) -> list[tuple[int, str, Optio
     )
     rows = (await session.execute(stmt)).all()
     # role is enum, render value
-    return [(r.id, r.name, r.username, getattr(r.role, "value", str(r.role)), r.is_premium) for r in rows]
+    return [
+        (r.id, r.name, r.username, getattr(r.role, "value", str(r.role)), r.is_premium)
+        for r in rows
+    ]
 
 
 def _ym_extract(date_col):
@@ -368,13 +411,17 @@ async def _family_monthly_activity(
     inc_year, inc_month = _ym_extract(Income.date)
 
     exp_stmt = (
-        select(exp_year.label("y"), exp_month.label("m"), func.count(Expense.id).label("c"))
+        select(
+            exp_year.label("y"), exp_month.label("m"), func.count(Expense.id).label("c")
+        )
         .where(Expense.family_id == family_id)
         .where(Expense.date >= start)
         .group_by("y", "m")
     )
     inc_stmt = (
-        select(inc_year.label("y"), inc_month.label("m"), func.count(Income.id).label("c"))
+        select(
+            inc_year.label("y"), inc_month.label("m"), func.count(Income.id).label("c")
+        )
         .where(Income.family_id == family_id)
         .where(Income.date >= start)
         .group_by("y", "m")
@@ -394,7 +441,9 @@ async def _family_monthly_activity(
         counts[(y, m)] = counts.get((y, m), 0) + int(r.c)
 
     # Keep only last N months (in case DB has sparse/older data)
-    result = sorted(((y, m, c) for (y, m), c in counts.items()), key=lambda x: (x[0], x[1]))
+    result = sorted(
+        ((y, m, c) for (y, m), c in counts.items()), key=lambda x: (x[0], x[1])
+    )
     return result[-months:]
 
 
@@ -428,7 +477,11 @@ async def _family_last_transactions(
                 f"📉 <b>Расход</b> • {format_datetime(e.date)} • "
                 f"{e.category.icon} {_safe(e.category.name)} • {format_amount(e.amount)} • "
                 f"👤 {_safe(e.user.name)}"
-                + (f" • 📝 {_safe(truncate_text(e.description, 60))}" if e.description else ""),
+                + (
+                    f" • 📝 {_safe(truncate_text(e.description, 60))}"
+                    if e.description
+                    else ""
+                ),
             )
         )
     for i in incomes:
@@ -438,7 +491,11 @@ async def _family_last_transactions(
                 f"📈 <b>Доход</b> • {format_datetime(i.date)} • "
                 f"{i.category.icon} {_safe(i.category.name)} • {format_amount(i.amount)} • "
                 f"👤 {_safe(i.user.name)}"
-                + (f" • 📝 {_safe(truncate_text(i.description, 60))}" if i.description else ""),
+                + (
+                    f" • 📝 {_safe(truncate_text(i.description, 60))}"
+                    if i.description
+                    else ""
+                ),
             )
         )
 
@@ -480,7 +537,9 @@ async def family_detail_cb(update: Update, context: ContextTypes.DEFAULT_TYPE) -
 
         members = await _family_members(session, family_id)
 
-        inc_all, inc_all_by_cat = await _family_money_breakdown(session, family_id, "income")
+        inc_all, inc_all_by_cat = await _family_money_breakdown(
+            session, family_id, "income"
+        )
         inc_this, _inc_this_by_cat = await _family_money_breakdown(
             session, family_id, "income", start=this_month_start
         )
@@ -488,7 +547,9 @@ async def family_detail_cb(update: Update, context: ContextTypes.DEFAULT_TYPE) -
             session, family_id, "income", start=prev_month_start, end=prev_month_end
         )
 
-        exp_all, exp_all_by_cat = await _family_money_breakdown(session, family_id, "expense")
+        exp_all, exp_all_by_cat = await _family_money_breakdown(
+            session, family_id, "expense"
+        )
         exp_this, _exp_this_by_cat = await _family_money_breakdown(
             session, family_id, "expense", start=this_month_start
         )
@@ -496,8 +557,12 @@ async def family_detail_cb(update: Update, context: ContextTypes.DEFAULT_TYPE) -
             session, family_id, "expense", start=prev_month_start, end=prev_month_end
         )
 
-        activity = await _family_monthly_activity(session, family_id, months=MONTHLY_ACTIVITY_LIMIT)
-        last_tx = await _family_last_transactions(session, family_id, limit=DETAIL_TRANSACTIONS_LIMIT)
+        activity = await _family_monthly_activity(
+            session, family_id, months=MONTHLY_ACTIVITY_LIMIT
+        )
+        last_tx = await _family_last_transactions(
+            session, family_id, limit=DETAIL_TRANSACTIONS_LIMIT
+        )
 
     balance = inc_all - exp_all
 
@@ -512,22 +577,33 @@ async def family_detail_cb(update: Update, context: ContextTypes.DEFAULT_TYPE) -
             + (f" {premium_label}" if premium_label else "")
         )
         if is_premium:
-            premium_buttons.append([InlineKeyboardButton(
-                f"❌ Отключить Premium: {_safe(name)}",
-                callback_data=f"premium:revoke:{uid}",
-            )])
+            premium_buttons.append(
+                [
+                    InlineKeyboardButton(
+                        f"❌ Отключить Premium: {_safe(name)}",
+                        callback_data=f"premium:revoke:{uid}",
+                    )
+                ]
+            )
         else:
-            premium_buttons.append([InlineKeyboardButton(
-                f"⭐ Выдать Premium: {_safe(name)}",
-                callback_data=f"premium:grant:{uid}",
-            )])
+            premium_buttons.append(
+                [
+                    InlineKeyboardButton(
+                        f"⭐ Выдать Premium: {_safe(name)}",
+                        callback_data=f"premium:grant:{uid}",
+                    )
+                ]
+            )
 
-    def _fmt_breakdown(items: Iterable[tuple[str, str, Decimal]], limit: int = 8) -> str:
+    def _fmt_breakdown(
+        items: Iterable[tuple[str, str, Decimal]], limit: int = 8
+    ) -> str:
         rows = list(items)[:limit]
         if not rows:
             return "—"
         return "\n".join(
-            f"• {icon} {_safe(name)} — {format_amount(amount)}" for name, icon, amount in rows
+            f"• {icon} {_safe(name)} — {format_amount(amount)}"
+            for name, icon, amount in rows
         )
 
     activity_lines = (
@@ -557,7 +633,9 @@ async def family_detail_cb(update: Update, context: ContextTypes.DEFAULT_TYPE) -
 
     kb_rows: list[list[InlineKeyboardButton]] = []
     kb_rows.extend(premium_buttons)
-    kb_rows.append([InlineKeyboardButton("⬅️ К списку семей", callback_data="menu:families")])
+    kb_rows.append(
+        [InlineKeyboardButton("⬅️ К списку семей", callback_data="menu:families")]
+    )
     kb_rows.append([InlineKeyboardButton("⬅️ В меню", callback_data="menu:home")])
     kb = InlineKeyboardMarkup(kb_rows)
 
@@ -577,12 +655,22 @@ async def show_search_menu(update: Update, context: ContextTypes.DEFAULT_TYPE) -
     kb = InlineKeyboardMarkup(
         [
             [InlineKeyboardButton("По ID семьи", callback_data="search:mode:id")],
-            [InlineKeyboardButton("По названию (частично)", callback_data="search:mode:name")],
-            [InlineKeyboardButton("По username участника", callback_data="search:mode:username")],
+            [
+                InlineKeyboardButton(
+                    "По названию (частично)", callback_data="search:mode:name"
+                )
+            ],
+            [
+                InlineKeyboardButton(
+                    "По username участника", callback_data="search:mode:username"
+                )
+            ],
             [InlineKeyboardButton("⬅️ В меню", callback_data="menu:home")],
         ]
     )
-    await update.callback_query.edit_message_text(text, parse_mode=ParseMode.HTML, reply_markup=kb)
+    await update.callback_query.edit_message_text(
+        text, parse_mode=ParseMode.HTML, reply_markup=kb
+    )
 
 
 async def search_mode_cb(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -606,7 +694,9 @@ async def search_mode_cb(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
     await update.callback_query.edit_message_text(
         f"🔍 <b>Поиск семьи</b>\n\n{prompt}",
         parse_mode=ParseMode.HTML,
-        reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("⬅️ Назад", callback_data="menu:search")]]),
+        reply_markup=InlineKeyboardMarkup(
+            [[InlineKeyboardButton("⬅️ Назад", callback_data="menu:search")]]
+        ),
     )
 
 
@@ -631,16 +721,24 @@ async def search_text_msg(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
             try:
                 fid = int(query_text)
             except ValueError:
-                await update.message.reply_text("❌ Нужно число. Попробуйте снова через меню поиска.")
+                await update.message.reply_text(
+                    "❌ Нужно число. Попробуйте снова через меню поиска."
+                )
                 return
-            fam = (await session.execute(select(Family).where(Family.id == fid))).scalar_one_or_none()
+            fam = (
+                await session.execute(select(Family).where(Family.id == fid))
+            ).scalar_one_or_none()
             families = [fam] if fam else []
             total_found = len(families)
 
         elif mode == "name":
             stmt = (
                 select(Family)
-                .where(Family.name.ilike(f"%{query_text.replace('%', '').replace('_', '')}%"))
+                .where(
+                    Family.name.ilike(
+                        f"%{query_text.replace('%', '').replace('_', '')}%"
+                    )
+                )
                 .order_by(Family.created_at.desc())
                 .limit(10)
             )
@@ -654,7 +752,9 @@ async def search_text_msg(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
                 .join(FamilyMember, FamilyMember.family_id == Family.id)
                 .join(User, User.id == FamilyMember.user_id)
                 .where(User.username.is_not(None))
-                .where(User.username.ilike(f"%{uname.replace('%', '').replace('_', '')}%"))
+                .where(
+                    User.username.ilike(f"%{uname.replace('%', '').replace('_', '')}%")
+                )
                 .distinct()
                 .order_by(Family.created_at.desc())
                 .limit(TOP_FAMILIES_LIMIT)
@@ -672,8 +772,16 @@ async def search_text_msg(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     lines = [f"🔎 <b>Найдено:</b> {total_found}\n"]
     kb_rows: list[list[InlineKeyboardButton]] = []
     for fam in families:
-        lines.append(f"• <b>#{fam.id}</b> — {_safe(truncate_text(fam.name, 50))} — {format_date(fam.created_at)}")
-        kb_rows.append([InlineKeyboardButton(f"Подробнее #{fam.id}", callback_data=f"family:detail:{fam.id}")])
+        lines.append(
+            f"• <b>#{fam.id}</b> — {_safe(truncate_text(fam.name, 50))} — {format_date(fam.created_at)}"
+        )
+        kb_rows.append(
+            [
+                InlineKeyboardButton(
+                    f"Подробнее #{fam.id}", callback_data=f"family:detail:{fam.id}"
+                )
+            ]
+        )
     kb_rows.append([InlineKeyboardButton("🔍 Новый поиск", callback_data="menu:search")])
     kb_rows.append([InlineKeyboardButton("⬅️ В меню", callback_data="menu:home")])
 
@@ -684,10 +792,16 @@ async def search_text_msg(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     )
 
 
-async def show_tops_menu(update: Update, context: ContextTypes.DEFAULT_TYPE, kind: str) -> None:
+async def show_tops_menu(
+    update: Update, context: ContextTypes.DEFAULT_TYPE, kind: str
+) -> None:
     if not update.callback_query:
         return
-    title = "📈 <b>Топ семей по расходам</b>" if kind == "exp" else "📉 <b>Топ семей по доходам</b>"
+    title = (
+        "📈 <b>Топ семей по расходам</b>"
+        if kind == "exp"
+        else "📉 <b>Топ семей по доходам</b>"
+    )
     kb = InlineKeyboardMarkup(
         [
             [InlineKeyboardButton("За месяц", callback_data=f"tops:{kind}:month")],
@@ -695,7 +809,9 @@ async def show_tops_menu(update: Update, context: ContextTypes.DEFAULT_TYPE, kin
             [InlineKeyboardButton("⬅️ В меню", callback_data="menu:home")],
         ]
     )
-    await update.callback_query.edit_message_text(title + "\n\nВыберите период:", parse_mode=ParseMode.HTML, reply_markup=kb)
+    await update.callback_query.edit_message_text(
+        title + "\n\nВыберите период:", parse_mode=ParseMode.HTML, reply_markup=kb
+    )
 
 
 async def tops_cb(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -709,7 +825,9 @@ async def tops_cb(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     try:
         _, kind, period = data.split(":")
     except ValueError:
-        await update.callback_query.edit_message_text("❌ Некорректный запрос.", reply_markup=_back_to_menu_kb())
+        await update.callback_query.edit_message_text(
+            "❌ Некорректный запрос.", reply_markup=_back_to_menu_kb()
+        )
         return
 
     now = datetime.utcnow()
@@ -720,20 +838,25 @@ async def tops_cb(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     date_col = model.date
 
     async for session in get_db():
-        stmt = (
-            select(
-                Family.id,
-                Family.name,
-                func.coalesce(func.sum(amount_col), 0).label("total_amount"),
-            )
-            .join(model, model.family_id == Family.id)
-        )
+        stmt = select(
+            Family.id,
+            Family.name,
+            func.coalesce(func.sum(amount_col), 0).label("total_amount"),
+        ).join(model, model.family_id == Family.id)
         if start:
             stmt = stmt.where(date_col >= start)
-        stmt = stmt.group_by(Family.id, Family.name).order_by(func.sum(amount_col).desc()).limit(TOP_FAMILIES_LIMIT)
+        stmt = (
+            stmt.group_by(Family.id, Family.name)
+            .order_by(func.sum(amount_col).desc())
+            .limit(TOP_FAMILIES_LIMIT)
+        )
         rows = (await session.execute(stmt)).all()
 
-    title = "📈 <b>Топ-10 семей по расходам</b>" if kind == "exp" else "📉 <b>Топ-10 семей по доходам</b>"
+    title = (
+        "📈 <b>Топ-10 семей по расходам</b>"
+        if kind == "exp"
+        else "📉 <b>Топ-10 семей по доходам</b>"
+    )
     subtitle = "за месяц" if period == "month" else "за всё время"
 
     if not rows:
@@ -748,9 +871,24 @@ async def tops_cb(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     kb_rows: list[list[InlineKeyboardButton]] = []
     for idx, (fid, name, total_amount) in enumerate(rows, start=1):
         amount = Decimal(str(total_amount))
-        lines.append(f"{idx}. <b>#{fid}</b> — {_safe(truncate_text(name, 40))}: {format_amount(amount)}")
-        kb_rows.append([InlineKeyboardButton(f"Подробнее #{fid}", callback_data=f"family:detail:{fid}")])
-    kb_rows.append([InlineKeyboardButton("⬅️ Назад", callback_data=f"menu:{'top_exp' if kind=='exp' else 'top_inc'}")])
+        lines.append(
+            f"{idx}. <b>#{fid}</b> — {_safe(truncate_text(name, 40))}: {format_amount(amount)}"
+        )
+        kb_rows.append(
+            [
+                InlineKeyboardButton(
+                    f"Подробнее #{fid}", callback_data=f"family:detail:{fid}"
+                )
+            ]
+        )
+    kb_rows.append(
+        [
+            InlineKeyboardButton(
+                "⬅️ Назад",
+                callback_data=f"menu:{'top_exp' if kind=='exp' else 'top_inc'}",
+            )
+        ]
+    )
     kb_rows.append([InlineKeyboardButton("⬅️ В меню", callback_data="menu:home")])
 
     await update.callback_query.edit_message_text(
@@ -923,22 +1061,42 @@ class AdminBotRunner:
         self.application.add_handler(CommandHandler("feedback", feedback_command))
 
         # Menu callbacks
-        self.application.add_handler(CallbackQueryHandler(menu_cb, pattern=r"^menu:(home|stats|families|search|top_exp|top_inc)$"))
+        self.application.add_handler(
+            CallbackQueryHandler(
+                menu_cb, pattern=r"^menu:(home|stats|families|search|top_exp|top_inc)$"
+            )
+        )
 
         # Families
-        self.application.add_handler(CallbackQueryHandler(families_page_cb, pattern=r"^families:page:\d+$"))
-        self.application.add_handler(CallbackQueryHandler(family_detail_cb, pattern=r"^family:detail:\d+$"))
+        self.application.add_handler(
+            CallbackQueryHandler(families_page_cb, pattern=r"^families:page:\d+$")
+        )
+        self.application.add_handler(
+            CallbackQueryHandler(family_detail_cb, pattern=r"^family:detail:\d+$")
+        )
 
         # Search
-        self.application.add_handler(CallbackQueryHandler(search_mode_cb, pattern=r"^search:mode:(id|name|username)$"))
-        self.application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, search_text_msg))
+        self.application.add_handler(
+            CallbackQueryHandler(
+                search_mode_cb, pattern=r"^search:mode:(id|name|username)$"
+            )
+        )
+        self.application.add_handler(
+            MessageHandler(filters.TEXT & ~filters.COMMAND, search_text_msg)
+        )
 
         # Tops
-        self.application.add_handler(CallbackQueryHandler(tops_cb, pattern=r"^tops:(exp|inc):(month|all)$"))
+        self.application.add_handler(
+            CallbackQueryHandler(tops_cb, pattern=r"^tops:(exp|inc):(month|all)$")
+        )
 
         # Premium admin
-        self.application.add_handler(CallbackQueryHandler(premium_grant_cb, pattern=r"^premium:grant:\d+$"))
-        self.application.add_handler(CallbackQueryHandler(premium_revoke_cb, pattern=r"^premium:revoke:\d+$"))
+        self.application.add_handler(
+            CallbackQueryHandler(premium_grant_cb, pattern=r"^premium:grant:\d+$")
+        )
+        self.application.add_handler(
+            CallbackQueryHandler(premium_revoke_cb, pattern=r"^premium:revoke:\d+$")
+        )
 
         # Error handling
         self.application.add_error_handler(enhanced_error_handler)
@@ -952,7 +1110,9 @@ class AdminBotRunner:
         logger.info("Starting admin bot polling...")
         await self.application.initialize()
         await self.application.start()
-        await self.application.updater.start_polling(allowed_updates=["message", "callback_query"])
+        await self.application.updater.start_polling(
+            allowed_updates=["message", "callback_query"]
+        )
         logger.info("Admin bot is running.")
 
     async def stop(self) -> None:
@@ -975,7 +1135,9 @@ class AdminBotRunner:
     async def run(self) -> None:
         loop = asyncio.get_running_loop()
         for sig in (signal.SIGINT, signal.SIGTERM):
-            loop.add_signal_handler(sig, lambda s=sig: asyncio.create_task(self.shutdown(s)))
+            loop.add_signal_handler(
+                sig, lambda s=sig: asyncio.create_task(self.shutdown(s))
+            )
 
         try:
             await self.start()
@@ -1003,4 +1165,3 @@ if __name__ == "__main__":
         asyncio.run(main())
     except KeyboardInterrupt:
         sys.exit(0)
-

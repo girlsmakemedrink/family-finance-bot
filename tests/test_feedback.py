@@ -1,11 +1,19 @@
 """Tests for in-bot feedback feature."""
 
-from datetime import datetime
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from bot.database.models import Feedback, Family, User
+from bot.database import crud
+from bot.database.models import Feedback, User
+from bot.handlers.feedback import (
+    handle_complaint_category,
+    handle_feedback_comment_text,
+    handle_feedback_negative,
+    handle_feedback_positive,
+)
+from bot.utils.feedback import build_feedback_keyboard, should_show_feedback
 
 
 class TestFeedbackModel:
@@ -67,13 +75,8 @@ class TestFeedbackModel:
         await test_session.rollback()
 
 
-from bot.database import crud
-
-
 class TestFeedbackCRUD:
-    async def test_create_feedback(
-        self, test_session: AsyncSession, test_user: User
-    ):
+    async def test_create_feedback(self, test_session: AsyncSession, test_user: User):
         fb = await crud.create_feedback(
             test_session,
             user_id=test_user.id,
@@ -171,7 +174,7 @@ class TestFeedbackCRUD:
     async def test_get_recent_feedback_comments(
         self, test_session: AsyncSession, test_user: User
     ):
-        fb = await crud.create_feedback(
+        await crud.create_feedback(
             test_session,
             user_id=test_user.id,
             trigger_type="first_scan",
@@ -183,9 +186,6 @@ class TestFeedbackCRUD:
         results = await crud.get_recent_feedback_comments(test_session, limit=5)
         assert len(results) >= 1
         assert any(r.comment == "Хочу экспорт в Excel" for r in results)
-
-
-from bot.utils.feedback import build_feedback_keyboard, should_show_feedback
 
 
 class TestFeedbackUtils:
@@ -209,9 +209,7 @@ class TestFeedbackUtils:
     async def test_should_show_feedback_no_prior(
         self, test_session: AsyncSession, test_user: User
     ):
-        result = await should_show_feedback(
-            test_session, test_user.id, "10th_expense"
-        )
+        result = await should_show_feedback(test_session, test_user.id, "10th_expense")
         assert result is True
 
     async def test_should_show_feedback_already_voted(
@@ -224,9 +222,7 @@ class TestFeedbackUtils:
             trigger_entity_id=0,
             is_positive=True,
         )
-        result = await should_show_feedback(
-            test_session, test_user.id, "10th_expense"
-        )
+        result = await should_show_feedback(test_session, test_user.id, "10th_expense")
         assert result is False
 
     async def test_should_show_feedback_different_entity(
@@ -243,18 +239,6 @@ class TestFeedbackUtils:
             test_session, test_user.id, "goal_completed", entity_id=2
         )
         assert result is True
-
-
-from unittest.mock import AsyncMock, MagicMock, patch
-
-from bot.handlers.feedback import (
-    handle_feedback_positive,
-    handle_feedback_negative,
-    handle_complaint_category,
-    handle_feedback_comment_accept,
-    handle_feedback_comment_decline,
-    handle_feedback_comment_text,
-)
 
 
 class TestFeedbackHandlers:
@@ -286,9 +270,7 @@ class TestFeedbackHandlers:
         mock_get_db.return_value = _gen()
 
         with patch("bot.handlers.feedback.crud") as mock_crud:
-            mock_crud.get_user_by_telegram_id = AsyncMock(
-                return_value=MagicMock(id=99)
-            )
+            mock_crud.get_user_by_telegram_id = AsyncMock(return_value=MagicMock(id=99))
             mock_crud.get_feedback_by_user_trigger = AsyncMock(return_value=None)
             mock_crud.create_feedback = AsyncMock(return_value=mock_fb)
             with patch("bot.handlers.feedback.track_event", new_callable=AsyncMock):
@@ -314,9 +296,7 @@ class TestFeedbackHandlers:
         mock_get_db.return_value = _gen()
 
         with patch("bot.handlers.feedback.crud") as mock_crud:
-            mock_crud.get_user_by_telegram_id = AsyncMock(
-                return_value=MagicMock(id=99)
-            )
+            mock_crud.get_user_by_telegram_id = AsyncMock(return_value=MagicMock(id=99))
             mock_crud.get_feedback_by_user_trigger = AsyncMock(return_value=None)
             mock_crud.create_feedback = AsyncMock(return_value=mock_fb)
             with patch("bot.handlers.feedback.track_event", new_callable=AsyncMock):

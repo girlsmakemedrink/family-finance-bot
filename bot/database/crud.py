@@ -4073,9 +4073,7 @@ async def create_recurring_transaction(
         raise
 
 
-async def get_recurring_transactions(
-    session: AsyncSession, family_id: int
-):
+async def get_recurring_transactions(session: AsyncSession, family_id: int):
     try:
         result = await session.execute(
             select(RecurringTransaction)
@@ -4092,9 +4090,7 @@ async def get_recurring_transactions(
         raise
 
 
-async def get_recurring_transaction(
-    session: AsyncSession, recurring_id: int
-):
+async def get_recurring_transaction(session: AsyncSession, recurring_id: int):
     try:
         result = await session.execute(
             select(RecurringTransaction)
@@ -4107,9 +4103,7 @@ async def get_recurring_transaction(
         )
         return result.scalar_one_or_none()
     except Exception as e:
-        logger.error(
-            f"Error getting recurring transaction {recurring_id}: {e}"
-        )
+        logger.error(f"Error getting recurring transaction {recurring_id}: {e}")
         raise
 
 
@@ -4125,24 +4119,16 @@ async def update_recurring_transaction(
             if key in allowed:
                 setattr(rt, key, value)
         if "day_of_month" in kwargs:
-            rt.next_run_date = _compute_next_run_date(
-                kwargs["day_of_month"]
-            )
+            rt.next_run_date = _compute_next_run_date(kwargs["day_of_month"])
         await session.flush()
-        logger.info(
-            f"Updated recurring transaction {recurring_id}: {kwargs}"
-        )
+        logger.info(f"Updated recurring transaction {recurring_id}: {kwargs}")
         return rt
     except Exception as e:
-        logger.error(
-            f"Error updating recurring transaction {recurring_id}: {e}"
-        )
+        logger.error(f"Error updating recurring transaction {recurring_id}: {e}")
         raise
 
 
-async def delete_recurring_transaction(
-    session: AsyncSession, recurring_id: int
-):
+async def delete_recurring_transaction(session: AsyncSession, recurring_id: int):
     try:
         rt = await get_recurring_transaction(session, recurring_id)
         if not rt:
@@ -4152,15 +4138,11 @@ async def delete_recurring_transaction(
         logger.info(f"Deleted recurring transaction {recurring_id}")
         return True
     except Exception as e:
-        logger.error(
-            f"Error deleting recurring transaction {recurring_id}: {e}"
-        )
+        logger.error(f"Error deleting recurring transaction {recurring_id}: {e}")
         raise
 
 
-async def toggle_recurring_transaction(
-    session: AsyncSession, recurring_id: int
-):
+async def toggle_recurring_transaction(session: AsyncSession, recurring_id: int):
     try:
         rt = await get_recurring_transaction(session, recurring_id)
         if not rt:
@@ -4175,9 +4157,7 @@ async def toggle_recurring_transaction(
         )
         return rt
     except Exception as e:
-        logger.error(
-            f"Error toggling recurring transaction {recurring_id}: {e}"
-        )
+        logger.error(f"Error toggling recurring transaction {recurring_id}: {e}")
         raise
 
 
@@ -4197,15 +4177,11 @@ async def get_due_recurring_transactions(session: AsyncSession, today):
         )
         return list(result.scalars().all())
     except Exception as e:
-        logger.error(
-            f"Error getting due recurring transactions: {e}"
-        )
+        logger.error(f"Error getting due recurring transactions: {e}")
         raise
 
 
-async def count_recurring_transactions(
-    session: AsyncSession, family_id: int
-):
+async def count_recurring_transactions(session: AsyncSession, family_id: int):
     from sqlalchemy import func
 
     try:
@@ -4217,8 +4193,7 @@ async def count_recurring_transactions(
         return result.scalar() or 0
     except Exception as e:
         logger.error(
-            f"Error counting recurring transactions "
-            f"for family {family_id}: {e}"
+            f"Error counting recurring transactions " f"for family {family_id}: {e}"
         )
         raise
 
@@ -4269,18 +4244,14 @@ async def get_feedback_by_user_trigger(
 async def get_feedback_by_id(
     session: AsyncSession, feedback_id: int
 ) -> Optional[Feedback]:
-    result = await session.execute(
-        select(Feedback).where(Feedback.id == feedback_id)
-    )
+    result = await session.execute(select(Feedback).where(Feedback.id == feedback_id))
     return result.scalar_one_or_none()
 
 
 async def update_feedback_comment(
     session: AsyncSession, feedback_id: int, comment: str
 ) -> bool:
-    result = await session.execute(
-        select(Feedback).where(Feedback.id == feedback_id)
-    )
+    result = await session.execute(select(Feedback).where(Feedback.id == feedback_id))
     fb = result.scalar_one_or_none()
     if not fb:
         return False
@@ -4289,9 +4260,7 @@ async def update_feedback_comment(
     return True
 
 
-async def get_feedback_stats(
-    session: AsyncSession, days: int = 30
-) -> dict:
+async def get_feedback_stats(session: AsyncSession, days: int = 30) -> dict:
     from sqlalchemy import func
     from datetime import timedelta
 
@@ -4326,9 +4295,7 @@ async def get_feedback_stats(
     }
 
 
-async def get_recent_feedback_comments(
-    session: AsyncSession, limit: int = 10
-) -> list:
+async def get_recent_feedback_comments(session: AsyncSession, limit: int = 10) -> list:
     result = await session.execute(
         select(Feedback)
         .where(Feedback.comment.isnot(None))
