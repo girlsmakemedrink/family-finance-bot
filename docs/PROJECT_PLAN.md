@@ -1,11 +1,12 @@
 # Project Plan — Family Finance Bot
 
 ## Resume here
-- **Roadmap position:** Sprint 1 partially executed — 3 streams shipped (analytics, UX, growth infra). Bot directories + landing page still TODO.
-- **User growth:** Analytics fully instrumented (track /start, text expense, inline, button expense/income, family join, referral). GitHub: description + topics + v2.6.1 release live. Referral deep links active. Needs: bot directory submissions, landing page.
-- **UX health:** Main menu simplified (11→6). Error messages have recovery CTAs. Large amount confirmation added. Text expense discovery tip shows after first button expense. Post-join notification sent to family members on deep link join.
-- **Next action:** (1) Deploy to production, (2) Submit to bot directories (StoreBot, tgstat, tlgrm.ru), (3) Text expense parsing edge case tests
-- **Open questions:** (1) Push to production now or after testing? (2) Current user count from prod DB? (3) Landing page: GitHub Pages or separate?
+- **Roadmap position:** Sprint 1 complete & deployed. Moving to Month 1–2 roadmap.
+- **User growth:** Analytics: 7/12 event types instrumented. GitHub SEO + v2.6.1 release live. Referral deep links active. 10 users with daily digest. Needs: bot directory submissions (package ready).
+- **UX health:** Menu 11→6. Error CTAs. Amount confirmation. Text expense discovery tip. Post-join notification. "ты" form everywhere. History-based category matching (zero-config, adapts per user).
+- **Tests:** 227 passing.
+- **Next action:** Month 1–2 roadmap — (1) Guided onboarding, (2) Savings goals, (3) Budget limits, (4) Recurring transactions
+- **Open questions:** Bot directory submissions need manual action by user.
 
 ---
 
