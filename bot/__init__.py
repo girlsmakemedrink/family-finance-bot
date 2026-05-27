@@ -321,6 +321,10 @@ class FamilyFinanceBot:
         # Register start callback handler
         app.add_handler(start_callback_handler)
 
+        # More menu handler
+        from bot.handlers.navigation import more_menu_callback
+        register_callback_handler(more_menu_callback, "^more_menu$")
+
         # Navigation handler already registered in group=-1 at the beginning
 
         # Register text expense handlers (MUST be last — catches all text)
@@ -350,6 +354,40 @@ class FamilyFinanceBot:
         # Initialize the bot
         await self.application.initialize()
         await self.application.start()
+
+        # Set bot description and commands via BotFather API
+        try:
+            from telegram import BotCommand
+
+            bot = self.application.bot
+
+            await bot.set_my_commands(
+                [
+                    BotCommand("start", "Главное меню"),
+                    BotCommand("help", "Помощь и инструкции"),
+                    BotCommand("settings", "Настройки"),
+                    BotCommand("about", "О боте"),
+                    BotCommand("cancel", "Отменить текущее действие"),
+                ]
+            )
+
+            await bot.set_my_description(
+                "Бесплатный бот для семейного бюджета 💰\n\n"
+                "• Записывай расходы прямо в чат: «500 кофе»\n"
+                "• Веди бюджет вместе с семьёй\n"
+                "• Статистика, графики и отчёты\n"
+                "• Сканирование чеков 📸\n\n"
+                "Приватный. Открытый код. Без рекламы."
+            )
+
+            await bot.set_my_short_description(
+                "Семейный бюджет в Telegram — записывай «500 кофе»"
+                " и веди расходы вместе"
+            )
+
+            logger.info("Bot description and commands set via BotFather API")
+        except Exception as e:
+            logger.warning(f"Failed to set bot description: {e}")
 
         # Start scheduler for monthly summaries
         from bot.scheduler import start_scheduler

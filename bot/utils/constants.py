@@ -16,6 +16,18 @@ ERROR_TEXT_INPUT_REQUIRED = "❌ Пожалуйста, введите текст
 ERROR_GENERIC = (
     "❌ Произошла ошибка при обработке запроса. Пожалуйста, попробуйте позже."
 )
+ERROR_NETWORK = (
+    "⏳ Соединение прервано. Повторите через несколько секунд."
+)
+ERROR_PERMISSION_DENIED = (
+    "🔒 Это действие доступно только администратору семьи.\n"
+    "Обратитесь к администратору вашей семьи."
+)
+ERROR_RATE_LIMITED = "⏳ Подождите {wait_time} сек. Это защита от спама."
+ERROR_DB_TEMPORARY = (
+    "😔 Временная ошибка. Попробуйте через минуту.\n"
+    "Если проблема повторяется — напишите /help."
+)
 
 # Telegram message settings
 TELEGRAM_MAX_MESSAGE_LENGTH = 4096
@@ -86,6 +98,12 @@ WELCOME_NEW_USER_WITH_FAMILY = (
 
 MSG_TEXT_EXPENSE_TIP = "\n\n💡 <b>Совет:</b> можно просто написать «500 кофе» в чат, без кнопок!"
 
+MSG_TEXT_EXPENSE_DISCOVERY = (
+    "\n\n💡 <b>Совет:</b> В следующий раз просто напишите в чат:\n"
+    "<code>500 кофе</code>\n"
+    "Это быстрее, чем кнопки! ⚡"
+)
+
 # ============================================================================
 # Settings Mappings
 # ============================================================================
@@ -127,6 +145,12 @@ MAX_AMOUNT = "999999999.99"
 MAX_AMOUNT_DECIMAL = Decimal(MAX_AMOUNT)
 MSG_INVALID_AMOUNT = f"❌ Неверная сумма. Введите положительное число до {MAX_AMOUNT}"
 MSG_INVALID_FORMAT = "❌ Неверный формат. Введите число (например: 5000 или 5000.50)"
+AMOUNT_CONFIRM_THRESHOLD = Decimal("10000")
+MSG_CONFIRM_LARGE_AMOUNT = (
+    "⚠️ <b>Крупная сумма</b>\n\n"
+    "Вы вводите <b>{amount}</b>.\n"
+    "Всё верно?"
+)
 
 # ============================================================================
 # Premium System
@@ -302,6 +326,23 @@ MSG_DEEP_LINK_JOINED = (
 )
 MSG_DEEP_LINK_ALREADY_MEMBER = "ℹ️ Вы уже состоите в семье <b>{family_name}</b>."
 MSG_DEEP_LINK_INVALID = "❌ Ссылка приглашения недействительна или устарела."
+
+# Referral system
+REFERRAL_BONUS_TRANSACTIONS = 20
+MSG_REFERRAL_WELCOME = (
+    "🎉 Вы пришли по приглашению!\n"
+    "Вам и пригласившему начислено <b>+{bonus} бонусных транзакций</b>."
+)
+MSG_REFERRAL_BONUS_GRANTED = (
+    "🎁 Ваш друг <b>{name}</b> присоединился по вашей ссылке!\n"
+    "Вам начислено <b>+{bonus} бонусных транзакций</b>."
+)
+MSG_REFERRAL_SELF = ""  # Silently ignore self-referral
+MSG_SHARE_REFERRAL = (
+    "📤 <b>Пригласите друга!</b>\n\n"
+    "Отправьте эту ссылку другу — вы оба получите <b>+{bonus} бонусных транзакций</b>:\n\n"
+    "<code>{referral_link}</code>"
+)
 
 MSG_SHARE_INVITE = (
     "👨‍👩‍👧‍👦 Присоединяйся к семейному бюджету «{family_name}»!\n"

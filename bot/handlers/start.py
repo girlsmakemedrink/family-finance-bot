@@ -105,6 +105,38 @@ async def _handle_deep_link_join(session, user, invite_code: str):
     return family, False
 
 
+async def _handle_referral_link(session, user, referrer_id_str: str):
+    """Handle ref_{user_id} deep link.
+    Returns a message string if bonus was granted, None otherwise.
+    """
+    from bot.utils.constants import REFERRAL_BONUS_TRANSACTIONS, MSG_REFERRAL_WELCOME
+
+    try:
+        referrer_id = int(referrer_id_str)
+    except (ValueError, TypeError):
+        return None
+
+    # Ignore self-referral
+    if referrer_id == user.id:
+        return None
+
+    # Check referrer exists
+    referrer = await crud.get_user_by_id(session, referrer_id)
+    if not referrer:
+        return None
+
+    # Don't double-grant
+    if user.referred_by is not None:
+        return None
+
+    # Set referral link
+    user.referred_by = referrer_id
+    user.referral_bonus_granted = True
+    await session.flush()
+
+    return MSG_REFERRAL_WELCOME.format(bonus=REFERRAL_BONUS_TRANSACTIONS)
+
+
 def _build_welcome_message(user, families, is_new_user: bool = False) -> str:
     """Build welcome message based on user state.
 
@@ -286,6 +318,23 @@ async def _process_start_command(
                     deep_link_message = MSG_DEEP_LINK_ALREADY_MEMBER.format(family_name=family.name)
                 else:
                     deep_link_message = MSG_DEEP_LINK_JOINED.format(family_name=family.name)
+
+        # Handle referral deep link
+        if (
+            not is_callback
+            and isinstance(getattr(context, "args", None), list)
+            and context.args
+            and isinstance(context.args[0], str)
+            and context.args[0].startswith("ref_")
+            and is_new_user
+        ):
+            referrer_id_str = context.args[0][4:]
+            referral_message = await _handle_referral_link(session, user, referrer_id_str)
+            if referral_message:
+                if deep_link_message:
+                    deep_link_message += "\n\n" + referral_message
+                else:
+                    deep_link_message = referral_message
 
         # Get user's families
         families = await crud.get_user_families(session, user.id)
