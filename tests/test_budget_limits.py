@@ -212,7 +212,7 @@ class TestBudgetLimitCRUD:
         assert sent is True
 
 
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock
 from bot.database.models import Expense, FamilyMember, RoleEnum
 
 
@@ -323,3 +323,68 @@ class TestBudgetChecker:
         bot = AsyncMock()
         await check_budget_after_expense(bot, test_session, test_family.id, test_category.id)
         bot.send_message.assert_not_called()
+
+
+from bot.utils.constants import MSG_BUDGETS_TITLE
+
+
+class TestBudgetListText:
+    def test_build_budgets_list_text_empty(self):
+        from bot.handlers.budgets import _build_budgets_list_text
+        text = _build_budgets_list_text([], {}, "Семья")
+        assert MSG_BUDGETS_TITLE in text
+        assert "Семья" in text
+
+    def test_build_budgets_list_text_with_limits(self):
+        from bot.handlers.budgets import _build_budgets_list_text
+        limit = MagicMock()
+        limit.id = 1
+        limit.monthly_limit = Decimal("10000")
+        limit.category = MagicMock()
+        limit.category.icon = "🛒"
+        limit.category.name = "Продукты"
+        limit.category.id = 5
+
+        totals = {5: Decimal("8000")}
+        text = _build_budgets_list_text([limit], totals, "Семья")
+        assert "Продукты" in text
+        assert "80%" in text
+
+
+class TestBudgetListKeyboard:
+    def test_keyboard_with_limits(self):
+        from bot.handlers.budgets import _build_budgets_list_keyboard
+        limit = MagicMock()
+        limit.id = 1
+        limit.category = MagicMock()
+        limit.category.icon = "🛒"
+        limit.category.name = "Продукты"
+
+        keyboard = _build_budgets_list_keyboard([limit], family_id=3)
+        callbacks = [
+            btn.callback_data
+            for row in keyboard.inline_keyboard
+            for btn in row
+        ]
+        assert "budget_1" in callbacks
+        assert "create_budget_3" in callbacks
+
+
+class TestBudgetDetailText:
+    def test_build_detail_text(self):
+        from bot.handlers.budgets import _build_budget_detail_text
+        limit = MagicMock()
+        limit.id = 1
+        limit.monthly_limit = Decimal("10000")
+        limit.category = MagicMock()
+        limit.category.icon = "🛒"
+        limit.category.name = "Продукты"
+        limit.created_by = MagicMock()
+        limit.created_by.name = "Кирилл"
+        limit.family = MagicMock()
+        limit.family.name = "Семья"
+
+        text = _build_budget_detail_text(limit, Decimal("8000"))
+        assert "Продукты" in text
+        assert "80%" in text
+        assert "Кирилл" in text
