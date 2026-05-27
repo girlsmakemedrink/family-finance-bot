@@ -5,7 +5,7 @@
 - **User growth:** Analytics: 7/12 event types instrumented. GitHub SEO + v2.6.1 release live. Referral deep links active. 10 users with daily digest. Needs: bot directory submissions (package ready).
 - **UX health:** Menu 11→6. Error CTAs. Amount confirmation. Text expense discovery tip. Post-join notification. "ты" form everywhere. History-based category matching (zero-config, adapts per user).
 - **Tests:** 269 passing.
-- **Next action:** Month 1–2 roadmap — (1) ~~Guided onboarding~~ DONE, (2) ~~Savings goals~~ DONE, (3) Budget limits, (4) Recurring transactions
+- **Next action:** Month 1–2 roadmap — (1) ~~Guided onboarding~~ DONE, (2) ~~Savings goals~~ DONE, (3) ~~Budget limits~~ DONE, (4) Recurring transactions
 - **Open questions:** Bot directory submissions need manual action by user.
 
 ---
@@ -117,8 +117,8 @@
       Status: not started
       Target impact: 1000+ visitors, 200+ users
 
-- [ ] [MEDIUM] [Backend] [KPI: UX] Add budget limits with 80%/100% push notifications
-      Status: not started
+- [x] [MEDIUM] [Backend] [KPI: UX] Add budget limits with 80%/100% push notifications
+      Status: DONE (2026-05-27)
       Target impact: Behavior change tool, retention driver
 
 - [ ] [MEDIUM] [Backend] [KPI: UX] Add recurring transactions (auto-log monthly bills)
