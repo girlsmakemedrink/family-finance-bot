@@ -3,13 +3,14 @@
 import enum
 import secrets
 import string
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Optional
 
 from sqlalchemy import (
     BigInteger,
     Boolean,
+    Date,
     DateTime,
     Enum,
     ForeignKey,
@@ -554,3 +555,47 @@ class BudgetNotification(Base):
             f"<BudgetNotification(id={self.id}, "
             f"limit_id={self.budget_limit_id}, pct={self.threshold_pct})>"
         )
+
+
+class RecurringTransaction(Base):
+    __tablename__ = "recurring_transactions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    family_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("families.id", ondelete="CASCADE"), nullable=False
+    )
+    created_by_user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    category_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("categories.id", ondelete="RESTRICT"), nullable=False
+    )
+    transaction_type: Mapped[CategoryTypeEnum] = mapped_column(
+        Enum(
+            CategoryTypeEnum,
+            values_callable=lambda enum_cls: [e.value for e in enum_cls],
+            native_enum=False,
+        ),
+        nullable=False,
+    )
+    amount: Mapped[Decimal] = mapped_column(
+        Numeric(precision=12, scale=2), nullable=False
+    )
+    description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    day_of_month: Mapped[int] = mapped_column(Integer, nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    next_run_date: Mapped[date] = mapped_column(Date, nullable=False)
+    last_run_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=datetime.utcnow, nullable=False
+    )
+
+    family: Mapped["Family"] = relationship("Family")
+    created_by: Mapped["User"] = relationship("User")
+    category: Mapped["Category"] = relationship("Category")
+
+    __table_args__ = (
+        Index("ix_recurring_family", "family_id"),
+        Index("ix_recurring_family_active", "family_id", "is_active"),
+        Index("ix_recurring_next_run", "next_run_date", "is_active"),
+    )
