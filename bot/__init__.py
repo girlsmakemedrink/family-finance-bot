@@ -167,6 +167,13 @@ class FamilyFinanceBot:
             recurring_list_handler,
             recurring_toggle_handler,
         )
+        from bot.handlers.feedback import (
+            feedback_positive_handler,
+            feedback_negative_handler,
+            feedback_complaint_handler,
+            feedback_comment_accept_handler,
+            feedback_comment_decline_handler,
+        )
         from bot.handlers.settings import (
             currency_selection_handler,
             daily_summary_time_handler_setting,
@@ -383,6 +390,13 @@ class FamilyFinanceBot:
         app.add_handler(recurring_toggle_handler)
         app.add_handler(recurring_delete_handler)
         app.add_handler(recurring_confirm_delete_handler)
+
+        # Register feedback handlers
+        app.add_handler(feedback_positive_handler)
+        app.add_handler(feedback_negative_handler)
+        app.add_handler(feedback_complaint_handler)
+        app.add_handler(feedback_comment_accept_handler)
+        app.add_handler(feedback_comment_decline_handler)
 
         # Register start callback handler
         app.add_handler(start_callback_handler)
