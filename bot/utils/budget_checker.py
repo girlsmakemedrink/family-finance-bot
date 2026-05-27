@@ -12,10 +12,13 @@ from bot.utils.analytics import (
     track_event,
 )
 from bot.utils.constants import (
+    FEEDBACK_TRIGGER_BUDGET_ALERT,
     HTML_PARSE_MODE,
     MSG_BUDGET_80_NOTIFICATION,
     MSG_BUDGET_100_NOTIFICATION,
+    MSG_FEEDBACK_BUDGET_ALERT,
 )
+from bot.utils.feedback import build_feedback_keyboard, should_show_feedback
 from bot.utils.formatters import format_amount
 
 logger = logging.getLogger(__name__)
@@ -89,10 +92,19 @@ async def check_budget_after_expense(
                     session, limit.id, user.id, year_month, threshold, total
                 )
                 await track_event(session, user_id=user.id, event_type=event_type)
+
+                if await should_show_feedback(
+                    session, user.id, FEEDBACK_TRIGGER_BUDGET_ALERT
+                ):
+                    fb_keyboard = build_feedback_keyboard(FEEDBACK_TRIGGER_BUDGET_ALERT)
+                    await bot.send_message(
+                        chat_id=user.telegram_id,
+                        text=MSG_FEEDBACK_BUDGET_ALERT,
+                        parse_mode=HTML_PARSE_MODE,
+                        reply_markup=fb_keyboard,
+                    )
             except TelegramError:
-                logger.warning(
-                    "Failed to send budget notification to user %s", user.id
-                )
+                logger.warning("Failed to send budget notification to user %s", user.id)
             except Exception:
                 logger.exception(
                     "Error sending budget notification to user %s", user.id
