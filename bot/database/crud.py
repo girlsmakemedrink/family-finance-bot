@@ -22,6 +22,7 @@ from .models import (
     ExpenseTemplate,
     Family,
     FamilyMember,
+    Feedback,
     Income,
     RecurringTransaction,
     SavingsDeposit,
@@ -4220,3 +4221,118 @@ async def count_recurring_transactions(
             f"for family {family_id}: {e}"
         )
         raise
+
+
+# ============================================================================
+# Feedback CRUD operations
+# ============================================================================
+
+
+async def create_feedback(
+    session: AsyncSession,
+    user_id: int,
+    trigger_type: str,
+    trigger_entity_id: int = 0,
+    is_positive: bool = True,
+    complaint_category: Optional[str] = None,
+    comment: Optional[str] = None,
+) -> Feedback:
+    fb = Feedback(
+        user_id=user_id,
+        trigger_type=trigger_type,
+        trigger_entity_id=trigger_entity_id,
+        is_positive=is_positive,
+        complaint_category=complaint_category,
+        comment=comment,
+    )
+    session.add(fb)
+    await session.flush()
+    return fb
+
+
+async def get_feedback_by_user_trigger(
+    session: AsyncSession,
+    user_id: int,
+    trigger_type: str,
+    trigger_entity_id: int = 0,
+) -> Optional[Feedback]:
+    result = await session.execute(
+        select(Feedback).where(
+            Feedback.user_id == user_id,
+            Feedback.trigger_type == trigger_type,
+            Feedback.trigger_entity_id == trigger_entity_id,
+        )
+    )
+    return result.scalar_one_or_none()
+
+
+async def get_feedback_by_id(
+    session: AsyncSession, feedback_id: int
+) -> Optional[Feedback]:
+    result = await session.execute(
+        select(Feedback).where(Feedback.id == feedback_id)
+    )
+    return result.scalar_one_or_none()
+
+
+async def update_feedback_comment(
+    session: AsyncSession, feedback_id: int, comment: str
+) -> bool:
+    result = await session.execute(
+        select(Feedback).where(Feedback.id == feedback_id)
+    )
+    fb = result.scalar_one_or_none()
+    if not fb:
+        return False
+    fb.comment = comment
+    await session.flush()
+    return True
+
+
+async def get_feedback_stats(
+    session: AsyncSession, days: int = 30
+) -> dict:
+    from sqlalchemy import func
+    from datetime import timedelta
+
+    since = datetime.utcnow() - timedelta(days=days)
+
+    pos = await session.execute(
+        select(func.count(Feedback.id)).where(
+            Feedback.created_at >= since,
+            Feedback.is_positive == True,  # noqa: E712
+        )
+    )
+    neg = await session.execute(
+        select(func.count(Feedback.id)).where(
+            Feedback.created_at >= since,
+            Feedback.is_positive == False,  # noqa: E712
+        )
+    )
+    complaints_result = await session.execute(
+        select(Feedback.complaint_category, func.count(Feedback.id))
+        .where(
+            Feedback.created_at >= since,
+            Feedback.is_positive == False,  # noqa: E712
+            Feedback.complaint_category.isnot(None),
+        )
+        .group_by(Feedback.complaint_category)
+    )
+
+    return {
+        "positive": pos.scalar() or 0,
+        "negative": neg.scalar() or 0,
+        "complaints": dict(complaints_result.all()),
+    }
+
+
+async def get_recent_feedback_comments(
+    session: AsyncSession, limit: int = 10
+) -> list:
+    result = await session.execute(
+        select(Feedback)
+        .where(Feedback.comment.isnot(None))
+        .order_by(Feedback.created_at.desc())
+        .limit(limit)
+    )
+    return list(result.scalars().all())
