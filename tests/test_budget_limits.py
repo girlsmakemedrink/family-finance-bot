@@ -53,3 +53,160 @@ class TestBudgetLimitModel:
         test_session.add(notification)
         await test_session.flush()
         assert notification.id is not None
+
+
+from bot.database import crud
+
+
+class TestBudgetLimitCRUD:
+    async def test_create_budget_limit(
+        self, test_session: AsyncSession, test_user: User, test_family: Family, test_category: Category
+    ):
+        limit = await crud.create_budget_limit(
+            test_session,
+            family_id=test_family.id,
+            category_id=test_category.id,
+            monthly_limit=Decimal("10000"),
+            created_by_user_id=test_user.id,
+        )
+        assert limit.id is not None
+        assert limit.monthly_limit == Decimal("10000")
+        assert limit.is_active is True
+
+    async def test_get_family_budget_limits(
+        self, test_session: AsyncSession, test_user: User, test_family: Family, test_category: Category
+    ):
+        await crud.create_budget_limit(
+            test_session, family_id=test_family.id, category_id=test_category.id,
+            monthly_limit=Decimal("5000"), created_by_user_id=test_user.id,
+        )
+        limits = await crud.get_family_budget_limits(test_session, test_family.id)
+        assert len(limits) == 1
+        assert limits[0].category.name == "Test Category"
+
+    async def test_get_budget_limit_by_id(
+        self, test_session: AsyncSession, test_user: User, test_family: Family, test_category: Category
+    ):
+        limit = await crud.create_budget_limit(
+            test_session, family_id=test_family.id, category_id=test_category.id,
+            monthly_limit=Decimal("5000"), created_by_user_id=test_user.id,
+        )
+        fetched = await crud.get_budget_limit_by_id(test_session, limit.id)
+        assert fetched is not None
+        assert fetched.monthly_limit == Decimal("5000")
+
+    async def test_get_budget_limit_by_id_not_found(self, test_session: AsyncSession):
+        fetched = await crud.get_budget_limit_by_id(test_session, 99999)
+        assert fetched is None
+
+    async def test_get_budget_limit_for_category(
+        self, test_session: AsyncSession, test_user: User, test_family: Family, test_category: Category
+    ):
+        await crud.create_budget_limit(
+            test_session, family_id=test_family.id, category_id=test_category.id,
+            monthly_limit=Decimal("5000"), created_by_user_id=test_user.id,
+        )
+        limit = await crud.get_budget_limit_for_category(
+            test_session, test_family.id, test_category.id
+        )
+        assert limit is not None
+        assert limit.monthly_limit == Decimal("5000")
+
+    async def test_get_budget_limit_for_category_not_found(
+        self, test_session: AsyncSession, test_family: Family, test_category: Category
+    ):
+        limit = await crud.get_budget_limit_for_category(
+            test_session, test_family.id, test_category.id
+        )
+        assert limit is None
+
+    async def test_update_budget_limit(
+        self, test_session: AsyncSession, test_user: User, test_family: Family, test_category: Category
+    ):
+        limit = await crud.create_budget_limit(
+            test_session, family_id=test_family.id, category_id=test_category.id,
+            monthly_limit=Decimal("5000"), created_by_user_id=test_user.id,
+        )
+        updated = await crud.update_budget_limit(test_session, limit.id, monthly_limit=Decimal("8000"))
+        assert updated.monthly_limit == Decimal("8000")
+
+    async def test_delete_budget_limit(
+        self, test_session: AsyncSession, test_user: User, test_family: Family, test_category: Category
+    ):
+        limit = await crud.create_budget_limit(
+            test_session, family_id=test_family.id, category_id=test_category.id,
+            monthly_limit=Decimal("5000"), created_by_user_id=test_user.id,
+        )
+        result = await crud.delete_budget_limit(test_session, limit.id)
+        assert result is True
+        fetched = await crud.get_budget_limit_by_id(test_session, limit.id)
+        assert fetched is None
+
+    async def test_delete_budget_limit_not_found(self, test_session: AsyncSession):
+        result = await crud.delete_budget_limit(test_session, 99999)
+        assert result is False
+
+    async def test_count_family_budget_limits(
+        self, test_session: AsyncSession, test_user: User, test_family: Family, test_category: Category
+    ):
+        await crud.create_budget_limit(
+            test_session, family_id=test_family.id, category_id=test_category.id,
+            monthly_limit=Decimal("5000"), created_by_user_id=test_user.id,
+        )
+        count = await crud.count_family_budget_limits(test_session, test_family.id)
+        assert count == 1
+
+    async def test_get_category_month_total(
+        self, test_session: AsyncSession, test_user: User, test_family: Family, test_category: Category
+    ):
+        from bot.database.models import Expense, FamilyMember, RoleEnum
+        member = FamilyMember(user_id=test_user.id, family_id=test_family.id, role=RoleEnum.ADMIN)
+        test_session.add(member)
+        await test_session.flush()
+
+        expense = Expense(
+            user_id=test_user.id, family_id=test_family.id,
+            category_id=test_category.id, amount=Decimal("3000"),
+        )
+        test_session.add(expense)
+        await test_session.flush()
+
+        total = await crud.get_category_month_total(
+            test_session, test_family.id, test_category.id
+        )
+        assert total == Decimal("3000")
+
+    async def test_get_category_month_total_empty(
+        self, test_session: AsyncSession, test_family: Family, test_category: Category
+    ):
+        total = await crud.get_category_month_total(
+            test_session, test_family.id, test_category.id
+        )
+        assert total == Decimal("0")
+
+    async def test_has_budget_notification_been_sent(
+        self, test_session: AsyncSession, test_user: User, test_family: Family, test_category: Category
+    ):
+        limit = await crud.create_budget_limit(
+            test_session, family_id=test_family.id, category_id=test_category.id,
+            monthly_limit=Decimal("5000"), created_by_user_id=test_user.id,
+        )
+        sent = await crud.has_budget_notification_been_sent(
+            test_session, limit.id, "2026-05", 80
+        )
+        assert sent is False
+
+    async def test_record_budget_notification(
+        self, test_session: AsyncSession, test_user: User, test_family: Family, test_category: Category
+    ):
+        limit = await crud.create_budget_limit(
+            test_session, family_id=test_family.id, category_id=test_category.id,
+            monthly_limit=Decimal("5000"), created_by_user_id=test_user.id,
+        )
+        await crud.record_budget_notification(
+            test_session, limit.id, test_user.id, "2026-05", 80, Decimal("4000"),
+        )
+        sent = await crud.has_budget_notification_been_sent(
+            test_session, limit.id, "2026-05", 80
+        )
+        assert sent is True

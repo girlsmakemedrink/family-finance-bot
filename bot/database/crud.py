@@ -3845,3 +3845,166 @@ async def count_active_goals(
     except Exception as e:
         logger.error(f"Error counting active goals for family {family_id}: {e}")
         raise
+
+
+# ============================================================================
+# Budget Limit CRUD operations
+# ============================================================================
+
+
+async def create_budget_limit(
+    session: AsyncSession,
+    family_id: int,
+    category_id: int,
+    monthly_limit: Decimal,
+    created_by_user_id: int,
+) -> BudgetLimit:
+    limit = BudgetLimit(
+        family_id=family_id,
+        category_id=category_id,
+        monthly_limit=Decimal(str(monthly_limit)),
+        created_by_user_id=created_by_user_id,
+    )
+    session.add(limit)
+    await session.flush()
+    return limit
+
+
+async def get_family_budget_limits(
+    session: AsyncSession, family_id: int, active_only: bool = True
+) -> List[BudgetLimit]:
+    stmt = (
+        select(BudgetLimit)
+        .options(selectinload(BudgetLimit.category), selectinload(BudgetLimit.created_by))
+        .where(BudgetLimit.family_id == family_id)
+    )
+    if active_only:
+        stmt = stmt.where(BudgetLimit.is_active == True)
+    stmt = stmt.order_by(BudgetLimit.created_at)
+    result = await session.execute(stmt)
+    return list(result.scalars().all())
+
+
+async def get_budget_limit_by_id(
+    session: AsyncSession, limit_id: int
+) -> Optional[BudgetLimit]:
+    stmt = (
+        select(BudgetLimit)
+        .options(
+            selectinload(BudgetLimit.category),
+            selectinload(BudgetLimit.created_by),
+            selectinload(BudgetLimit.family),
+        )
+        .where(BudgetLimit.id == limit_id)
+    )
+    result = await session.execute(stmt)
+    return result.scalar_one_or_none()
+
+
+async def get_budget_limit_for_category(
+    session: AsyncSession, family_id: int, category_id: int
+) -> Optional[BudgetLimit]:
+    stmt = (
+        select(BudgetLimit)
+        .options(selectinload(BudgetLimit.category))
+        .where(
+            BudgetLimit.family_id == family_id,
+            BudgetLimit.category_id == category_id,
+            BudgetLimit.is_active == True,
+        )
+    )
+    result = await session.execute(stmt)
+    return result.scalar_one_or_none()
+
+
+async def update_budget_limit(
+    session: AsyncSession, limit_id: int, **kwargs
+) -> Optional[BudgetLimit]:
+    stmt = select(BudgetLimit).where(BudgetLimit.id == limit_id)
+    result = await session.execute(stmt)
+    limit = result.scalar_one_or_none()
+    if not limit:
+        return None
+    for key, value in kwargs.items():
+        setattr(limit, key, value)
+    await session.flush()
+    return limit
+
+
+async def delete_budget_limit(session: AsyncSession, limit_id: int) -> bool:
+    stmt = select(BudgetLimit).where(BudgetLimit.id == limit_id)
+    result = await session.execute(stmt)
+    limit = result.scalar_one_or_none()
+    if not limit:
+        return False
+    await session.delete(limit)
+    await session.flush()
+    return True
+
+
+async def count_family_budget_limits(
+    session: AsyncSession, family_id: int
+) -> int:
+    from sqlalchemy import func
+    stmt = (
+        select(func.count())
+        .select_from(BudgetLimit)
+        .where(BudgetLimit.family_id == family_id, BudgetLimit.is_active == True)
+    )
+    result = await session.execute(stmt)
+    return result.scalar_one()
+
+
+async def get_category_month_total(
+    session: AsyncSession, family_id: int, category_id: int
+) -> Decimal:
+    from sqlalchemy import func
+    now = datetime.utcnow()
+    first_of_month = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    stmt = (
+        select(func.coalesce(func.sum(Expense.amount), 0))
+        .where(
+            Expense.family_id == family_id,
+            Expense.category_id == category_id,
+            Expense.date >= first_of_month,
+        )
+    )
+    result = await session.execute(stmt)
+    return Decimal(str(result.scalar_one()))
+
+
+async def has_budget_notification_been_sent(
+    session: AsyncSession, budget_limit_id: int, year_month: str, threshold_pct: int
+) -> bool:
+    from sqlalchemy import func
+    stmt = (
+        select(func.count())
+        .select_from(BudgetNotification)
+        .where(
+            BudgetNotification.budget_limit_id == budget_limit_id,
+            BudgetNotification.year_month == year_month,
+            BudgetNotification.threshold_pct == threshold_pct,
+        )
+    )
+    result = await session.execute(stmt)
+    return result.scalar_one() > 0
+
+
+async def record_budget_notification(
+    session: AsyncSession,
+    budget_limit_id: int,
+    user_id: int,
+    year_month: str,
+    threshold_pct: int,
+    spent_amount: Decimal,
+) -> BudgetNotification:
+    notification = BudgetNotification(
+        budget_limit_id=budget_limit_id,
+        user_id=user_id,
+        year_month=year_month,
+        threshold_pct=threshold_pct,
+        spent_amount=Decimal(str(spent_amount)),
+    )
+    session.add(notification)
+    await session.flush()
+    return notification
