@@ -134,6 +134,18 @@ class FamilyFinanceBot:
             income_detail_handler,
         )
         from bot.handlers.search import search_handler
+        from bot.handlers.goals import (
+            create_goal_handler,
+            deposit_handler,
+            edit_goal_handler,
+            goals_command_handler,
+            goal_confirm_delete_handler,
+            goal_delete_handler,
+            goal_detail_handler,
+            goal_share_handler,
+            goals_family_select_handler,
+            goals_list_handler,
+        )
         from bot.handlers.settings import (
             currency_selection_handler,
             daily_summary_time_handler_setting,
@@ -211,6 +223,7 @@ class FamilyFinanceBot:
             about_handler,
             categories_handler,
             recent_operations_command_handler,
+            goals_command_handler,
         )
 
         # Register conversation handlers (must be before callback handlers)
@@ -229,6 +242,9 @@ class FamilyFinanceBot:
             delete_category_handler,
             family_rename_handler,
             scan_receipt_handler,
+            create_goal_handler,
+            deposit_handler,
+            edit_goal_handler,
         )
 
         # Register family command handlers
@@ -318,6 +334,14 @@ class FamilyFinanceBot:
         app.add_handler(category_picker_handler)
         app.add_handler(category_set_handler)
 
+        # Register goals callback handlers
+        app.add_handler(goals_list_handler)
+        app.add_handler(goals_family_select_handler)
+        app.add_handler(goal_detail_handler)
+        app.add_handler(goal_share_handler)
+        app.add_handler(goal_delete_handler)
+        app.add_handler(goal_confirm_delete_handler)
+
         # Register start callback handler
         app.add_handler(start_callback_handler)
 
@@ -364,6 +388,7 @@ class FamilyFinanceBot:
             await bot.set_my_commands(
                 [
                     BotCommand("start", "Главное меню"),
+                    BotCommand("goals", "Цели накоплений"),
                     BotCommand("help", "Помощь и инструкции"),
                     BotCommand("settings", "Настройки"),
                     BotCommand("about", "О боте"),

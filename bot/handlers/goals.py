@@ -62,14 +62,9 @@ from bot.utils.helpers import (
 )
 from bot.utils.keyboards import HOME_BUTTON, build_inline_keyboard
 from bot.utils.message_utils import MessageHandler as MsgHandler, ValidationHelper
+from bot.utils.navigation import NavigationManager, STATE_GOALS
 
 logger = logging.getLogger(__name__)
-
-# ---------------------------------------------------------------------------
-# STATE_GOALS — will be added to bot/utils/navigation.py in Task 5.
-# Defined locally for now so this module is self-contained.
-# ---------------------------------------------------------------------------
-STATE_GOALS = "goals"
 
 # ---------------------------------------------------------------------------
 # Conversation state constants
@@ -248,6 +243,7 @@ async def _show_goals(
     update: Update, context: ContextTypes.DEFAULT_TYPE, family_id: int
 ) -> None:
     """Render the goals list for the given family."""
+    NavigationManager.push_state(context, STATE_GOALS)
     context.user_data["goals_family_id"] = family_id
 
     async for session in get_db():

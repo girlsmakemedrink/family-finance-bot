@@ -125,8 +125,9 @@ def get_main_menu_keyboard(has_families: bool = False) -> InlineKeyboardMarkup:
 def get_more_menu_keyboard() -> InlineKeyboardMarkup:
     """Get secondary menu with less-frequent actions."""
     buttons = [
-        [("🏷️ Категории", "categories"), ("👨‍👩‍👧‍👦 Мои семьи", "my_families")],
-        [("📤 Пригласить", "share_invite"), ("🔗 Присоединиться", "join_family")],
+        [("🏷️ Категории", "categories"), ("🎯 Цели", "goals_list")],
+        [("👨‍👩‍👧‍👦 Мои семьи", "my_families"), ("📤 Пригласить", "share_invite")],
+        [("🔗 Присоединиться", "join_family")],
         [("⚙️ Настройки", "settings"), ("❓ Помощь", "help")],
         [HOME_BUTTON],
     ]
