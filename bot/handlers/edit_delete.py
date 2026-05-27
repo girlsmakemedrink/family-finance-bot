@@ -301,7 +301,7 @@ async def receive_new_value(
         try:
             new_amount = Decimal(text.replace(",", "."))
             if new_amount <= 0:
-                raise InvalidOperation
+                raise ValueError
         except (InvalidOperation, ValueError):
             await update.message.reply_text(
                 "❌ Неверная сумма. Введите положительное число (например: 150.50):"
