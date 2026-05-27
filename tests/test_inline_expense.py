@@ -6,10 +6,10 @@ from unittest.mock import MagicMock
 from bot.handlers.inline_expense import (
     _decode_result_id,
     _encode_result_id,
-    _find_category_id,
     build_inline_results,
 )
-from bot.utils.text_parser import ParsedTransaction
+from bot.utils.text_parser import ParsedTransaction, match_category_by_keywords
+from bot.utils.constants import CATEGORY_KEYWORDS, INCOME_CATEGORY_KEYWORDS
 
 
 def _make_category(id_: int, name: str, icon: str = "📦") -> MagicMock:
@@ -79,39 +79,21 @@ class TestResultIdEncoding:
         assert len(decoded["description"]) <= 20
 
 
-class TestFindCategoryId:
+class TestKeywordCategoryMatching:
     def test_matches_expense_keyword(self):
-        parsed = ParsedTransaction(amount=Decimal("100"), description="кофе", is_income=False)
-        categories = [
-            _make_category(1, "Продукты"),
-            _make_category(2, "Транспорт"),
-        ]
-        result = _find_category_id(parsed, categories)
-        assert result == 1
+        result = match_category_by_keywords("кофе", CATEGORY_KEYWORDS)
+        assert result == "Продукты"
 
     def test_matches_income_keyword(self):
-        parsed = ParsedTransaction(
-            amount=Decimal("50000"), description="зарплата", is_income=True
-        )
-        categories = [
-            _make_category(10, "Зарплата"),
-            _make_category(11, "Премия"),
-        ]
-        result = _find_category_id(parsed, categories)
-        assert result == 10
+        result = match_category_by_keywords("зарплата", INCOME_CATEGORY_KEYWORDS)
+        assert result == "Зарплата"
 
     def test_no_match_returns_none(self):
-        parsed = ParsedTransaction(
-            amount=Decimal("500"), description="что-то странное", is_income=False
-        )
-        categories = [_make_category(1, "Продукты"), _make_category(2, "Транспорт")]
-        result = _find_category_id(parsed, categories)
+        result = match_category_by_keywords("что-то странное", CATEGORY_KEYWORDS)
         assert result is None
 
     def test_empty_description_returns_none(self):
-        parsed = ParsedTransaction(amount=Decimal("500"), description="", is_income=False)
-        categories = [_make_category(1, "Продукты")]
-        result = _find_category_id(parsed, categories)
+        result = match_category_by_keywords("", CATEGORY_KEYWORDS)
         assert result is None
 
 

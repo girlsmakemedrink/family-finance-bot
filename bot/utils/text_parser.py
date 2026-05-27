@@ -85,3 +85,32 @@ def match_category_by_keywords(
             if keyword in desc_lower:
                 return category_name
     return None
+
+
+async def resolve_category_id(
+    session,
+    user_id: int,
+    family_id: int,
+    parsed: "ParsedTransaction",
+    categories: list,
+) -> Optional[int]:
+    """Resolve category for a text expense: user history first, then keywords."""
+    from bot.database.crud import get_category_id_from_history
+    from bot.utils.constants import CATEGORY_KEYWORDS, INCOME_CATEGORY_KEYWORDS
+
+    valid_ids = {c.id for c in categories}
+
+    if parsed.description:
+        history_id = await get_category_id_from_history(
+            session, user_id, family_id, parsed.description, parsed.is_income
+        )
+        if history_id is not None and history_id in valid_ids:
+            return history_id
+
+    keywords_map = INCOME_CATEGORY_KEYWORDS if parsed.is_income else CATEGORY_KEYWORDS
+    matched_name = match_category_by_keywords(parsed.description, keywords_map)
+    if matched_name is not None:
+        for cat in categories:
+            if cat.name == matched_name:
+                return cat.id
+    return None

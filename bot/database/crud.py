@@ -1089,6 +1089,40 @@ async def category_name_exists(
 
 
 # ============================================================================
+# Category history lookup
+# ============================================================================
+
+
+async def get_category_id_from_history(
+    session: AsyncSession,
+    user_id: int,
+    family_id: int,
+    description: str,
+    is_income: bool = False,
+) -> Optional[int]:
+    from sqlalchemy import func
+
+    if not description:
+        return None
+
+    model = Income if is_income else Expense
+    desc_lower = description.lower().strip()
+
+    stmt = (
+        select(model.category_id)
+        .where(
+            model.user_id == user_id,
+            model.family_id == family_id,
+            func.lower(model.description) == desc_lower,
+        )
+        .order_by(model.date.desc())
+        .limit(1)
+    )
+    result = await session.execute(stmt)
+    return result.scalar_one_or_none()
+
+
+# ============================================================================
 # Expense CRUD operations
 # ============================================================================
 

@@ -14,9 +14,7 @@ from telegram.ext import CallbackQueryHandler, ContextTypes, MessageHandler, fil
 from bot.database import crud, get_db
 from bot.database.models import CategoryTypeEnum
 from bot.utils.constants import (
-    CATEGORY_KEYWORDS,
     HTML_PARSE_MODE,
-    INCOME_CATEGORY_KEYWORDS,
     MSG_TEXT_EXPENSE_SAVED,
     MSG_TEXT_EXPENSE_SAVED_NO_DESC,
     MSG_TEXT_EXPENSE_SELECT_CATEGORY,
@@ -28,24 +26,13 @@ from bot.utils.formatters import format_amount
 from bot.utils.helpers import notify_expense_to_family, notify_income_to_family
 from bot.utils.text_parser import (
     ParsedTransaction,
-    match_category_by_keywords,
     parse_transaction_text,
+    resolve_category_id,
 )
 
 from bot.utils.analytics import track_event, EVENT_TEXT_EXPENSE
 
 logger = logging.getLogger(__name__)
-
-
-def _find_category_id(parsed: ParsedTransaction, categories: list) -> Optional[int]:
-    keywords_map = INCOME_CATEGORY_KEYWORDS if parsed.is_income else CATEGORY_KEYWORDS
-    matched_name = match_category_by_keywords(parsed.description, keywords_map)
-    if matched_name is None:
-        return None
-    for cat in categories:
-        if cat.name == matched_name:
-            return cat.id
-    return None
 
 
 async def _resolve_user_id(
@@ -116,7 +103,9 @@ async def handle_text_message(
         categories = await crud.get_family_categories(session, family.id)
         categories = [c for c in categories if c.category_type == cat_type]
 
-        category_id = _find_category_id(parsed, categories)
+        category_id = await resolve_category_id(
+            session, user_id, family.id, parsed, categories
+        )
 
         if category_id is None:
             context.user_data["text_expense_parsed"] = {
@@ -239,7 +228,9 @@ async def text_family_selected(
     async for session in get_db():
         categories = await crud.get_family_categories(session, family_id)
         categories = [c for c in categories if c.category_type == cat_type]
-        category_id = _find_category_id(parsed, categories)
+        category_id = await resolve_category_id(
+            session, user_id, family_id, parsed, categories
+        )
         if category_id is None:
             context.user_data["text_expense_parsed"]["family_id"] = family_id
             buttons = [

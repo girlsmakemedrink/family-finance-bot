@@ -16,8 +16,6 @@ from telegram.ext import ChosenInlineResultHandler, ContextTypes, InlineQueryHan
 from bot.database import crud, get_db
 from bot.database.models import CategoryTypeEnum
 from bot.utils.constants import (
-    CATEGORY_KEYWORDS,
-    INCOME_CATEGORY_KEYWORDS,
     MSG_INLINE_DESCRIPTION,
     MSG_INLINE_EXPENSE_BODY,
     MSG_INLINE_EXPENSE_BODY_NO_DESC,
@@ -33,8 +31,8 @@ from bot.utils.constants import (
 from bot.utils.formatters import format_amount
 from bot.utils.text_parser import (
     ParsedTransaction,
-    match_category_by_keywords,
     parse_transaction_text,
+    resolve_category_id,
 )
 
 from bot.utils.analytics import track_event, EVENT_INLINE_EXPENSE
@@ -82,17 +80,6 @@ def _decode_result_id(result_id: str) -> Optional[dict]:
         }
     except (json.JSONDecodeError, KeyError, ValueError, InvalidOperation):
         return None
-
-
-def _find_category_id(parsed: ParsedTransaction, categories: list) -> Optional[int]:
-    keywords_map = INCOME_CATEGORY_KEYWORDS if parsed.is_income else CATEGORY_KEYWORDS
-    matched_name = match_category_by_keywords(parsed.description, keywords_map)
-    if matched_name is None:
-        return None
-    for cat in categories:
-        if cat.name == matched_name:
-            return cat.id
-    return None
 
 
 def _make_result(
@@ -208,7 +195,9 @@ async def handle_inline_query(update: Update, context: ContextTypes.DEFAULT_TYPE
         all_categories = await crud.get_family_categories(session, family.id)
         categories = [c for c in all_categories if c.category_type == cat_type]
 
-        category_id = _find_category_id(parsed, categories)
+        category_id = await resolve_category_id(
+            session, user.id, family.id, parsed, categories
+        )
         results = build_inline_results(parsed, families, categories, category_id)
 
         await update.inline_query.answer(
