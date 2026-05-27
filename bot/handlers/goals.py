@@ -60,6 +60,8 @@ from bot.utils.helpers import (
     get_user_id,
     safe_html,
 )
+from bot.utils.constants import FEEDBACK_TRIGGER_GOAL_COMPLETED
+from bot.utils.feedback import append_feedback_row, should_show_feedback
 from bot.utils.keyboards import HOME_BUTTON, build_inline_keyboard
 from bot.utils.message_utils import MessageHandler as MsgHandler, ValidationHelper
 from bot.utils.navigation import NavigationManager, STATE_GOALS
@@ -427,9 +429,7 @@ async def _show_goals_after_action(
 # ===========================================================================
 
 
-async def create_goal_start(
-    update: Update, context: ContextTypes.DEFAULT_TYPE
-) -> int:
+async def create_goal_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     """Entry point for create-goal flow, triggered by `create_goal_<family_id>`."""
     query = update.callback_query
     if query:
@@ -462,14 +462,10 @@ async def create_goal_start(
         await MsgHandler.send_or_edit(update, MSG_GOAL_ENTER_NAME)
         return GOAL_ENTER_NAME
 
-    buttons = [
-        [(safe_html(fam.name), f"new_goal_fam_{fam.id}")] for fam in families
-    ]
+    buttons = [[(safe_html(fam.name), f"new_goal_fam_{fam.id}")] for fam in families]
     buttons.append([HOME_BUTTON])
     keyboard = build_inline_keyboard(buttons)
-    await MsgHandler.send_or_edit(
-        update, MSG_GOAL_SELECT_FAMILY, reply_markup=keyboard
-    )
+    await MsgHandler.send_or_edit(update, MSG_GOAL_SELECT_FAMILY, reply_markup=keyboard)
     return GOAL_SELECT_FAMILY
 
 
@@ -614,23 +610,33 @@ async def _create_goal_finalize(
         await MsgHandler.send_or_edit(update, text, reply_markup=keyboard)
 
     # Clean up temp data
-    for key in ("new_goal_name", "new_goal_amount", "new_goal_deadline", "new_goal_family_id"):
+    for key in (
+        "new_goal_name",
+        "new_goal_amount",
+        "new_goal_deadline",
+        "new_goal_family_id",
+    ):
         context.user_data.pop(key, None)
 
     return ConversationHandler.END
 
 
-async def cancel_create_goal(
-    update: Update, context: ContextTypes.DEFAULT_TYPE
-) -> int:
+async def cancel_create_goal(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     """Cancel goal creation via /cancel command."""
-    for key in ("new_goal_name", "new_goal_amount", "new_goal_deadline", "new_goal_family_id"):
+    for key in (
+        "new_goal_name",
+        "new_goal_amount",
+        "new_goal_deadline",
+        "new_goal_family_id",
+    ):
         context.user_data.pop(key, None)
 
     if update.message:
         keyboard = build_inline_keyboard([[("◀️ К целям", "goals_list"), HOME_BUTTON]])
         await update.message.reply_text(
-            "❌ Создание цели отменено.", parse_mode=HTML_PARSE_MODE, reply_markup=keyboard
+            "❌ Создание цели отменено.",
+            parse_mode=HTML_PARSE_MODE,
+            reply_markup=keyboard,
         )
     return ConversationHandler.END
 
@@ -640,9 +646,7 @@ async def cancel_create_goal(
 # ===========================================================================
 
 
-async def deposit_start(
-    update: Update, context: ContextTypes.DEFAULT_TYPE
-) -> int:
+async def deposit_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     """Entry point for deposit flow, triggered by `deposit_<goal_id>`."""
     query = update.callback_query
     if query:
@@ -694,7 +698,9 @@ async def deposit_amount_received(
             return ConversationHandler.END
 
         goal_name = goal.name
-        await crud.add_goal_deposit(session, goal_id=goal_id, user_id=user_id, amount=amount)
+        await crud.add_goal_deposit(
+            session, goal_id=goal_id, user_id=user_id, amount=amount
+        )
 
         # Re-fetch to see if goal was completed
         updated_goal = await crud.get_goal_by_id(session, goal_id)
@@ -724,6 +730,14 @@ async def deposit_amount_received(
             [("◀️ К цели", f"goal_{goal_id}"), HOME_BUTTON],
         ]
         keyboard = build_inline_keyboard(buttons)
+
+        if completed and await should_show_feedback(
+            session, user_id, FEEDBACK_TRIGGER_GOAL_COMPLETED, entity_id=goal_id
+        ):
+            keyboard = append_feedback_row(
+                keyboard, FEEDBACK_TRIGGER_GOAL_COMPLETED, entity_id=goal_id
+            )
+
         await update.message.reply_text(
             text, parse_mode=HTML_PARSE_MODE, reply_markup=keyboard
         )
@@ -737,9 +751,7 @@ async def deposit_amount_received(
 # ===========================================================================
 
 
-async def edit_goal_start(
-    update: Update, context: ContextTypes.DEFAULT_TYPE
-) -> int:
+async def edit_goal_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     """Entry point for edit-goal flow, triggered by `edit_goal_<id>`."""
     query = update.callback_query
     if query:
@@ -791,7 +803,9 @@ async def edit_field_selected(
 
     elif data == "edit_goal_field_deadline":
         context.user_data["edit_goal_field"] = "deadline"
-        await MsgHandler.send_or_edit(update, "📅 Введи новую дату дедлайна (ДД.ММ.ГГГГ):")
+        await MsgHandler.send_or_edit(
+            update, "📅 Введи новую дату дедлайна (ДД.ММ.ГГГГ):"
+        )
         return EDIT_WAITING_VALUE
 
     elif data == "edit_goal_remove_deadline":
@@ -942,17 +956,25 @@ create_goal_handler = ConversationHandler(
             MessageHandler(filters.TEXT & ~filters.COMMAND, create_goal_name_received),
         ],
         GOAL_ENTER_AMOUNT: [
-            MessageHandler(filters.TEXT & ~filters.COMMAND, create_goal_amount_received),
+            MessageHandler(
+                filters.TEXT & ~filters.COMMAND, create_goal_amount_received
+            ),
         ],
         GOAL_ENTER_DEADLINE: [
-            CallbackQueryHandler(create_goal_skip_deadline, pattern=r"^goal_skip_deadline$"),
-            MessageHandler(filters.TEXT & ~filters.COMMAND, create_goal_deadline_received),
+            CallbackQueryHandler(
+                create_goal_skip_deadline, pattern=r"^goal_skip_deadline$"
+            ),
+            MessageHandler(
+                filters.TEXT & ~filters.COMMAND, create_goal_deadline_received
+            ),
         ],
     },
     fallbacks=[
         CommandHandler("cancel", cancel_create_goal),
         CallbackQueryHandler(end_conversation_silently, pattern=r"^nav_back$"),
-        CallbackQueryHandler(end_conversation_and_route, pattern=MAIN_NAV_PATTERN_GOALS),
+        CallbackQueryHandler(
+            end_conversation_and_route, pattern=MAIN_NAV_PATTERN_GOALS
+        ),
     ],
     per_message=False,
     allow_reentry=True,
@@ -973,7 +995,9 @@ deposit_handler = ConversationHandler(
     fallbacks=[
         CommandHandler("cancel", cancel_create_goal),
         CallbackQueryHandler(end_conversation_silently, pattern=r"^nav_back$"),
-        CallbackQueryHandler(end_conversation_and_route, pattern=MAIN_NAV_PATTERN_GOALS),
+        CallbackQueryHandler(
+            end_conversation_and_route, pattern=MAIN_NAV_PATTERN_GOALS
+        ),
     ],
     per_message=False,
     allow_reentry=True,
@@ -1002,7 +1026,9 @@ edit_goal_handler = ConversationHandler(
     fallbacks=[
         CommandHandler("cancel", cancel_create_goal),
         CallbackQueryHandler(end_conversation_silently, pattern=r"^nav_back$"),
-        CallbackQueryHandler(end_conversation_and_route, pattern=MAIN_NAV_PATTERN_GOALS),
+        CallbackQueryHandler(
+            end_conversation_and_route, pattern=MAIN_NAV_PATTERN_GOALS
+        ),
     ],
     per_message=False,
     allow_reentry=True,
