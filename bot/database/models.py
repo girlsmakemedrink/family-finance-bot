@@ -467,3 +467,77 @@ class SavingsDeposit(Base):
 
     def __repr__(self) -> str:
         return f"<SavingsDeposit(id={self.id}, goal_id={self.goal_id}, amount={self.amount})>"
+
+
+class BudgetLimit(Base):
+    __tablename__ = "budget_limits"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    family_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("families.id", ondelete="CASCADE"), nullable=False
+    )
+    category_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("categories.id", ondelete="RESTRICT"), nullable=False
+    )
+    monthly_limit: Mapped[Decimal] = mapped_column(
+        Numeric(precision=12, scale=2), nullable=False
+    )
+    created_by_user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    notify_at_80: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    notify_at_100: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=datetime.utcnow, nullable=False
+    )
+
+    family: Mapped["Family"] = relationship("Family")
+    category: Mapped["Category"] = relationship("Category")
+    created_by: Mapped["User"] = relationship("User")
+    notifications: Mapped[list["BudgetNotification"]] = relationship(
+        "BudgetNotification", back_populates="budget_limit", cascade="all, delete-orphan"
+    )
+
+    __table_args__ = (
+        UniqueConstraint("family_id", "category_id", name="uq_budget_family_category"),
+        Index("ix_budget_limits_family", "family_id"),
+        Index("ix_budget_limits_family_active", "family_id", "is_active"),
+    )
+
+    def __repr__(self) -> str:
+        return f"<BudgetLimit(id={self.id}, family_id={self.family_id}, category_id={self.category_id}, limit={self.monthly_limit})>"
+
+
+class BudgetNotification(Base):
+    __tablename__ = "budget_notifications"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    budget_limit_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("budget_limits.id", ondelete="CASCADE"), nullable=False
+    )
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    year_month: Mapped[str] = mapped_column(String(7), nullable=False)
+    threshold_pct: Mapped[int] = mapped_column(Integer, nullable=False)
+    spent_amount: Mapped[Decimal] = mapped_column(
+        Numeric(precision=12, scale=2), nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=datetime.utcnow, nullable=False
+    )
+
+    budget_limit: Mapped["BudgetLimit"] = relationship("BudgetLimit", back_populates="notifications")
+    user: Mapped["User"] = relationship("User")
+
+    __table_args__ = (
+        UniqueConstraint(
+            "budget_limit_id", "user_id", "year_month", "threshold_pct",
+            name="uq_budget_notification_dedup",
+        ),
+        Index("ix_budget_notifications_limit_month", "budget_limit_id", "year_month"),
+    )
+
+    def __repr__(self) -> str:
+        return f"<BudgetNotification(id={self.id}, limit_id={self.budget_limit_id}, pct={self.threshold_pct})>"
