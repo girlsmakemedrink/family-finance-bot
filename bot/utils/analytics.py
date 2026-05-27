@@ -1,0 +1,79 @@
+"""Lightweight analytics event tracking.
+
+Usage in handlers:
+    from bot.utils.analytics import track_event, EVENT_START
+    await track_event(session, user_id=user.id, event_type=EVENT_START)
+"""
+
+import json
+import logging
+from datetime import datetime, timedelta
+from typing import Any, Dict, Optional
+
+from sqlalchemy import distinct, func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from bot.database.models import AnalyticsEvent
+
+logger = logging.getLogger(__name__)
+
+# Event type constants
+EVENT_START = "start"
+EVENT_FIRST_EXPENSE = "first_expense"
+EVENT_EXPENSE_ADDED = "expense_added"
+EVENT_INCOME_ADDED = "income_added"
+EVENT_INLINE_EXPENSE = "inline_expense"
+EVENT_REFERRAL_JOIN = "referral_join"
+EVENT_FAMILY_CREATED = "family_created"
+EVENT_FAMILY_JOINED = "family_joined"
+EVENT_PREMIUM_HIT = "premium_limit_hit"
+EVENT_PREMIUM_BUY = "premium_buy"
+EVENT_TEXT_EXPENSE = "text_expense"
+EVENT_SCAN_RECEIPT = "scan_receipt"
+
+
+async def track_event(
+    session: AsyncSession,
+    user_id: Optional[int],
+    event_type: str,
+    metadata: Optional[Dict[str, Any]] = None,
+) -> None:
+    """Record an analytics event. Fire-and-forget -- errors are logged, not raised."""
+    try:
+        event = AnalyticsEvent(
+            user_id=user_id,
+            event_type=event_type,
+            metadata_json=json.dumps(metadata) if metadata else None,
+        )
+        session.add(event)
+    except Exception:
+        logger.exception("Failed to track analytics event %s", event_type)
+
+
+async def get_event_counts(
+    session: AsyncSession,
+    days: int = 7,
+) -> Dict[str, int]:
+    """Return {event_type: count} for the last N days."""
+    since = datetime.utcnow() - timedelta(days=days)
+    result = await session.execute(
+        select(AnalyticsEvent.event_type, func.count())
+        .where(AnalyticsEvent.created_at >= since)
+        .group_by(AnalyticsEvent.event_type)
+    )
+    return dict(result.all())
+
+
+async def get_active_users_count(
+    session: AsyncSession,
+    days: int = 7,
+) -> int:
+    """Return count of distinct users with any event in the last N days."""
+    since = datetime.utcnow() - timedelta(days=days)
+    result = await session.execute(
+        select(func.count(distinct(AnalyticsEvent.user_id))).where(
+            AnalyticsEvent.created_at >= since,
+            AnalyticsEvent.user_id.isnot(None),
+        )
+    )
+    return result.scalar_one()
