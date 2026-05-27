@@ -37,6 +37,8 @@ from bot.utils.text_parser import (
     parse_transaction_text,
 )
 
+from bot.utils.analytics import track_event, EVENT_INLINE_EXPENSE
+
 logger = logging.getLogger(__name__)
 
 _DESC_MAX_LEN = 20
@@ -243,6 +245,7 @@ async def handle_chosen_inline_result(
                 amount=data["amount"],
                 description=data["description"] or None,
             )
+            await track_event(session, user_id=user.id, event_type=EVENT_INLINE_EXPENSE, metadata={"amount": str(data["amount"])})
             logger.info(
                 f"Inline income saved: user={user.id}, "
                 f"amount={data['amount']}, desc='{data['description']}'"
@@ -256,6 +259,7 @@ async def handle_chosen_inline_result(
                 amount=data["amount"],
                 description=data["description"] or None,
             )
+            await track_event(session, user_id=user.id, event_type=EVENT_INLINE_EXPENSE, metadata={"amount": str(data["amount"])})
             logger.info(
                 f"Inline expense saved: user={user.id}, "
                 f"amount={data['amount']}, desc='{data['description']}'"
