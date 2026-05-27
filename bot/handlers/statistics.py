@@ -133,7 +133,7 @@ class ErrorMessage:
     FAMILY_NOT_FOUND = f"{Emoji.ERROR} Семья не найдена."
     NO_PERIODS = f"{Emoji.ERROR} Нет доступных периодов с операциями."
     STATS_ERROR = (
-        f"{Emoji.ERROR} Произошла ошибка при загрузке статистики. Попробуйте позже."
+        f"{Emoji.ERROR} Произошла ошибка при загрузке статистики. Попробуй позже."
     )
 
 
@@ -664,7 +664,7 @@ async def stats_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int
         return ConversationHandler.END
 
     message_text = (
-        f"{Emoji.STATS} <b>Статистика финансов</b>\n\nВыберите тип статистики:"
+        f"{Emoji.STATS} <b>Статистика финансов</b>\n\nВыбери тип статистики:"
     )
     keyboard = KeyboardBuilder.build_type_selection_keyboard(context)
 
@@ -728,7 +728,7 @@ async def stats_select_type(update: Update, context: ContextTypes.DEFAULT_TYPE) 
         return await stats_show_period_type_selection(query, context)
 
     # Show family selection
-    message_text = f"{Emoji.FAMILY} Выберите семью для просмотра статистики:"
+    message_text = f"{Emoji.FAMILY} Выбери семью для просмотра статистики:"
     keyboard = KeyboardBuilder.build_family_selection_keyboard(families, context)
     await query.edit_message_text(message_text, reply_markup=keyboard)
 
@@ -781,7 +781,7 @@ async def stats_show_period_type_selection(
     Returns:
         Next conversation state
     """
-    message_text = f"{Emoji.CALENDAR} Выберите тип периода для статистики:"
+    message_text = f"{Emoji.CALENDAR} Выбери тип периода для статистики:"
     keyboard = KeyboardBuilder.build_period_type_keyboard(context)
     await query.edit_message_text(message_text, reply_markup=keyboard)
 
@@ -863,7 +863,7 @@ async def stats_select_period_type(
                 await show_home_error(query, ErrorMessage.NO_PERIODS)
             return ConversationHandler.END
 
-        message_text = f"{Emoji.CALENDAR} Выберите месяц для просмотра статистики:"
+        message_text = f"{Emoji.CALENDAR} Выбери месяц для просмотра статистики:"
         keyboard = KeyboardBuilder.build_month_selection_keyboard(months, context)
         await query.edit_message_text(message_text, reply_markup=keyboard)
     else:
@@ -881,7 +881,7 @@ async def stats_select_period_type(
                 await show_home_error(query, ErrorMessage.NO_PERIODS)
             return ConversationHandler.END
 
-        message_text = f"{Emoji.CALENDAR} Выберите год для просмотра статистики:"
+        message_text = f"{Emoji.CALENDAR} Выбери год для просмотра статистики:"
         keyboard = KeyboardBuilder.build_year_selection_keyboard(years, context)
         await query.edit_message_text(message_text, reply_markup=keyboard)
 
@@ -1172,7 +1172,7 @@ async def stats_export_html_handler(
                 f"✅ <b>HTML отчет создан!</b>\n\n"
                 f"{Emoji.FAMILY if is_family else Emoji.USER} {family_name}\n"
                 f"{Emoji.CALENDAR} Период: {period_name}\n\n"
-                f"{Emoji.DOCUMENT} Откройте файл в браузере для просмотра"
+                f"{Emoji.DOCUMENT} Открой файл в браузере для просмотра"
             ),
             parse_mode=HTML_PARSE_MODE,
             reply_markup=keyboard,
@@ -1185,7 +1185,7 @@ async def stats_export_html_handler(
         logger.error(f"Error creating HTML report: {e}", exc_info=True)
         await query.edit_message_text(
             f"{Emoji.ERROR} <b>Ошибка при создании отчета</b>\n\n"
-            f"Попробуйте позже. Возвращаюсь к статистике..."
+            f"Попробуй позже. Возвращаюсь к статистике..."
         )
         return await show_basic_statistics(query, context)
 

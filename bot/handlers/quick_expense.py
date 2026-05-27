@@ -103,7 +103,7 @@ class Emoji:
 class ErrorMessage:
     """Error messages."""
 
-    GENERAL = f"{Emoji.ERROR} Произошла ошибка. Попробуйте позже."
+    GENERAL = f"{Emoji.ERROR} Произошла ошибка. Попробуй позже."
     NO_FAMILIES = f"{Emoji.ERROR} <b>У вас нет семей</b>\n\nСоздайте семью или присоединитесь к существующей."
     FAMILY_NOT_FOUND = f"{Emoji.ERROR} Семья не найдена."
     NO_CATEGORIES = f"{Emoji.ERROR} Категории не найдены."
@@ -112,12 +112,12 @@ class ErrorMessage:
     CREATE_TEMPLATE_FAILED = f"{Emoji.ERROR} Ошибка при создании шаблона."
     DELETE_TEMPLATE_FAILED = f"{Emoji.ERROR} Ошибка при удалении шаблона."
     NO_TEMPLATES_TO_DELETE = f"{Emoji.ERROR} У вас нет шаблонов для удаления."
-    INVALID_AMOUNT = f"{Emoji.ERROR} Неверная сумма. Введите положительное число до {ValidationLimits.MAX_AMOUNT}:"
+    INVALID_AMOUNT = f"{Emoji.ERROR} Неверная сумма. Введи положительное число до {ValidationLimits.MAX_AMOUNT}:"
     INVALID_NUMBER_FORMAT = (
-        f"{Emoji.ERROR} Неверный формат. Введите число (например: 100 или 100.50):"
+        f"{Emoji.ERROR} Неверный формат. Введи число (например: 100 или 100.50):"
     )
-    INVALID_NAME_LENGTH = f"{Emoji.ERROR} Название должно быть от 1 до {ValidationLimits.MAX_NAME_LENGTH} символов. Попробуйте еще раз:"
-    INVALID_DESCRIPTION_LENGTH = f"{Emoji.ERROR} Описание слишком длинное (максимум {ValidationLimits.MAX_DESCRIPTION_LENGTH} символов). Попробуйте еще раз:"
+    INVALID_NAME_LENGTH = f"{Emoji.ERROR} Название должно быть от 1 до {ValidationLimits.MAX_NAME_LENGTH} символов. Попробуй ещё раз:"
+    INVALID_DESCRIPTION_LENGTH = f"{Emoji.ERROR} Описание слишком длинное (максимум {ValidationLimits.MAX_DESCRIPTION_LENGTH} символов). Попробуй ещё раз:"
 
 
 # ============================================================================
@@ -300,7 +300,7 @@ class MessageBuilder:
     @staticmethod
     def build_family_selection_message() -> str:
         """Build message for family selection."""
-        return f"{Emoji.QUICK} <b>Быстрые расходы</b>\n\n" "Выберите семью:"
+        return f"{Emoji.QUICK} <b>Быстрые расходы</b>\n\n" "Выбери семью:"
 
     @staticmethod
     def build_template_menu_message(family_name: str, templates: List) -> str:
@@ -311,7 +311,7 @@ class MessageBuilder:
         )
 
         if templates:
-            message += "Ваши шаблоны:\n\n"
+            message += "Твои шаблоны:\n\n"
             for template in templates:
                 message += (
                     f"• <b>{safe_html(template.name)}</b> ({safe_html(template.category.name)})\n"
@@ -342,7 +342,7 @@ class MessageBuilder:
         return (
             f"{Emoji.PLUS} <b>Создание шаблона</b>\n"
             f"{Emoji.FAMILY} Семья: <b>{safe_html(family_name)}</b>\n\n"
-            "Выберите категорию:"
+            "Выбери категорию:"
         )
 
     @staticmethod
@@ -351,7 +351,7 @@ class MessageBuilder:
         return (
             f"{Emoji.PLUS} <b>Создание шаблона</b>\n"
             f"{Emoji.FAMILY} Семья: <b>{safe_html(family_name)}</b>\n\n"
-            "Введите сумму расхода:"
+            "Введи сумму расхода:"
         )
 
     @staticmethod
@@ -361,7 +361,7 @@ class MessageBuilder:
             f"{Emoji.PLUS} <b>Создание шаблона</b>\n"
             f"{Emoji.FAMILY} Семья: <b>{safe_html(family_name)}</b>\n"
             f"{Emoji.MONEY} Сумма: <b>{format_amount(amount)}</b>\n\n"
-            "Введите название шаблона (например: 'Обед в кафе'):"
+            "Введи название шаблона (например: 'Обед в кафе'):"
         )
 
     @staticmethod
@@ -374,7 +374,7 @@ class MessageBuilder:
             f"{Emoji.FAMILY} Семья: <b>{safe_html(family_name)}</b>\n"
             f"{Emoji.NOTE} Название: <b>{safe_html(name)}</b>\n"
             f"{Emoji.MONEY} Сумма: <b>{format_amount(amount)}</b>\n\n"
-            "Введите описание (необязательно) или нажмите Пропустить:"
+            "Введи описание (необязательно) или нажми Пропустить:"
         )
 
     @staticmethod
@@ -398,7 +398,7 @@ class MessageBuilder:
         return (
             f"{Emoji.DELETE} <b>Удаление шаблона</b>\n"
             f"{Emoji.FAMILY} Семья: <b>{safe_html(family_name)}</b>\n\n"
-            "Выберите шаблон для удаления:"
+            "Выбери шаблон для удаления:"
         )
 
 

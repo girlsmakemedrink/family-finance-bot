@@ -109,7 +109,7 @@ async def send_monthly_summary(
 
         balance_emoji = "💰" if balance >= 0 else "⚠️"
         caption_lines.append(f"{balance_emoji} Баланс: {format_amount(balance)}")
-        caption_lines.append("\nОткройте файл в браузере для детального отчета")
+        caption_lines.append("\nОткрой файл в браузере для детального отчета")
 
         caption = "\n".join(caption_lines)
 

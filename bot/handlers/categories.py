@@ -189,12 +189,12 @@ class ErrorMessage:
     NO_CATEGORIES_EDIT = f"{Emoji.ERROR} У вас нет категорий для редактирования."
     NO_CATEGORIES_DELETE = f"{Emoji.ERROR} У вас нет категорий для удаления."
     CATEGORY_NOT_FOUND = f"{Emoji.ERROR} Категория не найдена."
-    NAME_TOO_SHORT = f"{Emoji.ERROR} Название слишком короткое. Введите минимум {ValidationLimits.MIN_NAME_LENGTH} символа:"
+    NAME_TOO_SHORT = f"{Emoji.ERROR} Название слишком короткое. Введи минимум {ValidationLimits.MIN_NAME_LENGTH} символа:"
     NAME_TOO_LONG = f"{Emoji.ERROR} Название слишком длинное. Максимум {ValidationLimits.MAX_NAME_LENGTH} символов:"
-    NAME_EXISTS = f"{Emoji.ERROR} Категория с названием '{{name}}' уже существует.\nВведите другое название:"
-    GENERAL_ERROR = f"{Emoji.ERROR} Произошла ошибка. Попробуйте позже."
+    NAME_EXISTS = f"{Emoji.ERROR} Категория с названием '{{name}}' уже существует.\nВведи другое название:"
+    GENERAL_ERROR = f"{Emoji.ERROR} Произошла ошибка. Попробуй позже."
     CREATE_ERROR = (
-        f"{Emoji.ERROR} Произошла ошибка при создании категории. Попробуйте позже."
+        f"{Emoji.ERROR} Произошла ошибка при создании категории. Попробуй позже."
     )
     UPDATE_ERROR = f"{Emoji.ERROR} Произошла ошибка при обновлении категории."
     DELETE_ERROR = f"{Emoji.ERROR} Произошла ошибка при удалении категории."
@@ -351,7 +351,7 @@ class MessageBuilder:
         """Build message for family selection."""
         return (
             f"{Emoji.TAG} <b>Управление категориями</b>\n\n"
-            "Выберите семью для управления категориями:"
+            "Выбери семью для управления категориями:"
         )
 
     @staticmethod
@@ -371,7 +371,7 @@ class MessageBuilder:
             for cat in expense_default:
                 message += f"• {safe_html(cat.name)}\n"
         if expense_custom:
-            message += f"{Emoji.STAR} Ваши:\n"
+            message += f"{Emoji.STAR} Свои:\n"
             for cat in expense_custom:
                 message += f"• {safe_html(cat.name)}\n"
         if not expense_default and not expense_custom:
@@ -384,14 +384,14 @@ class MessageBuilder:
             for cat in income_default:
                 message += f"• {safe_html(cat.name)}\n"
         if income_custom:
-            message += f"{Emoji.STAR} Ваши:\n"
+            message += f"{Emoji.STAR} Свои:\n"
             for cat in income_custom:
                 message += f"• {safe_html(cat.name)}\n"
         if not income_default and not income_custom:
             message += "• Нет категорий доходов\n"
         message += "\n"
 
-        message += "Выберите действие:"
+        message += "Выбери действие:"
         return message
 
     @staticmethod
@@ -402,7 +402,7 @@ class MessageBuilder:
         )
         return (
             f"{Emoji.PLUS} <b>Добавление категории {type_label}</b>\n\n"
-            "Введите название категории (например: 'Рестораны', 'Такси', 'Спорт'):"
+            "Введи название категории (например: 'Рестораны', 'Такси', 'Спорт'):"
         )
 
     @staticmethod
@@ -439,7 +439,7 @@ class MessageBuilder:
         return (
             f"{Emoji.EDIT} <b>Редактирование категории</b>\n\n"
             f"{Emoji.WARNING} Можно изменить любую категорию, включая стандартные.\n\n"
-            "Выберите категорию для редактирования:"
+            "Выбери категорию для редактирования:"
         )
 
     @staticmethod
@@ -447,7 +447,7 @@ class MessageBuilder:
         """Build prompt for entering new category name."""
         return (
             f"{Emoji.EDIT} <b>Редактирование: {safe_html(name)}</b>\n\n"
-            "Введите новое название категории:"
+            "Введи новое название категории:"
         )
 
     @staticmethod
@@ -463,7 +463,7 @@ class MessageBuilder:
         return (
             f"{Emoji.DELETE} <b>Удаление категории</b>\n\n"
             f"{Emoji.WARNING} <b>Внимание!</b> Можно удалить любую категорию, включая стандартные.\n\n"
-            "Выберите категорию для удаления:"
+            "Выбери категорию для удаления:"
         )
 
     @staticmethod
@@ -476,7 +476,7 @@ class MessageBuilder:
             f"{Emoji.WARNING} <b>Внимание!</b>\n\n"
             f"В категории '{safe_html(name)}' есть {total_count} операци(й).\n"
             f"Расходы: {expense_count}, доходы: {income_count}\n\n"
-            "Что вы хотите сделать?"
+            "Что ты хочешь сделать?"
         )
 
     @staticmethod
@@ -484,7 +484,7 @@ class MessageBuilder:
         """Build confirmation message for deletion (no transactions)."""
         return (
             f"{Emoji.DELETE} <b>Удаление категории</b>\n\n"
-            f"Вы уверены, что хотите удалить категорию?\n\n"
+            f"Ты уверен, что хочешь удалить категорию?\n\n"
             f"<b>{safe_html(name)}</b>\n\n"
             "В этой категории нет операций."
         )
@@ -548,7 +548,7 @@ class MessageBuilder:
     @staticmethod
     def build_category_type_prompt(action_label: str) -> str:
         """Build prompt for category type selection."""
-        return f"{Emoji.TAG} <b>{action_label}</b>\n\n" "Выберите тип категорий:"
+        return f"{Emoji.TAG} <b>{action_label}</b>\n\n" "Выбери тип категорий:"
 
 
 # ============================================================================
@@ -1342,7 +1342,7 @@ async def delete_category_choose_move(
         f"{Emoji.WARNING} <b>Переместить операции</b>\n\n"
         f"В категории '{safe_html(category.name)}' есть {total_count} операци(й).\n"
         f"Расходы: {expense_count}, доходы: {income_count}\n\n"
-        "Выберите категорию, в которую переместить эти операции:"
+        "Выбери категорию, в которую переместить эти операции:"
     )
     keyboard = KeyboardBuilder.build_category_list_keyboard(
         other_categories, CallbackPattern.MOVETARGET_PREFIX, context, "delete_target"

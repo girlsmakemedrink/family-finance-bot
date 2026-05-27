@@ -112,7 +112,7 @@ def _build_report_type_keyboard() -> InlineKeyboardMarkup:
 def _build_report_type_message(months_count: int, years_count: int) -> str:
     """Build text shown before selecting report granularity."""
     return (
-        "📊 <b>Выберите тип отчета:</b>\n\n"
+        "📊 <b>Выбери тип отчёта:</b>\n\n"
         f"Доступно месяцев с расходами: {months_count}\n"
         f"Доступно лет с расходами: {years_count}"
     )
@@ -412,7 +412,7 @@ async def detailed_report_select_month(
     keyboard.append([InlineKeyboardButton("🔙 Назад", callback_data=back_button)])
 
     await query.edit_message_text(
-        "📅 <b>Выберите месяц для отчета:</b>\n\n"
+        "📅 <b>Выбери месяц для отчёта:</b>\n\n"
         "Показаны последние 12 месяцев с расходами",
         reply_markup=_as_markup(keyboard),
         parse_mode=HTML_PARSE_MODE,
@@ -442,7 +442,7 @@ async def detailed_report_select_year(
     keyboard.append([InlineKeyboardButton("🔙 Назад", callback_data=back_button)])
 
     await query.edit_message_text(
-        "📆 <b>Выберите год для отчета:</b>",
+        "📆 <b>Выбери год для отчёта:</b>",
         reply_markup=_as_markup(keyboard),
         parse_mode=HTML_PARSE_MODE,
     )

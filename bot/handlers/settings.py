@@ -31,7 +31,7 @@ from bot.utils.keyboards import (
 logger = logging.getLogger(__name__)
 
 ERROR_USER_NOT_FOUND_MESSAGE = (
-    "❌ Ошибка: пользователь не найден. Используйте /start для регистрации."
+    "❌ Ошибка: пользователь не найден. Используй /start для регистрации."
 )
 ERROR_UNKNOWN_USER_MESSAGE = "❌ Пользователь не найден"
 
@@ -72,7 +72,7 @@ def _create_settings_text(user) -> str:
     text += "\n🔔 <b>Уведомления об операциях:</b> "
     text += "✅ Включены" if user.expense_notifications_enabled else "❌ Выключены"
 
-    text += "\n\nВыберите параметр для изменения:"
+    text += "\n\nВыбери параметр для изменения:"
 
     return text
 
@@ -191,7 +191,7 @@ async def settings_currency_callback(
     if not update.callback_query or not update.callback_query.message:
         return
 
-    text = "💱 <b>Выбор валюты</b>\n\n" "Выберите валюту для отображения сумм:"
+    text = "💱 <b>Выбор валюты</b>\n\n" "Выбери валюту для отображения сумм:"
     await _show_selection_menu(update, text, get_currency_keyboard())
 
 
@@ -241,7 +241,7 @@ async def settings_timezone_callback(
     if not update.callback_query or not update.callback_query.message:
         return
 
-    text = "🌍 <b>Выбор часового пояса</b>\n\n" "Выберите ваш часовой пояс:"
+    text = "🌍 <b>Выбор часового пояса</b>\n\n" "Выбери свой часовой пояс:"
     await _show_selection_menu(update, text, get_timezone_keyboard())
 
 
@@ -291,7 +291,7 @@ async def settings_date_format_callback(
     if not update.callback_query or not update.callback_query.message:
         return
 
-    text = "📅 <b>Выбор формата даты</b>\n\n" "Выберите формат отображения дат:"
+    text = "📅 <b>Выбор формата даты</b>\n\n" "Выбери формат отображения дат:"
     await _show_selection_menu(update, text, get_date_format_keyboard())
 
 
@@ -350,7 +350,7 @@ async def settings_monthly_summary_callback(
         "• 📊 Разбивку по категориям\n"
         "• 📈 Сравнение с предыдущим месяцем\n"
         "• 🏆 Топ категории расходов\n\n"
-        "Выберите время отправки:"
+        "Выбери время отправки:"
     )
     await _show_selection_menu(update, text, get_monthly_summary_time_keyboard())
 
@@ -506,7 +506,7 @@ async def settings_daily_summary_callback(
         "📋 <b>Ежедневный отчёт</b>\n\n"
         "Каждый вечер вы будете получать краткую сводку "
         "расходов за текущий день.\n\n"
-        "Выберите время отправки:"
+        "Выбери время отправки:"
     )
     await _show_selection_menu(update, text, get_daily_summary_time_keyboard())
 

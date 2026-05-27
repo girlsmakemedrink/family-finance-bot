@@ -105,8 +105,8 @@ class ErrorMessage:
     """Error messages."""
 
     NOT_REGISTERED = ERROR_USER_NOT_REGISTERED
-    NO_FAMILIES = f"{Emoji.ERROR} Вы не состоите ни в одной семье.\n\nСначала создайте семью или присоединитесь к существующей."
-    NO_CATEGORIES = f"{Emoji.ERROR} Категории не найдены.\n\nОбратитесь к администратору для настройки категорий."
+    NO_FAMILIES = f"{Emoji.ERROR} Ты не состоишь ни в одной семье.\n\nСначала создай семью или присоединись к существующей."
+    NO_CATEGORIES = f"{Emoji.ERROR} Категории не найдены.\n\nОбратись к администратору для настройки категорий."
     FAMILY_NOT_FOUND = f"{Emoji.ERROR} Семья не найдена."
     CATEGORY_NOT_FOUND = f"{Emoji.ERROR} Категория не найдена."
     GENERAL_ERROR = f"{Emoji.ERROR} Произошла ошибка. Пожалуйста, попробуйте позже."
@@ -257,7 +257,7 @@ class MessageBuilder:
         return (
             f"{Emoji.MONEY} <b>Добавление дохода</b>\n"
             f"{Emoji.FAMILY} Семья: <b>{safe_html(family_name)}</b>\n\n"
-            f"{Emoji.CATEGORY} Выберите категорию дохода:"
+            f"{Emoji.CATEGORY} Выбери категорию дохода:"
         )
 
     @staticmethod
@@ -267,7 +267,7 @@ class MessageBuilder:
             f"{Emoji.MONEY} <b>Добавление дохода</b>\n"
             f"{Emoji.FAMILY} Семья: <b>{safe_html(family_name)}</b>\n"
             f"{Emoji.CATEGORY} Категория: <b>{safe_html(category_name)}</b>\n\n"
-            f"{Emoji.MONEY} Введите сумму дохода:\n\n"
+            f"{Emoji.MONEY} Введи сумму дохода:\n\n"
             "💡 <b>Примеры:</b>\n"
             "• 100\n"
             "• 250.50\n"
@@ -287,7 +287,7 @@ class MessageBuilder:
             f"{Emoji.FAMILY} Семья: <b>{safe_html(income_data.family_name)}</b>\n"
             f"{Emoji.CATEGORY} Категория: <b>{safe_html(income_data.category_name)}</b>\n"
             f"{Emoji.MONEY} Сумма: <b>{format_amount(income_data.amount)}</b>\n\n"
-            f"{Emoji.DESCRIPTION} Введите описание дохода (опционально):\n\n"
+            f"{Emoji.DESCRIPTION} Введи описание дохода (опционально):\n\n"
             "💡 <b>Примеры:</b>\n"
             "• Зарплата за месяц\n"
             "• Кэшбэк от банка\n"
@@ -496,7 +496,7 @@ async def add_income_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -
         return await show_category_selection(update, context)
 
     message = MessageBuilder.build_family_selection_message(
-        "👨‍👩‍👧‍👦 <b>Выберите семью</b>", "Для какой семьи вы хотите добавить доход?"
+        "👨‍👩‍👧‍👦 <b>Выбери семью</b>", "Для какой семьи ты хочешь добавить доход?"
     )
     keyboard = KeyboardBuilder.build_family_selection_keyboard(
         families, context, "add_income"
@@ -730,7 +730,7 @@ async def create_category_during_income_start(
     message = (
         f"{Emoji.MONEY} <b>Создание новой категории дохода</b>\n"
         f"{Emoji.FAMILY} Семья: <b>{safe_html(income_data.family_name)}</b>\n\n"
-        "Введите название новой категории (например: 'Фриланс', 'Аренда', 'Дивиденды'):"
+        "Введи название новой категории (например: 'Фриланс', 'Аренда', 'Дивиденды'):"
     )
     keyboard = KeyboardBuilder._wrap_with_navigation(
         [], context, current_state="create_income_category_name"
@@ -753,7 +753,7 @@ async def create_income_category_name_received(
 
     if len(name) < 2:
         await update.message.reply_text(
-            f"{Emoji.ERROR} Название слишком короткое. Введите минимум 2 символа:"
+            f"{Emoji.ERROR} Название слишком короткое. Введи минимум 2 символа:"
         )
         return ConversationState.CREATE_CATEGORY_NAME
 
@@ -777,7 +777,7 @@ async def create_income_category_name_received(
     if exists:
         await update.message.reply_text(
             f"{Emoji.ERROR} Категория с названием '{safe_html(name)}' уже существует.\n"
-            "Введите другое название:"
+            "Введи другое название:"
         )
         return ConversationState.CREATE_CATEGORY_NAME
 
@@ -800,7 +800,7 @@ async def create_income_category_name_received(
 
     if category is None:
         await update.message.reply_text(
-            f"{Emoji.ERROR} Произошла ошибка при создании категории. Попробуйте позже."
+            f"{Emoji.ERROR} Произошла ошибка при создании категории. Попробуй позже."
         )
         return ConversationHandler.END
 

@@ -102,7 +102,7 @@ async def recent_operations_show(
                 text = (
                     f"{RECENT_OPERATIONS_TITLE}\n"
                     f"<i>(показываю последние {RECENT_OPERATIONS_LIMIT})</i>\n\n"
-                    "❌ Вы не состоите ни в одной семье.\n"
+                    "❌ Ты не состоишь ни в одной семье.\n"
                     "Сначала создайте семью или присоединитесь к существующей."
                 )
                 await _reply_or_edit(
@@ -198,7 +198,7 @@ async def recent_operations_show(
             return
         except Exception as e:
             logger.error("Error showing recent operations: %s", e, exc_info=True)
-            text = "❌ Произошла ошибка при загрузке операций. Попробуйте позже."
+            text = "❌ Произошла ошибка при загрузке операций. Попробуй позже."
             await _reply_or_edit(
                 update,
                 query,

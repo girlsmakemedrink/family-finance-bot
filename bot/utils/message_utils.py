@@ -178,7 +178,7 @@ class ValidationHelper:
         except (InvalidOperation, ValueError):
             return (
                 False,
-                "❌ Неверный формат. Введите число (например: 5000 или 5000.50)",
+                "❌ Неверный формат. Введи число (например: 5000 или 5000.50)",
                 None,
             )
 

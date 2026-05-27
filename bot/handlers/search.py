@@ -101,16 +101,16 @@ class Emoji:
 class ErrorMessage:
     """Error messages."""
 
-    GENERAL = f"{Emoji.ERROR} Произошла ошибка. Попробуйте позже."
+    GENERAL = f"{Emoji.ERROR} Произошла ошибка. Попробуй позже."
     NO_FAMILIES = f"{Emoji.ERROR} <b>У вас нет семей</b>\n\nСоздайте семью или присоединитесь к существующей, чтобы начать искать расходы."
     FAMILY_NOT_FOUND = f"{Emoji.ERROR} Семья не найдена."
     NO_CATEGORIES = f"{Emoji.ERROR} Категории не найдены."
     UNKNOWN_SEARCH_TYPE = f"{Emoji.ERROR} Неизвестный тип поиска."
     INVALID_AMOUNT_FORMAT = (
-        f"{Emoji.ERROR} Неверный формат суммы. Используйте формат: <code>100-500</code>"
+        f"{Emoji.ERROR} Неверный формат суммы. Используй формат: <code>100-500</code>"
     )
     INVALID_AMOUNT = f"{Emoji.ERROR} Неверный формат суммы."
-    INVALID_DATE_FORMAT = f"{Emoji.ERROR} Неверный формат даты. Используйте формат: <code>ДД.ММ.ГГГГ</code>"
+    INVALID_DATE_FORMAT = f"{Emoji.ERROR} Неверный формат даты. Используй формат: <code>ДД.ММ.ГГГГ</code>"
     SEARCH_ERROR = f"{Emoji.ERROR} Произошла ошибка при поиске."
 
 
@@ -210,7 +210,7 @@ class MessageBuilder:
     @staticmethod
     def build_family_selection_message() -> str:
         """Build message for family selection."""
-        return f"{Emoji.SEARCH} <b>Поиск расходов</b>\n\nВыберите семью для поиска:"
+        return f"{Emoji.SEARCH} <b>Поиск расходов</b>\n\nВыбери семью для поиска:"
 
     @staticmethod
     def build_type_selection_message(family_name: str) -> str:
@@ -218,7 +218,7 @@ class MessageBuilder:
         return (
             f"{Emoji.SEARCH} <b>Поиск расходов</b>\n"
             f"{Emoji.FAMILY} Семья: <b>{safe_html(family_name)}</b>\n\n"
-            "Выберите тип поиска:"
+            "Выбери тип поиска:"
         )
 
     @staticmethod
@@ -227,7 +227,7 @@ class MessageBuilder:
         return (
             f"{Emoji.SEARCH} <b>Поиск по описанию</b>\n"
             f"{Emoji.FAMILY} Семья: <b>{safe_html(family_name)}</b>\n\n"
-            "Введите текст для поиска в описании расходов:"
+            "Введи текст для поиска в описании расходов:"
         )
 
     @staticmethod
@@ -236,7 +236,7 @@ class MessageBuilder:
         return (
             f"{Emoji.MONEY} <b>Поиск по сумме</b>\n"
             f"{Emoji.FAMILY} Семья: <b>{safe_html(family_name)}</b>\n\n"
-            "Введите диапазон сумм в формате:\n"
+            "Введи диапазон сумм в формате:\n"
             "<code>мин-макс</code> (например: <code>100-500</code>)\n"
             "или просто сумму для точного поиска."
         )
@@ -247,7 +247,7 @@ class MessageBuilder:
         return (
             f"{Emoji.CALENDAR} <b>Поиск по дате</b>\n"
             f"{Emoji.FAMILY} Семья: <b>{safe_html(family_name)}</b>\n\n"
-            "Введите дату или период:\n"
+            "Введи дату или период:\n"
             "• <code>ДД.ММ.ГГГГ</code> - конкретная дата\n"
             "• <code>ДД.ММ-ДД.ММ</code> - период\n"
             "Пример: <code>01.01.2024</code> или <code>01.01-31.01</code>"
@@ -259,7 +259,7 @@ class MessageBuilder:
         return (
             f"{Emoji.CATEGORY} <b>Поиск по категории</b>\n"
             f"{Emoji.FAMILY} Семья: <b>{safe_html(family_name)}</b>\n\n"
-            "Выберите категорию:"
+            "Выбери категорию:"
         )
 
     @staticmethod

@@ -41,7 +41,7 @@ async def _show_detail(
     if not user_id:
         if query:
             await query.edit_message_text(
-                "❌ Вы не зарегистрированы. Используйте /start.",
+                "❌ Ты не зарегистрирован. Используй /start.",
                 reply_markup=get_home_button(),
             )
         return
@@ -141,7 +141,7 @@ async def show_delete_confirm(
          ("❌ Нет", f"op_{prefix}_{op_id}")],
     ]
     await query.edit_message_text(
-        f"⚠️ Вы уверены, что хотите удалить этот {kind}?\n\n"
+        f"⚠️ Ты уверен, что хочешь удалить этот {kind}?\n\n"
         "Это действие нельзя отменить.",
         reply_markup=build_inline_keyboard(buttons),
     )
@@ -164,7 +164,7 @@ async def confirm_delete(
     user_id = await get_user_id(update, context)
     if not user_id:
         await query.edit_message_text(
-            "❌ Вы не зарегистрированы.",
+            "❌ Ты не зарегистрирован.",
             reply_markup=get_home_button(),
         )
         return
@@ -235,7 +235,7 @@ async def start_edit_amount(
 
     buttons = [[("❌ Отмена", f"op_{prefix}_{op_id}")]]
     await query.edit_message_text(
-        "✏️ Введите новую сумму:",
+        "✏️ Введи новую сумму:",
         reply_markup=build_inline_keyboard(buttons),
     )
     return WAITING_NEW_VALUE
@@ -264,7 +264,7 @@ async def start_edit_description(
 
     buttons = [[("❌ Отмена", f"op_{prefix}_{op_id}")]]
     await query.edit_message_text(
-        "✏️ Введите новое описание:",
+        "✏️ Введи новое описание:",
         reply_markup=build_inline_keyboard(buttons),
     )
     return WAITING_NEW_VALUE
@@ -291,7 +291,7 @@ async def receive_new_value(
     user_id = await get_user_id(update, context)
     if not user_id:
         await update.message.reply_text(
-            "❌ Вы не зарегистрированы.",
+            "❌ Ты не зарегистрирован.",
             reply_markup=get_home_button(),
         )
         context.user_data.pop("pending_edit", None)
@@ -304,7 +304,7 @@ async def receive_new_value(
                 raise ValueError
         except (InvalidOperation, ValueError):
             await update.message.reply_text(
-                "❌ Неверная сумма. Введите положительное число (например: 150.50):"
+                "❌ Неверная сумма. Введи положительное число (например: 150.50):"
             )
             return WAITING_NEW_VALUE
 
@@ -399,7 +399,7 @@ async def show_category_picker(
     user_id = await get_user_id(update, context)
     if not user_id:
         await query.edit_message_text(
-            "❌ Вы не зарегистрированы.",
+            "❌ Ты не зарегистрирован.",
             reply_markup=get_home_button(),
         )
         return
@@ -431,7 +431,7 @@ async def show_category_picker(
         buttons.append([("❌ Отмена", f"op_{prefix}_{op_id}")])
 
         await query.edit_message_text(
-            "🏷️ Выберите новую категорию:",
+            "🏷️ Выбери новую категорию:",
             reply_markup=build_inline_keyboard(buttons),
         )
         return
@@ -456,7 +456,7 @@ async def set_category(
     user_id = await get_user_id(update, context)
     if not user_id:
         await query.edit_message_text(
-            "❌ Вы не зарегистрированы.",
+            "❌ Ты не зарегистрирован.",
             reply_markup=get_home_button(),
         )
         return

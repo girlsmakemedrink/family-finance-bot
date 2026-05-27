@@ -196,7 +196,7 @@ class FamilyFinanceBot:
                 msg = update.effective_message
                 if msg:
                     await msg.reply_text(
-                        f"⏳ Слишком много запросов. Подождите {wait_time} сек."
+                        f"⏳ Слишком много запросов. Подожди {wait_time} сек."
                     )
                 raise ApplicationHandlerStop()
 

@@ -106,8 +106,8 @@ class Emoji:
 class ErrorMessage:
     """Error messages."""
 
-    USER_NOT_FOUND = f"{Emoji.ERROR} Ошибка: пользователь не найден. Используйте /start для регистрации."
-    NO_FAMILIES = f"{Emoji.ERROR} Вы не состоите ни в одной семье.\n\nСоздайте семью или присоединитесь к существующей!"
+    USER_NOT_FOUND = f"{Emoji.ERROR} Ошибка: пользователь не найден. Используй /start для регистрации."
+    NO_FAMILIES = f"{Emoji.ERROR} Ты не состоишь ни в одной семье.\n\nСоздай семью или присоединись к существующей!"
     FAMILY_NOT_FOUND = f"{Emoji.ERROR} Семья не найдена"
     FAMILY_NOT_SELECTED = f"{Emoji.ERROR} Ошибка: семья не выбрана"
     NAME_TOO_SHORT = f"{Emoji.ERROR} Название слишком короткое. Минимум {ValidationLimits.MIN_NAME_LENGTH} символа."
@@ -193,7 +193,7 @@ class MessageBuilder:
         """Build message for family selection."""
         return (
             f"{Emoji.FAMILY} <b>Выбор семьи</b>\n\n"
-            "Выберите семью для управления настройками:"
+            "Выбери семью для управления настройками:"
         )
 
     @staticmethod
@@ -214,11 +214,11 @@ class MessageBuilder:
 
         if is_admin:
             message += (
-                f"{Emoji.CROWN} Вы являетесь администратором этой семьи.\n"
-                "Выберите действие:"
+                f"{Emoji.CROWN} Ты являешься администратором этой семьи.\n"
+                "Выбери действие:"
             )
         else:
-            message += "Вы можете покинуть эту семью."
+            message += "Ты можешь покинуть эту семью."
 
         return message
 
@@ -227,7 +227,7 @@ class MessageBuilder:
         """Build prompt for family rename."""
         return (
             f"{Emoji.EDIT} <b>Изменение названия семьи</b>\n\n"
-            "Введите новое название семьи:\n\n"
+            "Введи новое название семьи:\n\n"
             f"{Emoji.BULB} Название должно быть от {ValidationLimits.MIN_NAME_LENGTH} до {ValidationLimits.MAX_NAME_LENGTH} символов"
         )
 
@@ -251,7 +251,7 @@ class MessageBuilder:
             message += f"\n<code>{user.id}</code>\n\n"
 
         message += (
-            f"{Emoji.BULB} Для удаления участника используйте команду:\n"
+            f"{Emoji.BULB} Для удаления участника используй команду:\n"
             "/remove_member {user_id}"
         )
 
@@ -262,8 +262,8 @@ class MessageBuilder:
         """Build confirmation message for leaving family."""
         return (
             f"{Emoji.DOOR} <b>Покинуть семью</b>\n\n"
-            f"{Emoji.WARNING} Вы уверены, что хотите покинуть эту семью?\n\n"
-            "Ваши расходы останутся в истории семьи, но вы потеряете доступ к ней."
+            f"{Emoji.WARNING} Ты уверен, что хочешь покинуть эту семью?\n\n"
+            "Твои расходы останутся в истории семьи, но ты потеряешь доступ к ней."
         )
 
     @staticmethod
@@ -276,7 +276,7 @@ class MessageBuilder:
             "• Все участники потеряют доступ\n"
             "• Вся история расходов будет удалена\n"
             "• Восстановление невозможно\n\n"
-            "Вы точно уверены?"
+            "Ты точно уверен?"
         )
 
 
@@ -637,10 +637,10 @@ async def confirm_leave_family_callback(
 
     keyboard = get_home_button()
     if success:
-        await update.callback_query.answer(f"{Emoji.SUCCESS} Вы покинули семью")
+        await update.callback_query.answer(f"{Emoji.SUCCESS} Ты покинул семью")
         text = (
-            f"{Emoji.SUCCESS} Вы успешно покинули семью.\n\n"
-            "Используйте /start для возврата в главное меню."
+            f"{Emoji.SUCCESS} Ты успешно покинул семью.\n\n"
+            "Используй /start для возврата в главное меню."
         )
         await update.callback_query.message.edit_text(text, reply_markup=keyboard)
     else:
@@ -711,7 +711,7 @@ async def confirm_delete_family_callback(
         await update.callback_query.answer(f"{Emoji.SUCCESS} Семья удалена")
         text = (
             f"{Emoji.SUCCESS} Семья успешно удалена.\n\n"
-            "Используйте /start для возврата в главное меню."
+            "Используй /start для возврата в главное меню."
         )
         await update.callback_query.message.edit_text(text, reply_markup=keyboard)
     else:

@@ -88,7 +88,7 @@ def _create_family_start_message() -> str:
     """
     return (
         "👨‍👩‍👧‍👦 <b>Создание новой семьи</b>\n\n"
-        "Введите название вашей семьи:\n\n"
+        "Введи название своей семьи:\n\n"
         "💡 <b>Примеры:</b>\n"
         "• Семья Ивановых\n"
         "• Наша семья\n"
@@ -104,7 +104,7 @@ def _create_join_family_message() -> str:
     """
     return (
         "🔗 <b>Присоединение к семье</b>\n\n"
-        "Введите код приглашения, который вам отправил "
+        "Введи код приглашения, который тебе отправил "
         "администратор семьи:\n\n"
         "💡 Код выглядит примерно так: <code>ABC12345</code>"
     )
@@ -122,12 +122,12 @@ def _create_family_success_message(family: Family) -> str:
     return (
         f"✅ <b>Семья '{safe_html(family.name)}' успешно создана!</b>\n\n"
         f"🔑 <b>Код приглашения:</b> <code>{family.invite_code}</code>\n\n"
-        "Поделитесь этим кодом с членами вашей семьи, "
+        "Поделись этим кодом с членами своей семьи, "
         "чтобы они могли присоединиться.\n\n"
         "💡 <b>Как присоединиться:</b>\n"
         "1. Нажать кнопку «Присоединиться к семье»\n"
         "2. Ввести код приглашения\n\n"
-        "Используйте команду /my_families для просмотра всех ваших семей."
+        "Используй команду /my_families для просмотра всех своих семей."
     )
 
 
@@ -141,13 +141,13 @@ def _create_join_success_message(family: Family) -> str:
         Formatted success message
     """
     return (
-        f"✅ <b>Вы успешно присоединились к семье!</b>\n\n"
+        f"✅ <b>Ты успешно присоединился к семье!</b>\n\n"
         f"👨‍👩‍👧‍👦 <b>Семья:</b> {safe_html(family.name)}\n\n"
-        "Теперь вы можете:\n"
+        "Теперь ты можешь:\n"
         "• Добавлять расходы\n"
         "• Просматривать статистику семьи\n"
         "• Смотреть историю транзакций\n\n"
-        "Используйте команду /my_families для просмотра всех ваших семей."
+        "Используй команду /my_families для просмотра всех своих семей."
     )
 
 
@@ -374,7 +374,7 @@ async def create_family_name_received(
             logger.error(f"Error creating family: {e}", exc_info=True)
             keyboard = get_home_button()
             await update.message.reply_text(
-                "❌ Произошла ошибка при создании семьи. Пожалуйста, попробуйте позже.",
+                "❌ Произошла ошибка при создании семьи. Пожалуйста, попробуй позже.",
                 reply_markup=keyboard,
             )
 
@@ -428,7 +428,7 @@ async def join_family_code_received(
     if not invite_code:
         keyboard = get_home_button()
         await update.message.reply_text(
-            "❌ Пожалуйста, введите код приглашения.", reply_markup=keyboard
+            "❌ Пожалуйста, введи код приглашения.", reply_markup=keyboard
         )
         return INVITE_CODE
 
@@ -508,7 +508,7 @@ async def join_family_code_received(
             logger.error(f"Error joining family: {e}", exc_info=True)
             keyboard = get_home_button()
             await update.message.reply_text(
-                "❌ Произошла ошибка при присоединении к семье. Пожалуйста, попробуйте позже.",
+                "❌ Произошла ошибка при присоединении к семье. Пожалуйста, попробуй позже.",
                 reply_markup=keyboard,
             )
 
@@ -653,9 +653,9 @@ def _create_no_families_message() -> str:
         Formatted message text
     """
     return (
-        "📋 <b>Ваши семьи</b>\n\n"
+        "📋 <b>Твои семьи</b>\n\n"
         "У вас пока нет семей.\n\n"
-        "Вы можете:\n"
+        "Ты можешь:\n"
         "• Создать новую семью\n"
         "• Присоединиться к существующей семье по коду"
     )
@@ -668,8 +668,8 @@ def _create_families_list_message() -> str:
         Formatted message text
     """
     message = (
-        "📋 <b>Ваши семьи:</b>\n\n"
-        "Выберите семью для просмотра деталей:\n\n"
+        "📋 <b>Твои семьи:</b>\n\n"
+        "Выбери семью для просмотра деталей:\n\n"
         "💡 <b>Доступные действия:</b>\n"
         "• Просмотр информации о семье\n"
         "• Выход из семьи\n"
@@ -706,7 +706,7 @@ async def _create_family_detail_message(session, family, user_id: int) -> str:
     )
 
     if is_admin:
-        message += "👑 Вы администратор этой семьи\n\n"
+        message += "👑 Ты администратор этой семьи\n\n"
         message += (
             "<b>Доступные действия:</b>\n"
             "• Покинуть семью\n"
@@ -842,7 +842,7 @@ async def view_family_details(
                 keyboard = get_home_button()
                 await MsgHandler.send_or_edit(
                     update,
-                    "❌ Вы не являетесь членом этой семьи.",
+                    "❌ Ты не являешься членом этой семьи.",
                     reply_markup=keyboard,
                 )
                 return
@@ -933,8 +933,8 @@ async def leave_family_confirm(
 
             message = (
                 f"🚪 <b>Покинуть семью</b>\n\n"
-                f"⚠️ Вы уверены, что хотите покинуть семью <b>{safe_html(family.name)}</b>?\n\n"
-                "Ваши расходы останутся в истории семьи, но вы потеряете доступ к ней."
+                f"⚠️ Ты уверен, что хочешь покинуть семью <b>{safe_html(family.name)}</b>?\n\n"
+                "Твои расходы останутся в истории семьи, но ты потеряешь доступ к ней."
             )
 
             keyboard = [
@@ -996,8 +996,8 @@ async def leave_family_execute(
             if success:
                 await session.commit()
                 message = (
-                    f"✅ <b>Вы успешно покинули семью <b>{safe_html(family_name)}</b></b>\n\n"
-                    "Используйте /my_families для просмотра оставшихся семей."
+                    f"✅ <b>Ты успешно покинул семью <b>{safe_html(family_name)}</b></b>\n\n"
+                    "Используй /my_families для просмотра оставшихся семей."
                 )
 
                 reply_markup = get_my_families_home_keyboard()
@@ -1011,7 +1011,7 @@ async def leave_family_execute(
                 keyboard = get_home_button()
                 await MsgHandler.send_or_edit(
                     update,
-                    "❌ Ошибка при выходе из семьи. Возможно, вы уже не являетесь её членом.",
+                    "❌ Ошибка при выходе из семьи. Возможно, ты уже не являешься её членом.",
                     reply_markup=keyboard,
                 )
 
@@ -1072,12 +1072,12 @@ async def delete_family_confirm(
             message = (
                 f"🗑 <b>Удаление семьи</b>\n\n"
                 f"⚠️ <b>ВНИМАНИЕ!</b> Это действие необратимо!\n\n"
-                f"Вы собираетесь удалить семью <b>{safe_html(family.name)}</b>.\n\n"
+                f"Ты собираешься удалить семью <b>{safe_html(family.name)}</b>.\n\n"
                 "При удалении семьи:\n"
                 "• Все участники потеряют доступ\n"
                 "• Вся история расходов будет удалена\n"
                 "• Восстановление невозможно\n\n"
-                "Вы точно уверены?"
+                "Ты точно уверен?"
             )
 
             keyboard = [
@@ -1150,7 +1150,7 @@ async def delete_family_execute(
                 message = (
                     f"✅ <b>Семья <b>{safe_html(family_name)}</b> успешно удалена</b>\n\n"
                     "Все данные семьи были удалены.\n\n"
-                    "Используйте /my_families для просмотра оставшихся семей."
+                    "Используй /my_families для просмотра оставшихся семей."
                 )
 
                 reply_markup = get_my_families_home_keyboard()

@@ -118,7 +118,7 @@ def rate_limit_decorator(func):
             msg = update.effective_message
             if msg:
                 await msg.reply_text(
-                    f"⏳ Вы отправляете команды слишком часто. "
+                    f"⏳ Ты отправляешь команды слишком часто. "
                     f"Пожалуйста, подождите {wait_time} секунд."
                 )
             return

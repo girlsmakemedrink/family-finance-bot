@@ -213,7 +213,7 @@ async def scan_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     if not user_id:
         await _send_or_edit(
             update,
-            "❌ Вы не зарегистрированы. Используйте команду /start.",
+            "❌ Ты не зарегистрирован. Используй команду /start.",
             reply_markup=get_home_button(),
         )
         return ConversationHandler.END
@@ -225,7 +225,7 @@ async def scan_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     if user is None:
         await _send_or_edit(
             update,
-            "❌ Произошла ошибка. Попробуйте позже.",
+            "❌ Произошла ошибка. Попробуй позже.",
             reply_markup=get_home_button(),
         )
         return ConversationHandler.END
@@ -342,7 +342,7 @@ async def scan_receive_photo(
 
     if not families:
         await processing_msg.edit_text(
-            "❌ Вы не состоите ни в одной семье.\n\n"
+            "❌ Ты не состоишь ни в одной семье.\n\n"
             "Сначала создайте или присоединитесь к семье.",
             reply_markup=get_home_button(),
             parse_mode=HTML_PARSE_MODE,
@@ -381,7 +381,7 @@ async def scan_receive_photo(
         )]
     )
 
-    text += "\n\n👨‍👩‍👧‍👦 <b>Выберите семью:</b>"
+    text += "\n\n👨‍👩‍👧‍👦 <b>Выбери семью:</b>"
     await processing_msg.edit_text(
         text,
         parse_mode=HTML_PARSE_MODE,
@@ -563,12 +563,12 @@ async def _show_category_selection(
     idx = scan_data.current_index + 1
     total = len(scan_data.transactions)
     text = (
-        f"🏷️ <b>Выберите категорию</b> ({idx}/{total})\n\n"
+        f"🏷️ <b>Выбери категорию</b> ({idx}/{total})\n\n"
         f"💰 Сумма: <b>{amount_str}</b>\n"
     )
     if tx and tx.get("description"):
         text += f"📝 {safe_html(tx['description'])}\n"
-    text += "\nВыберите категорию расхода:"
+    text += "\nВыбери категорию расхода:"
 
     await _edit_safely(
         query, text, reply_markup=InlineKeyboardMarkup(keyboard_rows)
@@ -714,7 +714,7 @@ async def _save_and_next(
     )
 
     if result is None:
-        err = "❌ Ошибка сохранения. Попробуйте позже."
+        err = "❌ Ошибка сохранения. Попробуй позже."
         if is_callback:
             await _edit_safely(
                 update_or_query, err, reply_markup=get_home_button()

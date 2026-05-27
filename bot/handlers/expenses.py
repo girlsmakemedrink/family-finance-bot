@@ -177,18 +177,18 @@ class ErrorMessage:
     """Error messages."""
 
     NOT_REGISTERED = ERROR_USER_NOT_REGISTERED
-    NO_FAMILIES = f"{Emoji.ERROR} Вы не состоите ни в одной семье.\n\nСначала создайте семью или присоединитесь к существующей."
-    NO_CATEGORIES = f"{Emoji.ERROR} Категории расходов не найдены.\n\nОбратитесь к администратору для настройки категорий."
+    NO_FAMILIES = f"{Emoji.ERROR} Ты не состоишь ни в одной семье.\n\nСначала создай семью или присоединись к существующей."
+    NO_CATEGORIES = f"{Emoji.ERROR} Категории расходов не найдены.\n\nОбратись к администратору для настройки категорий."
     FAMILY_NOT_FOUND = f"{Emoji.ERROR} Семья не найдена."
     CATEGORY_NOT_FOUND = f"{Emoji.ERROR} Категория не найдена."
-    GENERAL_ERROR = f"{Emoji.ERROR} Произошла ошибка. Пожалуйста, попробуйте позже."
+    GENERAL_ERROR = f"{Emoji.ERROR} Произошла ошибка. Пожалуйста, попробуй позже."
     MISSING_DATA = f"{Emoji.ERROR} Ошибка: отсутствуют данные."
-    INVALID_AMOUNT = f"{Emoji.ERROR} Некорректная сумма.\n\nПожалуйста, введите положительное число.\nПримеры: 100, 250.50, 1000,99"
-    INVALID_NUMBER = f"{Emoji.ERROR} Пожалуйста, введите числовую сумму."
-    DESCRIPTION_TOO_LONG = f"{Emoji.ERROR} Описание слишком длинное. Максимум {ValidationLimits.MAX_DESCRIPTION_LENGTH} символов.\nПожалуйста, введите более короткое описание."
+    INVALID_AMOUNT = f"{Emoji.ERROR} Некорректная сумма.\n\nПожалуйста, введи положительное число.\nПримеры: 100, 250.50, 1000,99"
+    INVALID_NUMBER = f"{Emoji.ERROR} Пожалуйста, введи числовую сумму."
+    DESCRIPTION_TOO_LONG = f"{Emoji.ERROR} Описание слишком длинное. Максимум {ValidationLimits.MAX_DESCRIPTION_LENGTH} символов.\nПожалуйста, введи более короткое описание."
     NO_EXPORT_DATA = f"{Emoji.ERROR} Нет данных для экспорта."
     EXPORT_ERROR = f"{Emoji.ERROR} Ошибка при создании файла."
-    EXPENSE_SAVE_ERROR = f"{Emoji.ERROR} Произошла ошибка при сохранении расхода. Пожалуйста, попробуйте позже."
+    EXPENSE_SAVE_ERROR = f"{Emoji.ERROR} Произошла ошибка при сохранении расхода. Пожалуйста, попробуй позже."
 
 
 class Period:
@@ -527,7 +527,7 @@ class MessageBuilder:
         return (
             f"{Emoji.MONEY} <b>Добавление расхода</b>\n"
             f"{Emoji.FAMILY} Семья: <b>{safe_html(family_name)}</b>\n\n"
-            f"{Emoji.CATEGORY} Выберите категорию расхода:"
+            f"{Emoji.CATEGORY} Выбери категорию расхода:"
         )
 
     @staticmethod
@@ -537,7 +537,7 @@ class MessageBuilder:
             f"{Emoji.MONEY} <b>Добавление расхода</b>\n"
             f"{Emoji.FAMILY} Семья: <b>{safe_html(family_name)}</b>\n"
             f"{Emoji.CATEGORY} Категория: <b>{safe_html(category_name)}</b>\n\n"
-            f"{Emoji.MONEY} Введите сумму расхода:\n\n"
+            f"{Emoji.MONEY} Введи сумму расхода:\n\n"
             "💡 <b>Примеры:</b>\n"
             "• 100\n"
             "• 250.50\n"
@@ -546,7 +546,7 @@ class MessageBuilder:
             "• 100 продукты в магазине\n"
             "• 250.50 оплата за интернет\n"
             "• 1000 подарок маме\n\n"
-            "Для отмены используйте команду /cancel"
+            "Для отмены используй команду /cancel"
         )
 
     @staticmethod
@@ -557,7 +557,7 @@ class MessageBuilder:
             f"{Emoji.FAMILY} Семья: <b>{safe_html(expense_data.family_name)}</b>\n"
             f"{Emoji.CATEGORY} Категория: <b>{safe_html(expense_data.category_name)}</b>\n"
             f"{Emoji.MONEY} Сумма: <b>{format_amount(expense_data.amount)}</b>\n\n"
-            f"{Emoji.DESCRIPTION} Введите описание расхода (опционально):\n\n"
+            f"{Emoji.DESCRIPTION} Введи описание расхода (опционально):\n\n"
             "💡 <b>Примеры:</b>\n"
             "• Продукты в Пятёрочке\n"
             "• Оплата за интернет\n"
@@ -593,7 +593,7 @@ class MessageBuilder:
         return (
             f"{title}\n"
             f"{Emoji.FAMILY} Семья: <b>{safe_html(family_name)}</b>\n\n"
-            f"{Emoji.CALENDAR} Выберите период для просмотра:"
+            f"{Emoji.CALENDAR} Выбери период для просмотра:"
         )
 
     @staticmethod
@@ -1073,7 +1073,7 @@ async def add_expense_start(update: Update, context: ContextTypes.DEFAULT_TYPE) 
 
     # Show family selection
     message = MessageBuilder.build_family_selection_message(
-        "👨‍👩‍👧‍👦 <b>Выберите семью</b>", "Для какой семьи вы хотите добавить расход?"
+        "👨‍👩‍👧‍👦 <b>Выбери семью</b>", "Для какой семьи ты хочешь добавить расход?"
     )
     keyboard = KeyboardBuilder.build_family_selection_keyboard(
         families, CallbackPattern.SELECT_FAMILY_PREFIX, context, "add_expense"
@@ -1189,7 +1189,7 @@ async def create_category_during_expense_start(
     message = (
         f"{Emoji.PLUS} <b>Создание новой категории</b>\n"
         f"{Emoji.FAMILY} Семья: <b>{safe_html(expense_data.family_name)}</b>\n\n"
-        "Введите название новой категории (например: 'Рестораны', 'Такси', 'Спорт'):"
+        "Введи название новой категории (например: 'Рестораны', 'Такси', 'Спорт'):"
     )
     keyboard = KeyboardBuilder._with_navigation(
         [], context, current_state="create_category_name"
@@ -1215,7 +1215,7 @@ async def create_category_name_received(
 
     if len(name) < 2:
         await update.message.reply_text(
-            f"{Emoji.ERROR} Название слишком короткое. Введите минимум 2 символа:"
+            f"{Emoji.ERROR} Название слишком короткое. Введи минимум 2 символа:"
         )
         return ConversationState.CREATE_CATEGORY_NAME
 
@@ -1242,7 +1242,7 @@ async def create_category_name_received(
     if exists:
         await update.message.reply_text(
             f"{Emoji.ERROR} Категория с названием '{safe_html(name)}' уже существует.\n"
-            "Введите другое название:"
+            "Введи другое название:"
         )
         return ConversationState.CREATE_CATEGORY_NAME
 
@@ -1263,7 +1263,7 @@ async def create_category_name_received(
 
     if category is None:
         await update.message.reply_text(
-            f"{Emoji.ERROR} Произошла ошибка при создании категории. Попробуйте позже."
+            f"{Emoji.ERROR} Произошла ошибка при создании категории. Попробуй позже."
         )
         return ConversationHandler.END
 
@@ -1436,7 +1436,7 @@ async def _handle_confirm_amount(
 
     if query.data == "cancel_amount":
         await edit_message_text_safely(
-            query, "❌ Отменено. Введите сумму заново:"
+            query, "❌ Отменено. Введи сумму заново:"
         )
         return ConversationState.ENTER_AMOUNT
 
@@ -1600,7 +1600,7 @@ async def my_expenses_start(update: Update, context: ContextTypes.DEFAULT_TYPE) 
 
     # Show family selection
     message = MessageBuilder.build_family_selection_message(
-        "📊 <b>Мои расходы</b>", f"{Emoji.FAMILY} Выберите семью для просмотра расходов:"
+        "📊 <b>Мои расходы</b>", f"{Emoji.FAMILY} Выбери семью для просмотра расходов:"
     )
     keyboard = KeyboardBuilder.build_family_selection_keyboard(
         families, CallbackPattern.VIEW_FAMILY_PREFIX, context, "my_expenses"
@@ -1746,7 +1746,7 @@ async def display_expenses_page(
     )
 
     if result is None:
-        error_msg = f"{Emoji.ERROR} Произошла ошибка при загрузке расходов. Пожалуйста, попробуйте позже."
+        error_msg = f"{Emoji.ERROR} Произошла ошибка при загрузке расходов. Пожалуйста, попробуй позже."
         await send_or_edit_message(update, error_msg)
         return
 
@@ -1929,13 +1929,13 @@ async def pagination_handler(
                 f"{Emoji.CHECK} <b>Отчет успешно создан!</b>\n\n"
                 f"{Emoji.FAMILY} Семья: {safe_html(view_data.family_name)}\n"
                 f"{Emoji.CALENDAR} Период: {period_name}\n\n"
-                f"📊 Откройте файл в браузере для просмотра красиво оформленного отчета"
+                f"📊 Открой файл в браузере для просмотра красиво оформленного отчета"
             ),
             parse_mode=HTML_PARSE_MODE,
         )
 
         await query.edit_message_text(
-            f"{Emoji.CHECK} Отчет отправлен! Откройте HTML файл в браузере."
+            f"{Emoji.CHECK} Отчет отправлен! Открой HTML файл в браузере."
         )
 
         logger.info(f"Exported HTML report for user {user_id}")
@@ -1944,7 +1944,7 @@ async def pagination_handler(
         await query.edit_message_text(
             f"{Emoji.ERROR} <b>Ошибка при создании отчета</b>\n\n"
             f"Ошибка: {str(e)}\n\n"
-            "Используйте CSV экспорт как альтернативу."
+            "Используй CSV экспорт как альтернативу."
         )
 
 
@@ -2016,7 +2016,7 @@ async def family_expenses_start(
     # Show family selection
     message = MessageBuilder.build_family_selection_message(
         "📊 <b>Расходы семьи</b>",
-        f"{Emoji.FAMILY} Выберите семью для просмотра расходов:",
+        f"{Emoji.FAMILY} Выбери семью для просмотра расходов:",
     )
     keyboard = KeyboardBuilder.build_family_selection_keyboard(
         families, CallbackPattern.FAMILY_VIEW_PREFIX, context, "family_expenses"
@@ -2154,7 +2154,7 @@ async def display_family_expenses_page(
     )
 
     if result is None:
-        error_msg = f"{Emoji.ERROR} Произошла ошибка при загрузке расходов. Пожалуйста, попробуйте позже."
+        error_msg = f"{Emoji.ERROR} Произошла ошибка при загрузке расходов. Пожалуйста, попробуй позже."
         await send_or_edit_message(update, error_msg)
         return
 
@@ -2371,13 +2371,13 @@ async def family_pagination_handler(
                 f"{Emoji.CHECK} <b>Отчет успешно создан!</b>\n\n"
                 f"{Emoji.FAMILY} Семья: {safe_html(view_data.family_name)}\n"
                 f"{Emoji.CALENDAR} Период: {period_name}\n\n"
-                f"📊 Откройте файл в браузере для просмотра красиво оформленного отчета"
+                f"📊 Открой файл в браузере для просмотра красиво оформленного отчета"
             ),
             parse_mode=HTML_PARSE_MODE,
         )
 
         await query.edit_message_text(
-            f"{Emoji.CHECK} Отчет отправлен! Откройте HTML файл в браузере."
+            f"{Emoji.CHECK} Отчет отправлен! Открой HTML файл в браузере."
         )
 
         logger.info(f"Exported HTML report for family {view_data.family_id}")
@@ -2386,7 +2386,7 @@ async def family_pagination_handler(
         await query.edit_message_text(
             f"{Emoji.ERROR} <b>Ошибка при создании отчета</b>\n\n"
             f"Ошибка: {str(e)}\n\n"
-            "Используйте CSV экспорт как альтернативу."
+            "Используй CSV экспорт как альтернативу."
         )
 
 

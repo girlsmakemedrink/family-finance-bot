@@ -4,7 +4,7 @@
 - **Roadmap position:** Sprint 1 partially executed — 3 streams shipped (analytics, UX, growth infra). Bot directories + landing page still TODO.
 - **User growth:** Analytics fully instrumented (track /start, text expense, inline, button expense/income, family join, referral). GitHub: description + topics + v2.6.1 release live. Referral deep links active. Needs: bot directory submissions, landing page.
 - **UX health:** Main menu simplified (11→6). Error messages have recovery CTAs. Large amount confirmation added. Text expense discovery tip shows after first button expense. Post-join notification sent to family members on deep link join.
-- **Next action:** (1) Deploy to production, (2) Submit to bot directories (StoreBot, tgstat, tlgrm.ru), (3) Standardize "ты" form in constants.py, (4) Text expense parsing edge case tests
+- **Next action:** (1) Deploy to production, (2) Submit to bot directories (StoreBot, tgstat, tlgrm.ru), (3) Text expense parsing edge case tests
 - **Open questions:** (1) Push to production now or after testing? (2) Current user count from prod DB? (3) Landing page: GitHub Pages or separate?
 
 ---
@@ -90,8 +90,8 @@
       Status: not started
       Target impact: Appear in GitHub search, 50+ stars
 
-- [ ] [LOW] [Designer] [KPI: UX] Fix formality inconsistency — standardize on informal "ты" form throughout
-      Status: not started
+- [x] [LOW] [Designer] [KPI: UX] Fix formality inconsistency — standardize on informal "ты" form throughout
+      Status: done | Completed: 2026-05-27
       Target impact: Consistent brand voice
 
 - [ ] [LOW] [QA] [KPI: UX] Add tests for text expense parsing edge cases (fuzzy matching, multi-word descriptions)
@@ -193,4 +193,17 @@
 - **KPIs moved:**
   - Analytics: 2/12 event types tracked → 7/12 tracked (start, text_expense, inline_expense, expense_added, income_added, family_joined, referral_join)
   - UX: Family members now get notified when someone joins their family via deep link
-- **Next concrete step:** (1) Standardize "ты" form in constants.py, (2) Text expense parsing edge case tests, (3) Deploy
+- **Next concrete step:** (1) Text expense parsing edge case tests, (2) Deploy
+
+### Session 2026-05-27 (Part 4 — "ты" Form Standardization)
+- **Worked on:** Standardized all user-facing Russian strings from formal "вы" to informal "ты" form
+- **Completed:**
+  - constants.py: ~30 string edits (pronouns, imperatives, possessives)
+  - 15 handler files updated in parallel via subagents: edit_delete, family, family_settings, expenses, incomes, categories, quick_expense, search, screenshot, statistics, detailed_reports, settings, help, recent_operations, middleware, errors
+  - Utility files: rate_limiter.py, message_utils.py, bot/__init__.py, scheduler.py
+  - Final sweep caught and fixed remaining missed forms
+  - Only admin_bot.py left with formal forms (intentional — admin panel uses formal register)
+  - 191 tests pass, no regressions
+- **KPIs moved:**
+  - UX: Consistent informal "ты" brand voice across all user-facing strings
+- **Next concrete step:** (1) Text expense parsing edge case tests, (2) Deploy

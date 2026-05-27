@@ -9,24 +9,24 @@ from typing import Dict
 
 # Error Messages
 ERROR_USER_NOT_REGISTERED = (
-    "❌ Вы не зарегистрированы. Используйте команду /start для регистрации."
+    "❌ Ты не зарегистрирован. Используй команду /start для регистрации."
 )
-ERROR_USER_NOT_FOUND = "❌ Ошибка: пользователь не найден. Используйте команду /start."
-ERROR_TEXT_INPUT_REQUIRED = "❌ Пожалуйста, введите текстовое название семьи."
+ERROR_USER_NOT_FOUND = "❌ Ошибка: пользователь не найден. Используй команду /start."
+ERROR_TEXT_INPUT_REQUIRED = "❌ Пожалуйста, введи текстовое название семьи."
 ERROR_GENERIC = (
-    "❌ Произошла ошибка при обработке запроса. Пожалуйста, попробуйте позже."
+    "❌ Произошла ошибка при обработке запроса. Пожалуйста, попробуй позже."
 )
 ERROR_NETWORK = (
-    "⏳ Соединение прервано. Повторите через несколько секунд."
+    "⏳ Соединение прервано. Повтори через несколько секунд."
 )
 ERROR_PERMISSION_DENIED = (
     "🔒 Это действие доступно только администратору семьи.\n"
-    "Обратитесь к администратору вашей семьи."
+    "Обратись к администратору своей семьи."
 )
-ERROR_RATE_LIMITED = "⏳ Подождите {wait_time} сек. Это защита от спама."
+ERROR_RATE_LIMITED = "⏳ Подожди {wait_time} сек. Это защита от спама."
 ERROR_DB_TEMPORARY = (
-    "😔 Временная ошибка. Попробуйте через минуту.\n"
-    "Если проблема повторяется — напишите /help."
+    "😔 Временная ошибка. Попробуй через минуту.\n"
+    "Если проблема повторяется — напиши /help."
 )
 
 # Telegram message settings
@@ -40,16 +40,16 @@ FAMILY_NAME_MAX_LENGTH = 100
 INVITE_CODE_MIN_LENGTH = 6
 INVITE_CODE_MAX_LENGTH = 16
 
-MSG_FAMILY_NAME_TOO_SHORT = f"❌ Название семьи слишком короткое. Введите минимум {FAMILY_NAME_MIN_LENGTH} символа."
+MSG_FAMILY_NAME_TOO_SHORT = f"❌ Название семьи слишком короткое. Введи минимум {FAMILY_NAME_MIN_LENGTH} символа."
 MSG_FAMILY_NAME_TOO_LONG = (
     f"❌ Название семьи слишком длинное. Максимум {FAMILY_NAME_MAX_LENGTH} символов."
 )
 MSG_INVITE_CODE_INVALID = f"❌ Некорректный код приглашения. Код должен содержать от {INVITE_CODE_MIN_LENGTH} до {INVITE_CODE_MAX_LENGTH} символов."
 MSG_FAMILY_NOT_FOUND = (
     "❌ Семья с таким кодом приглашения не найдена.\n\n"
-    "Проверьте правильность кода и попробуйте снова."
+    "Проверь правильность кода и попробуй снова."
 )
-MSG_ALREADY_MEMBER = "ℹ️ Вы уже состоите в семье <b>{family_name}</b>!"
+MSG_ALREADY_MEMBER = "ℹ️ Ты уже состоишь в семье <b>{family_name}</b>!"
 
 # Welcome Messages
 WELCOME_NEW_USER = (
@@ -73,17 +73,17 @@ WELCOME_RETURNING_USER = (
     "Рад снова видеть тебя в <b>Family Finance Bot</b>! 💰\n\n"
 )
 
-MSG_WITH_FAMILIES = "👨‍👩‍👧‍👦 <b>Ваши семьи:</b>\n" "{families_list}" "\n"
+MSG_WITH_FAMILIES = "👨‍👩‍👧‍👦 <b>Твои семьи:</b>\n" "{families_list}" "\n"
 
 MSG_QUICK_ACTIONS_FOOTER = (
-    "✨ <b>Быстрые действия:</b>\n" "Используйте кнопки ниже для быстрого доступа 👇"
+    "✨ <b>Быстрые действия:</b>\n" "Используй кнопки ниже для быстрого доступа 👇"
 )
 
 MSG_WITHOUT_FAMILIES = (
-    "🏠 <b>Для начала работы вам нужно:</b>\n"
+    "🏠 <b>Для начала работы тебе нужно:</b>\n"
     "• Создать свою семью, или\n"
     "• Присоединиться к существующей семье\n\n"
-    "Выберите действие ниже 👇"
+    "Выбери действие ниже 👇"
 )
 
 AUTO_FAMILY_NAME = "Мои финансы"
@@ -99,7 +99,7 @@ WELCOME_NEW_USER_WITH_FAMILY = (
 MSG_TEXT_EXPENSE_TIP = "\n\n💡 <b>Совет:</b> можно просто написать «500 кофе» в чат, без кнопок!"
 
 MSG_TEXT_EXPENSE_DISCOVERY = (
-    "\n\n💡 <b>Совет:</b> В следующий раз просто напишите в чат:\n"
+    "\n\n💡 <b>Совет:</b> В следующий раз просто напиши в чат:\n"
     "<code>500 кофе</code>\n"
     "Это быстрее, чем кнопки! ⚡"
 )
@@ -143,12 +143,12 @@ TIME_MAPPING: Dict[str, str] = {
 
 MAX_AMOUNT = "999999999.99"
 MAX_AMOUNT_DECIMAL = Decimal(MAX_AMOUNT)
-MSG_INVALID_AMOUNT = f"❌ Неверная сумма. Введите положительное число до {MAX_AMOUNT}"
-MSG_INVALID_FORMAT = "❌ Неверный формат. Введите число (например: 5000 или 5000.50)"
+MSG_INVALID_AMOUNT = f"❌ Неверная сумма. Введи положительное число до {MAX_AMOUNT}"
+MSG_INVALID_FORMAT = "❌ Неверный формат. Введи число (например: 5000 или 5000.50)"
 AMOUNT_CONFIRM_THRESHOLD = Decimal("10000")
 MSG_CONFIRM_LARGE_AMOUNT = (
     "⚠️ <b>Крупная сумма</b>\n\n"
-    "Вы вводите <b>{amount}</b>.\n"
+    "Ты вводишь <b>{amount}</b>.\n"
     "Всё верно?"
 )
 
@@ -162,8 +162,8 @@ FREE_TIER_MAX_CUSTOM_CATEGORIES = 5
 PREMIUM_STARS_PRICE = 1000
 
 MSG_PREMIUM_UPGRADE = (
-    "⭐ <b>Разблокируйте Premium</b>\n\n"
-    "Вы достигли лимита бесплатного плана.\n\n"
+    "⭐ <b>Разблокируй Premium</b>\n\n"
+    "Достигнут лимит бесплатного плана.\n\n"
     "Premium включает:\n"
     "• ♾️ Безлимитные транзакции\n"
     "• 👨‍👩‍👧‍👦 Неограниченное количество семей\n"
@@ -175,11 +175,11 @@ MSG_PREMIUM_UPGRADE = (
 )
 
 MSG_TRANSACTION_LIMIT = (
-    "📊 Вы использовали <b>{count}/{limit}</b> транзакций в этом месяце.\n\n"
+    "📊 Использовано <b>{count}/{limit}</b> транзакций в этом месяце.\n\n"
 )
 
 MSG_FAMILY_LIMIT = (
-    "👨‍👩‍👧‍👦 Вы уже состоите в <b>{count}</b> семье. "
+    "👨‍👩‍👧‍👦 Ты уже состоишь в <b>{count}</b> семье. "
     "Бесплатный план поддерживает максимум <b>{limit}</b>.\n\n"
 )
 
@@ -193,11 +193,11 @@ MSG_STATS_PREMIUM_ONLY = (
 
 MSG_PREMIUM_ACTIVATED = (
     "🎉 <b>Premium активирован!</b>\n\n"
-    "Теперь вам доступны все функции без ограничений.\n"
+    "Теперь тебе доступны все функции без ограничений.\n"
     "Спасибо за поддержку! ❤️"
 )
 
-MSG_PREMIUM_ALREADY_ACTIVE = "✅ У вас уже активирован Premium!"
+MSG_PREMIUM_ALREADY_ACTIVE = "✅ У тебя уже активирован Premium!"
 
 MSG_PREMIUM_REQUIRED = "⭐ Эта функция доступна только для Premium-пользователей.\n\n"
 
@@ -209,7 +209,7 @@ SCAN_DAILY_LIMIT = 10
 
 MSG_SCAN_SEND_PHOTO = (
     "📸 <b>Сканирование чека</b>\n\n"
-    "Отправьте фото чека или скриншот банковского приложения.\n\n"
+    "Отправь фото чека или скриншот банковского приложения.\n\n"
     "Я распознаю все суммы и предложу добавить каждую отдельно."
 )
 
@@ -225,7 +225,7 @@ MSG_SCAN_ITEM = (
     "💰 <b>Сумма {current}/{total}</b>\n\n"
     "Сумма: <b>{amount}</b>\n"
     "{description_line}"
-    "\nВыберите действие:"
+    "\nВыбери действие:"
 )
 
 MSG_SCAN_DESCRIPTION_LINE = "📝 Описание: {description}\n"
@@ -234,16 +234,16 @@ MSG_SCAN_ENTER_DESCRIPTION = (
     "📝 <b>Описание расхода</b>\n\n"
     "💰 Сумма: <b>{amount}</b>\n"
     "🏷️ Категория: {category}\n\n"
-    "Введите описание или нажмите кнопку ниже:"
+    "Введи описание или нажми кнопку ниже:"
 )
 
 MSG_SCAN_NO_AMOUNTS = (
     "❌ Не удалось найти суммы на изображении.\n\n"
-    "Попробуйте отправить более чёткое фото."
+    "Попробуй отправить более чёткое фото."
 )
 
 MSG_SCAN_DAILY_LIMIT = (
-    "📸 Вы использовали <b>{count}/{limit}</b> сканирований сегодня.\n\n"
+    "📸 Использовано <b>{count}/{limit}</b> сканирований сегодня.\n\n"
     "Лимит обновится завтра."
 )
 
@@ -301,12 +301,12 @@ MSG_TEXT_INCOME_SAVED_NO_DESC = "✅ Доход: {amount}"
 MSG_TEXT_EXPENSE_SELECT_CATEGORY = (
     "💰 <b>Сумма:</b> {amount}\n"
     "📝 <b>Описание:</b> {description}\n\n"
-    "Выберите категорию:"
+    "Выбери категорию:"
 )
 MSG_TEXT_EXPENSE_SELECT_FAMILY = (
     "💰 <b>Сумма:</b> {amount}\n"
     "📝 <b>Описание:</b> {description}\n\n"
-    "Выберите семью:"
+    "Выбери семью:"
 )
 
 # ============================================================================
@@ -321,10 +321,10 @@ DAILY_SUMMARY_TIME_MAPPING: Dict[str, int] = {
 }
 
 MSG_DEEP_LINK_JOINED = (
-    "🎉 Вы присоединились к семье <b>{family_name}</b>!\n\n"
-    "Теперь вы можете вести совместный бюджет."
+    "🎉 Ты присоединился к семье <b>{family_name}</b>!\n\n"
+    "Теперь ты можешь вести совместный бюджет."
 )
-MSG_DEEP_LINK_ALREADY_MEMBER = "ℹ️ Вы уже состоите в семье <b>{family_name}</b>."
+MSG_DEEP_LINK_ALREADY_MEMBER = "ℹ️ Ты уже состоишь в семье <b>{family_name}</b>."
 MSG_DEEP_LINK_INVALID = "❌ Ссылка приглашения недействительна или устарела."
 MSG_FAMILY_MEMBER_JOINED_NOTIFICATION = (
     "👋 <b>{member_name}</b> присоединился к семье <b>{family_name}</b>!"
@@ -333,17 +333,17 @@ MSG_FAMILY_MEMBER_JOINED_NOTIFICATION = (
 # Referral system
 REFERRAL_BONUS_TRANSACTIONS = 20
 MSG_REFERRAL_WELCOME = (
-    "🎉 Вы пришли по приглашению!\n"
-    "Вам и пригласившему начислено <b>+{bonus} бонусных транзакций</b>."
+    "🎉 Ты здесь по приглашению!\n"
+    "Тебе и пригласившему начислено <b>+{bonus} бонусных транзакций</b>."
 )
 MSG_REFERRAL_BONUS_GRANTED = (
-    "🎁 Ваш друг <b>{name}</b> присоединился по вашей ссылке!\n"
-    "Вам начислено <b>+{bonus} бонусных транзакций</b>."
+    "🎁 Твой друг <b>{name}</b> присоединился по твоей ссылке!\n"
+    "Тебе начислено <b>+{bonus} бонусных транзакций</b>."
 )
 MSG_REFERRAL_SELF = ""  # Silently ignore self-referral
 MSG_SHARE_REFERRAL = (
-    "📤 <b>Пригласите друга!</b>\n\n"
-    "Отправьте эту ссылку другу — вы оба получите <b>+{bonus} бонусных транзакций</b>:\n\n"
+    "📤 <b>Пригласи друга!</b>\n\n"
+    "Отправь эту ссылку другу — вы оба получите <b>+{bonus} бонусных транзакций</b>:\n\n"
     "<code>{referral_link}</code>"
 )
 
@@ -354,15 +354,15 @@ MSG_SHARE_INVITE = (
 )
 MSG_SHARE_INVITE_SENT = (
     "📤 <b>Ссылка для приглашения</b>\n\n"
-    "Отправьте эту ссылку тому, кого хотите пригласить:\n\n"
+    "Отправь эту ссылку тому, кого хочешь пригласить:\n\n"
     "<code>{deep_link}</code>\n\n"
     "Или перешлите сообщение выше."
 )
 MSG_SHARE_INVITE_SELECT_FAMILY = (
     "📤 <b>Пригласить в семью</b>\n\n"
-    "Выберите семью, в которую хотите пригласить:"
+    "Выбери семью, в которую хочешь пригласить:"
 )
-MSG_SHARE_INVITE_NO_FAMILIES = "❌ Вы не состоите ни в одной семье."
+MSG_SHARE_INVITE_NO_FAMILIES = "❌ Ты не состоишь ни в одной семье."
 
 # ============================================================================
 # Inline Mode
@@ -376,8 +376,8 @@ MSG_INLINE_EXPENSE_BODY = "✅ {icon} {category}: {amount} — {description}"
 MSG_INLINE_EXPENSE_BODY_NO_DESC = "✅ {icon} {category}: {amount}"
 MSG_INLINE_INCOME_BODY = "✅ Доход: {amount} — {description}"
 MSG_INLINE_INCOME_BODY_NO_DESC = "✅ Доход: {amount}"
-MSG_INLINE_DESCRIPTION = "Нажмите, чтобы сохранить"
-MSG_INLINE_NO_PARSE = "Введите сумму, например: 500 кофе"
+MSG_INLINE_DESCRIPTION = "Нажми, чтобы сохранить"
+MSG_INLINE_NO_PARSE = "Введи сумму, например: 500 кофе"
 MSG_INLINE_NOT_REGISTERED = (
-    "Вы не зарегистрированы. Откройте бота и нажмите /start"
+    "Ты не зарегистрирован. Открой бота и нажми /start"
 )
