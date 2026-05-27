@@ -20,9 +20,12 @@ from telegram.ext import (
 
 from bot.database import CategoryTypeEnum, crud, get_db
 from bot.utils.constants import (
+    AMOUNT_CONFIRM_THRESHOLD,
     ERROR_USER_NOT_REGISTERED,
     HTML_PARSE_MODE,
     MAX_AMOUNT_DECIMAL,
+    MSG_CONFIRM_LARGE_AMOUNT,
+    MSG_TEXT_EXPENSE_DISCOVERY,
     MSG_TEXT_EXPENSE_TIP,
     TELEGRAM_MESSAGE_NOT_MODIFIED_ERROR_TEXT,
 )
@@ -48,6 +51,7 @@ from bot.utils.helpers import (
 from bot.utils.keyboards import (
     add_navigation_buttons,
     get_add_another_keyboard,
+    get_confirmation_keyboard,
     get_home_button,
 )
 from bot.utils.premium import check_transaction_limit, build_upgrade_keyboard
@@ -73,6 +77,7 @@ class ConversationState(IntEnum):
     ENTER_DESCRIPTION = 3
     # Create category during expense addition
     CREATE_CATEGORY_NAME = 8
+    CONFIRM_AMOUNT = 9
     # View expenses states
     VIEW_SELECT_FAMILY = 4
     VIEW_SELECT_PERIOD = 5
@@ -1314,7 +1319,7 @@ async def amount_received(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     expense_data = ExpenseData.from_context(context)
     expense_data.amount = amount
 
-    # Save expense immediately (with or without inline description)
+    # Save expense data (with or without inline description)
     expense_data.description = description if description else None
     expense_data.save_to_context(context)
     if description:
@@ -1322,10 +1327,41 @@ async def amount_received(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     else:
         logger.info(f"User entered amount {amount} without description")
 
+    # Large amount confirmation gate
+    if amount >= AMOUNT_CONFIRM_THRESHOLD:
+        context.user_data["pending_amount"] = amount
+        await update.message.reply_text(
+            MSG_CONFIRM_LARGE_AMOUNT.format(amount=format_amount(amount)),
+            parse_mode=HTML_PARSE_MODE,
+            reply_markup=get_confirmation_keyboard("confirm_amount", "cancel_amount"),
+        )
+        return ConversationState.CONFIRM_AMOUNT
+
+    return await _save_expense_and_reply(update, context, expense_data)
+
+
+async def _save_expense_and_reply(
+    update: Update,
+    context: ContextTypes.DEFAULT_TYPE,
+    expense_data: ExpenseData,
+) -> int:
+    """Save expense to DB and send success message.
+
+    Shared between amount_received (for small amounts) and
+    _handle_confirm_amount (for confirmed large amounts).
+    """
     user_id = await get_user_id(update, context)
 
+    # Determine reply method: prefer message (normal flow), fallback to callback (confirmation flow)
+    is_callback = update.callback_query and not update.message
+
     if not has_required_expense_fields(user_id, expense_data):
-        await update.message.reply_text(ErrorMessage.MISSING_DATA)
+        if is_callback:
+            await edit_message_text_safely(
+                update.callback_query, ErrorMessage.MISSING_DATA
+            )
+        else:
+            await update.message.reply_text(ErrorMessage.MISSING_DATA)
         return ConversationHandler.END
 
     result = await create_expense_and_load_related_data(
@@ -1336,7 +1372,12 @@ async def amount_received(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     )
 
     if result is None:
-        await update.message.reply_text(ErrorMessage.EXPENSE_SAVE_ERROR)
+        if is_callback:
+            await edit_message_text_safely(
+                update.callback_query, ErrorMessage.EXPENSE_SAVE_ERROR
+            )
+        else:
+            await update.message.reply_text(ErrorMessage.EXPENSE_SAVE_ERROR)
         return ConversationHandler.END
 
     expense, user, category = result
@@ -1345,14 +1386,25 @@ async def amount_received(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     expense_data.category_name = category.name
 
     message = MessageBuilder.build_expense_created_message(expense_data, expense, user)
-    if should_show_text_expense_tip(context):
+    if not context.user_data.get("text_expense_tip_shown"):
+        message += MSG_TEXT_EXPENSE_DISCOVERY
+        context.user_data["text_expense_tip_shown"] = True
+    elif should_show_text_expense_tip(context):
         message += MSG_TEXT_EXPENSE_TIP
         increment_tip_counter(context)
     reply_markup = get_add_another_keyboard()
 
-    sent_message = await update.message.reply_text(
-        message, parse_mode=HTML_PARSE_MODE, reply_markup=reply_markup
-    )
+    if is_callback:
+        sent_message = await edit_message_text_safely(
+            update.callback_query,
+            message,
+            parse_mode=HTML_PARSE_MODE,
+            reply_markup=reply_markup,
+        )
+    else:
+        sent_message = await update.message.reply_text(
+            message, parse_mode=HTML_PARSE_MODE, reply_markup=reply_markup
+        )
 
     await set_reaction_safely(sent_message, Emoji.REACTION_THUMB)
 
@@ -1364,6 +1416,33 @@ async def amount_received(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     expense_data.clear_from_context(context)
 
     return ConversationHandler.END
+
+
+async def _handle_confirm_amount(
+    update: Update, context: ContextTypes.DEFAULT_TYPE
+) -> int:
+    """Handle confirmation of large amount."""
+    query = update.callback_query
+    if not query:
+        return ConversationHandler.END
+    await query.answer()
+
+    if query.data == "cancel_amount":
+        await edit_message_text_safely(
+            query, "❌ Отменено. Введите сумму заново:"
+        )
+        return ConversationState.ENTER_AMOUNT
+
+    # Proceed with the confirmed amount
+    amount = context.user_data.pop("pending_amount", None)
+    if amount is None:
+        await edit_message_text_safely(query, "❌ Ошибка. Начните заново.")
+        return ConversationHandler.END
+
+    expense_data = ExpenseData.from_context(context)
+    expense_data.amount = amount
+
+    return await _save_expense_and_reply(update, context, expense_data)
 
 
 async def description_received(
@@ -1418,7 +1497,10 @@ async def description_received(
     expense_data.category_name = category.name
 
     message = MessageBuilder.build_expense_created_message(expense_data, expense, user)
-    if should_show_text_expense_tip(context):
+    if not context.user_data.get("text_expense_tip_shown"):
+        message += MSG_TEXT_EXPENSE_DISCOVERY
+        context.user_data["text_expense_tip_shown"] = True
+    elif should_show_text_expense_tip(context):
         message += MSG_TEXT_EXPENSE_TIP
         increment_tip_counter(context)
     reply_markup = get_add_another_keyboard()
@@ -2351,6 +2433,12 @@ add_expense_handler = ConversationHandler(
         ],
         ConversationState.ENTER_AMOUNT: [
             MessageHandler(filters.TEXT & ~filters.COMMAND, amount_received)
+        ],
+        ConversationState.CONFIRM_AMOUNT: [
+            CallbackQueryHandler(
+                _handle_confirm_amount,
+                pattern="^(confirm_amount|cancel_amount)$",
+            ),
         ],
         ConversationState.ENTER_DESCRIPTION: [
             MessageHandler(filters.TEXT & ~filters.COMMAND, description_received),

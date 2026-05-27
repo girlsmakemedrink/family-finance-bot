@@ -96,7 +96,7 @@ def add_navigation_buttons(
 
 
 def get_main_menu_keyboard(has_families: bool = False) -> InlineKeyboardMarkup:
-    """Get main menu keyboard.
+    """Get main menu keyboard — daily actions only, rare ones in 'More...'.
 
     Args:
         has_families: Whether user has families
@@ -113,14 +113,22 @@ def get_main_menu_keyboard(has_families: bool = False) -> InlineKeyboardMarkup:
     else:
         buttons = [
             [("➕ Добавить расход", "add_expense"), ("➕ Добавить доход", "add_income")],
-            [("📊 Статистика", "stats_start"), ("🏷️ Категории", "categories")],
+            [("📊 Статистика", "stats_start"), ("🕘 Последние", "recent_ops")],
             [("📸 Сканировать чек", "scan_receipt")],
-            [("🕘 Мои последние операции", "recent_ops")],
-            [("👨‍👩‍👧‍👦 Мои семьи", "my_families"), ("⚙️ Настройки", "settings")],
-            [("❓ Помощь", "help")],
-            [("📤 Пригласить", "share_invite"), ("🔗 Присоединиться", "join_family")],
+            [("📋 Ещё...", "more_menu")],
         ]
 
+    return build_inline_keyboard(buttons)
+
+
+def get_more_menu_keyboard() -> InlineKeyboardMarkup:
+    """Get secondary menu with less-frequent actions."""
+    buttons = [
+        [("🏷️ Категории", "categories"), ("👨‍👩‍👧‍👦 Мои семьи", "my_families")],
+        [("📤 Пригласить", "share_invite"), ("🔗 Присоединиться", "join_family")],
+        [("⚙️ Настройки", "settings"), ("❓ Помощь", "help")],
+        [HOME_BUTTON],
+    ]
     return build_inline_keyboard(buttons)
 
 

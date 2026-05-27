@@ -141,6 +141,20 @@ navigation_back_callback_handler = CallbackQueryHandler(
 )
 
 
+async def more_menu_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Show the secondary 'More...' menu."""
+    from bot.utils.keyboards import get_more_menu_keyboard
+
+    query = update.callback_query
+    if query:
+        await query.answer()
+        await query.edit_message_text(
+            "📋 <b>Дополнительные действия</b>",
+            parse_mode="HTML",
+            reply_markup=get_more_menu_keyboard(),
+        )
+
+
 async def cancel_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     """Backward-compatible generic cancel handler for tests/legacy imports."""
     from telegram.ext import ConversationHandler

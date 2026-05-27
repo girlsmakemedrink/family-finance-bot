@@ -109,17 +109,30 @@ async def _notify_admins(
             logger.error(f"Failed to send error message to admin {admin_id}: {e}")
 
 
-async def _notify_user(update: Optional[Update]) -> None:
-    """Send user-friendly error message to the user.
-
-    Args:
-        update: Telegram update object (optional)
-    """
+async def _notify_user(
+    update: Optional[Update], context: ContextTypes.DEFAULT_TYPE
+) -> None:
+    """Send context-specific error message with recovery CTA."""
     if not update or not update.effective_message:
         return
 
+    from bot.utils.constants import ERROR_DB_TEMPORARY
+
+    error = context.error
+    if isinstance(error, TimedOut) or isinstance(error, NetworkError):
+        return
+
+    from telegram import InlineKeyboardButton, InlineKeyboardMarkup
+
+    home_btn = InlineKeyboardMarkup(
+        [[InlineKeyboardButton("🏠 На главную", callback_data="start")]]
+    )
+
     try:
-        await update.effective_message.reply_text(USER_ERROR_MESSAGE)
+        await update.effective_message.reply_text(
+            ERROR_DB_TEMPORARY,
+            reply_markup=home_btn,
+        )
     except Exception as e:
         logger.error(f"Failed to send error message to user: {e}")
 
@@ -166,4 +179,4 @@ async def error_handler(
     await _notify_admins(context, admin_message)
 
     # Notify user with friendly message
-    await _notify_user(update)
+    await _notify_user(update, context)
