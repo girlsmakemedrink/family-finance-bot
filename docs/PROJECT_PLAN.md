@@ -4,8 +4,8 @@
 - **Roadmap position:** Sprint 1 complete & deployed. Moving to Month 1–2 roadmap.
 - **User growth:** Analytics: 7/12 event types instrumented. GitHub SEO + v2.6.1 release live. Referral deep links active. 10 users with daily digest. Needs: bot directory submissions (package ready).
 - **UX health:** Menu 11→6. Error CTAs. Amount confirmation. Text expense discovery tip. Post-join notification. "ты" form everywhere. History-based category matching (zero-config, adapts per user).
-- **Tests:** 269 passing.
-- **Next action:** Month 1–2 roadmap — (1) ~~Guided onboarding~~ DONE, (2) ~~Savings goals~~ DONE, (3) ~~Budget limits~~ DONE, (4) Recurring transactions
+- **Tests:** 310 passing.
+- **Next action:** Month 1–2 roadmap — (1) ~~Guided onboarding~~ DONE, (2) ~~Savings goals~~ DONE, (3) ~~Budget limits~~ DONE, (4) ~~Recurring transactions~~ DONE, (5) In-bot feedback
 - **Open questions:** Bot directory submissions need manual action by user.
 
 ---
@@ -121,8 +121,8 @@
       Status: DONE (2026-05-27)
       Target impact: Behavior change tool, retention driver
 
-- [ ] [MEDIUM] [Backend] [KPI: UX] Add recurring transactions (auto-log monthly bills)
-      Status: not started
+- [x] [MEDIUM] [Backend] [KPI: UX] Add recurring transactions (auto-log monthly bills)
+      Status: DONE (2026-05-28)
       Target impact: −30% manual entry, reduced churn
 
 - [ ] [MEDIUM] [Designer] [KPI: UX] In-bot feedback: thumbs-up/down after key actions, monthly NPS micro-survey
