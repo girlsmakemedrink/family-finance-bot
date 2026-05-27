@@ -248,6 +248,10 @@ async def handle_chosen_inline_result(
                 amount=data["amount"],
                 description=data["description"] or None,
             )
+            from bot.utils.budget_checker import check_budget_after_expense
+            await check_budget_after_expense(
+                context.bot, session, data["family_id"], data["category_id"]
+            )
             await track_event(session, user_id=user.id, event_type=EVENT_INLINE_EXPENSE, metadata={"amount": str(data["amount"])})
             logger.info(
                 f"Inline expense saved: user={user.id}, "

@@ -483,6 +483,10 @@ async def create_expense_and_load_related_data(
             event_type=EVENT_EXPENSE_ADDED,
             metadata={"amount": str(expense_data.amount), "family_id": expense_data.family_id},
         )
+        from bot.utils.budget_checker import check_budget_after_expense
+        await check_budget_after_expense(
+            context.bot, session, expense_data.family_id, expense_data.category_id
+        )
         return expense, user, category
 
     return await handle_db_operation(create_expense_operation, "Error creating expense")

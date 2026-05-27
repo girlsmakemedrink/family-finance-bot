@@ -736,6 +736,13 @@ async def _save_and_next(
     except Exception as e:
         logger.error(f"Error notifying family: {e}")
 
+    from bot.utils.budget_checker import check_budget_after_expense
+    from bot.database import get_db
+    async for _budget_session in get_db():
+        await check_budget_after_expense(
+            context.bot, _budget_session, scan_data.family_id, scan_data.category_id
+        )
+
     saved_text = MSG_SCAN_SAVED.format(
         amount=format_amount(expense.amount),
         category=safe_html(cat_name),

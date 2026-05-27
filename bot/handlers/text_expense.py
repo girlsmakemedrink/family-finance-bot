@@ -181,6 +181,8 @@ async def _save_and_reply(
         )
         family_members = await crud.get_family_members(session, family_id)
         await notify_expense_to_family(context.bot, expense, family_members)
+        from bot.utils.budget_checker import check_budget_after_expense
+        await check_budget_after_expense(context.bot, session, family_id, category_id)
         icon = category.icon if category else "📦"
         cat_name = category.name if category else "Прочее"
         if parsed.description:
@@ -347,6 +349,8 @@ async def _save_and_reply_callback(
         )
         family_members = await crud.get_family_members(session, family_id)
         await notify_expense_to_family(context.bot, expense, family_members)
+        from bot.utils.budget_checker import check_budget_after_expense
+        await check_budget_after_expense(context.bot, session, family_id, category_id)
         icon = category.icon if category else "📦"
         cat_name = category.name if category else "Прочее"
         if parsed.description:
