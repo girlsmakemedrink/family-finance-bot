@@ -216,3 +216,166 @@ class TestGoalsCRUD:
         await test_session.flush()
         count = await crud.count_active_goals(test_session, test_family.id)
         assert count == 1
+
+
+# ---------------------------------------------------------------------------
+# Handler / formatting tests (no DB required)
+# ---------------------------------------------------------------------------
+
+from datetime import datetime
+from unittest.mock import MagicMock
+
+from bot.handlers.goals import (
+    _build_goals_list_text,
+    _build_goal_detail_text,
+    _build_goals_list_keyboard,
+    _build_goal_detail_keyboard,
+)
+from bot.utils.constants import MSG_GOALS_TITLE
+
+
+class TestGoalsListText:
+    def test_empty_goals(self):
+        text = _build_goals_list_text([], "Семья")
+        assert MSG_GOALS_TITLE in text
+        assert "Семья" in text
+
+    def test_with_goals(self):
+        goal = MagicMock()
+        goal.name = "Отпуск"
+        goal.current_amount = Decimal("5000")
+        goal.target_amount = Decimal("10000")
+        goal.deadline = None
+        goal.is_active = True
+
+        text = _build_goals_list_text([goal], "Семья")
+        assert MSG_GOALS_TITLE in text
+        assert "Отпуск" in text
+        assert "50%" in text
+
+    def test_with_deadline(self):
+        goal = MagicMock()
+        goal.name = "Телефон"
+        goal.current_amount = Decimal("0")
+        goal.target_amount = Decimal("30000")
+        goal.deadline = datetime(2026, 12, 31)
+        goal.is_active = True
+
+        text = _build_goals_list_text([goal], "Семья")
+        assert "31.12.2026" in text
+
+
+class TestGoalDetailText:
+    def test_detail_with_deposits(self):
+        goal = MagicMock()
+        goal.name = "Отпуск"
+        goal.current_amount = Decimal("5000")
+        goal.target_amount = Decimal("10000")
+        goal.deadline = None
+        goal.is_active = True
+        goal.created_by = MagicMock()
+        goal.created_by.name = "Кирилл"
+        goal.family = MagicMock()
+        goal.family.name = "Семья"
+        goal.created_at = datetime(2026, 5, 27)
+
+        deposit = MagicMock()
+        deposit.user = MagicMock()
+        deposit.user.name = "Кирилл"
+        deposit.user_id = 1
+        deposit.amount = Decimal("5000")
+        deposit.created_at = datetime(2026, 5, 27)
+
+        text = _build_goal_detail_text(goal, [deposit])
+        assert "Отпуск" in text
+        assert "Кирилл" in text
+
+    def test_detail_no_deposits(self):
+        goal = MagicMock()
+        goal.name = "Тест"
+        goal.current_amount = Decimal("0")
+        goal.target_amount = Decimal("100")
+        goal.deadline = None
+        goal.is_active = True
+        goal.created_by = MagicMock()
+        goal.created_by.name = "Test"
+        goal.family = MagicMock()
+        goal.family.name = "Family"
+        goal.created_at = datetime(2026, 1, 1)
+
+        text = _build_goal_detail_text(goal, [])
+        assert "Тест" in text
+        assert "Последние взносы" not in text
+
+
+class TestGoalsKeyboards:
+    def test_list_keyboard_with_goals(self):
+        goal1 = MagicMock()
+        goal1.id = 1
+        goal1.name = "G1"
+        goal1.is_active = True
+        goal2 = MagicMock()
+        goal2.id = 2
+        goal2.name = "G2"
+        goal2.is_active = True
+
+        keyboard = _build_goals_list_keyboard([goal1, goal2], family_id=5)
+        callbacks = [
+            btn.callback_data
+            for row in keyboard.inline_keyboard
+            for btn in row
+        ]
+        assert "goal_1" in callbacks
+        assert "goal_2" in callbacks
+        assert "create_goal_5" in callbacks
+
+    def test_detail_keyboard_active_goal(self):
+        goal = MagicMock()
+        goal.id = 42
+        goal.is_active = True
+
+        keyboard = _build_goal_detail_keyboard(goal)
+        callbacks = [
+            btn.callback_data
+            for row in keyboard.inline_keyboard
+            for btn in row
+        ]
+        assert "deposit_42" in callbacks
+        assert "goal_share_42" in callbacks
+        assert "edit_goal_42" in callbacks
+        assert "goal_delete_42" in callbacks
+        assert "goals_list" in callbacks
+
+    def test_detail_keyboard_completed_goal(self):
+        goal = MagicMock()
+        goal.id = 42
+        goal.is_active = False
+
+        keyboard = _build_goal_detail_keyboard(goal)
+        callbacks = [
+            btn.callback_data
+            for row in keyboard.inline_keyboard
+            for btn in row
+        ]
+        assert "deposit_42" not in callbacks
+        assert "edit_goal_42" not in callbacks
+        assert "goal_delete_42" in callbacks
+        assert "goal_share_42" in callbacks
+
+
+class TestGoalsShareCard:
+    def test_share_card_format(self):
+        from bot.utils.constants import MSG_GOAL_SHARE_CARD
+
+        card = MSG_GOAL_SHARE_CARD.format(
+            name="Отпуск",
+            current="5 000 ₽",
+            target="10 000 ₽",
+            pct=50,
+            bar="█" * 10 + "░" * 10,
+            deadline_line="📅 до 31.12.2026\n",
+        )
+        assert "Отпуск" in card
+        assert "50%" in card
+        assert "31.12.2026" in card
+        assert "Семейный бюджет" in card
