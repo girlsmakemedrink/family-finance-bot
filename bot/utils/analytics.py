@@ -36,6 +36,8 @@ EVENT_GOAL_COMPLETED = "goal_completed"
 EVENT_BUDGET_CREATED = "budget_created"
 EVENT_BUDGET_80_TRIGGERED = "budget_80_triggered"
 EVENT_BUDGET_100_TRIGGERED = "budget_100_triggered"
+EVENT_RECURRING_CREATED = "recurring_created"
+EVENT_RECURRING_EXECUTED = "recurring_executed"
 
 
 async def track_event(
