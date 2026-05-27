@@ -30,6 +30,9 @@ EVENT_PREMIUM_HIT = "premium_limit_hit"
 EVENT_PREMIUM_BUY = "premium_buy"
 EVENT_TEXT_EXPENSE = "text_expense"
 EVENT_SCAN_RECEIPT = "scan_receipt"
+EVENT_GOAL_CREATED = "goal_created"
+EVENT_GOAL_DEPOSIT = "goal_deposit"
+EVENT_GOAL_COMPLETED = "goal_completed"
 
 
 async def track_event(

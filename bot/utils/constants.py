@@ -397,3 +397,43 @@ MSG_INLINE_NO_PARSE = "Введи сумму, например: 500 кофе"
 MSG_INLINE_NOT_REGISTERED = (
     "Ты не зарегистрирован. Открой бота и нажми /start"
 )
+
+# ============================================================================
+# Savings Goals
+# ============================================================================
+
+MAX_GOALS_PER_FAMILY = 10
+MAX_GOAL_NAME_LENGTH = 100
+
+MSG_GOALS_TITLE = "🎯 <b>Цели накоплений</b>"
+MSG_GOALS_EMPTY = "У тебя пока нет целей накоплений.\nСоздай первую! 🎯"
+MSG_GOALS_NO_FAMILY = "Для целей нужна семья. Создай или присоединись к семье."
+MSG_GOAL_CREATED = "✅ Цель «{name}» создана!\n🎯 {target} — вперёд к мечте!"
+MSG_GOAL_DEPOSIT_SAVED = "✅ Внесено {amount} на цель «{name}»"
+MSG_GOAL_COMPLETED = (
+    "🎉 <b>Цель достигнута!</b>\n\n"
+    "🎯 {name} — {amount}\n"
+    "{bar}\n\n"
+    "Поздравляем! 🥳 Цель «{name}» выполнена!"
+)
+MSG_GOAL_DELETED = "🗑 Цель «{name}» удалена."
+MSG_GOAL_CONFIRM_DELETE = "Удалить цель «{name}»?\nВсе взносы тоже будут удалены."
+MSG_GOAL_ENTER_NAME = "Введи название цели (например, «Отпуск»):"
+MSG_GOAL_ENTER_AMOUNT = "Какая сумма нужна?"
+MSG_GOAL_ENTER_DEADLINE = (
+    "Установить дедлайн? Введи дату (ДД.ММ.ГГГГ) или нажми «Пропустить»."
+)
+MSG_GOAL_ENTER_DEPOSIT = "Сколько внести на цель «{name}»?"
+MSG_GOAL_LIMIT_REACHED = "Максимум {limit} активных целей на семью."
+MSG_GOAL_SELECT_FAMILY = "Выбери семью для целей:"
+MSG_GOAL_EDIT_CHOOSE = "Что изменить в цели «{name}»?"
+MSG_GOAL_NAME_TOO_LONG = "❌ Название слишком длинное. Максимум {max} символов."
+MSG_GOAL_INVALID_DATE = "❌ Неверный формат даты. Введи дату в формате ДД.ММ.ГГГГ."
+MSG_GOAL_DATE_IN_PAST = "❌ Дедлайн не может быть в прошлом."
+MSG_GOAL_SHARE_CARD = (
+    "🎯 Цель: {name}\n"
+    "💰 {current} / {target} ({pct}%)\n"
+    "{bar}\n"
+    "{deadline_line}"
+    "\n— Семейный бюджет 🏠"
+)

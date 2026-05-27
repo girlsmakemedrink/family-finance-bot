@@ -337,3 +337,29 @@ def format_family_summary(summary_data: dict) -> str:
             lines.append(format_category_summary(cat_name, cat_icon, amount))
 
     return "\n".join(lines)
+
+
+def format_progress_bar(current: Decimal, target: Decimal, width: int = 20) -> str:
+    """Format a progress bar for savings goals.
+
+    Args:
+        current: Current amount saved
+        target: Target amount to save
+        width: Width of the progress bar (default: 20 characters)
+
+    Returns:
+        Formatted progress bar string (filled █ and empty ░ characters)
+
+    Examples:
+        >>> format_progress_bar(Decimal("50"), Decimal("100"))
+        '██████████░░░░░░░░░░'
+        >>> format_progress_bar(Decimal("0"), Decimal("100"))
+        '░░░░░░░░░░░░░░░░░░░░'
+        >>> format_progress_bar(Decimal("150"), Decimal("100"))
+        '████████████████████'
+    """
+    if target <= 0:
+        return "░" * width
+    pct = min(float(current / target), 1.0)
+    filled = round(pct * width)
+    return "█" * filled + "░" * (width - filled)
