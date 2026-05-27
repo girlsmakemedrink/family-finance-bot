@@ -94,8 +94,8 @@
       Status: done | Completed: 2026-05-27
       Target impact: Consistent brand voice
 
-- [ ] [LOW] [QA] [KPI: UX] Add tests for text expense parsing edge cases (fuzzy matching, multi-word descriptions)
-      Status: not started
+- [x] [LOW] [QA] [KPI: UX] Add tests for text expense parsing edge cases (fuzzy matching, multi-word descriptions)
+      Status: done | Completed: 2026-05-27
       Target impact: Reduce incorrect categorization
 
 ### Month 1–2

@@ -103,7 +103,74 @@ class TestParseTransactionText:
         assert result.description == "кофе"
 
 
+class TestParseEdgeCases:
+    """Edge cases for amount/description extraction."""
+
+    def test_amount_in_middle_of_text(self):
+        result = parse_transaction_text("такси 350 до аэропорта")
+        assert result.amount == Decimal("350")
+        assert result.description == "такси до аэропорта"
+
+    def test_description_with_number_in_name(self):
+        result = parse_transaction_text("100000 iPhone 15 Pro")
+        assert result.amount == Decimal("100000")
+        assert "15" in result.description
+
+    def test_amount_with_dot_suffix_р(self):
+        result = parse_transaction_text("500р. кофе")
+        assert result.amount == Decimal("500")
+        assert result.description == "кофе"
+
+    def test_emoji_in_description(self):
+        result = parse_transaction_text("500 🍕 пицца")
+        assert result.amount == Decimal("500")
+        assert "пицца" in result.description
+
+    def test_multiple_spaces_collapsed(self):
+        result = parse_transaction_text("500   кофе   с   молоком")
+        assert result.amount == Decimal("500")
+        assert result.description == "кофе с молоком"
+
+    def test_boundary_max_amount(self):
+        result = parse_transaction_text("999999999.99 тест")
+        assert result.amount == Decimal("999999999.99")
+
+    def test_just_over_max_amount_returns_none(self):
+        assert parse_transaction_text("1000000000 тест") is None
+
+    def test_very_small_amount(self):
+        result = parse_transaction_text("0.01 мелочь")
+        assert result.amount == Decimal("0.01")
+
+    def test_income_plus_no_space(self):
+        result = parse_transaction_text("+5000зп")
+        assert result.amount == Decimal("5000")
+        assert result.is_income is True
+
+    def test_just_plus_returns_none(self):
+        assert parse_transaction_text("+") is None
+
+    def test_tab_and_newline_treated_as_space(self):
+        result = parse_transaction_text("500\tкофе")
+        assert result.amount == Decimal("500")
+
+    def test_comma_decimal_with_currency(self):
+        result = parse_transaction_text("1500,50₽ продукты")
+        assert result.amount == Decimal("1500.50")
+
+    def test_three_digit_thousands_with_decimal(self):
+        result = parse_transaction_text("1 500,50 аренда")
+        assert result.amount == Decimal("1500.50")
+
+    def test_cyrillic_р_as_currency(self):
+        result = parse_transaction_text("250р метро")
+        assert result.amount == Decimal("250")
+
+
 class TestMatchCategory:
+    from bot.utils.text_parser import match_category_by_keywords
+    from bot.utils.constants import CATEGORY_KEYWORDS, INCOME_CATEGORY_KEYWORDS
+
     def test_match_food_category(self):
         from bot.utils.text_parser import match_category_by_keywords
         from bot.utils.constants import CATEGORY_KEYWORDS
@@ -145,3 +212,72 @@ class TestMatchCategory:
 
         result = match_category_by_keywords("зарплата за май", INCOME_CATEGORY_KEYWORDS)
         assert result == "Зарплата"
+
+    def test_multiword_keyword_match(self):
+        from bot.utils.text_parser import match_category_by_keywords
+        from bot.utils.constants import CATEGORY_KEYWORDS
+
+        result = match_category_by_keywords("яндекс го до дома", CATEGORY_KEYWORDS)
+        assert result == "Транспорт"
+
+    def test_keyword_as_substring_matches(self):
+        from bot.utils.text_parser import match_category_by_keywords
+        from bot.utils.constants import CATEGORY_KEYWORDS
+
+        result = match_category_by_keywords("кофеварка новая", CATEGORY_KEYWORDS)
+        assert result == "Продукты"
+
+    def test_first_matching_category_wins(self):
+        from bot.utils.text_parser import match_category_by_keywords
+        from bot.utils.constants import CATEGORY_KEYWORDS
+
+        result = match_category_by_keywords("кофе в баре", CATEGORY_KEYWORDS)
+        assert result == "Продукты"
+
+    def test_empty_description_returns_none(self):
+        from bot.utils.text_parser import match_category_by_keywords
+        from bot.utils.constants import CATEGORY_KEYWORDS
+
+        assert match_category_by_keywords("", CATEGORY_KEYWORDS) is None
+
+    def test_match_entertainment_category(self):
+        from bot.utils.text_parser import match_category_by_keywords
+        from bot.utils.constants import CATEGORY_KEYWORDS
+
+        result = match_category_by_keywords("билет в кино", CATEGORY_KEYWORDS)
+        assert result == "Развлечения"
+
+    def test_match_clothing_category(self):
+        from bot.utils.text_parser import match_category_by_keywords
+        from bot.utils.constants import CATEGORY_KEYWORDS
+
+        result = match_category_by_keywords("новые кроссовки", CATEGORY_KEYWORDS)
+        assert result == "Одежда"
+
+    def test_income_cashback_keyword(self):
+        from bot.utils.text_parser import match_category_by_keywords
+        from bot.utils.constants import INCOME_CATEGORY_KEYWORDS
+
+        result = match_category_by_keywords("кэшбэк за покупки", INCOME_CATEGORY_KEYWORDS)
+        assert result == "Кэшбэк"
+
+    def test_income_bonus_keyword(self):
+        from bot.utils.text_parser import match_category_by_keywords
+        from bot.utils.constants import INCOME_CATEGORY_KEYWORDS
+
+        result = match_category_by_keywords("годовая премия", INCOME_CATEGORY_KEYWORDS)
+        assert result == "Премия"
+
+    def test_keyword_with_yo_letter(self):
+        from bot.utils.text_parser import match_category_by_keywords
+        from bot.utils.constants import CATEGORY_KEYWORDS
+
+        result = match_category_by_keywords("пятёрочка", CATEGORY_KEYWORDS)
+        assert result == "Продукты"
+
+    def test_keyword_without_yo_letter(self):
+        from bot.utils.text_parser import match_category_by_keywords
+        from bot.utils.constants import CATEGORY_KEYWORDS
+
+        result = match_category_by_keywords("пятерочка", CATEGORY_KEYWORDS)
+        assert result == "Продукты"
