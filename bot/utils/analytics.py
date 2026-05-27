@@ -38,6 +38,8 @@ EVENT_BUDGET_80_TRIGGERED = "budget_80_triggered"
 EVENT_BUDGET_100_TRIGGERED = "budget_100_triggered"
 EVENT_RECURRING_CREATED = "recurring_created"
 EVENT_RECURRING_EXECUTED = "recurring_executed"
+EVENT_FEEDBACK_POSITIVE = "feedback_positive"
+EVENT_FEEDBACK_NEGATIVE = "feedback_negative"
 
 
 async def track_event(

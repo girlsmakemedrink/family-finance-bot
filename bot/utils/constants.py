@@ -556,3 +556,36 @@ MSG_RECURRING_SELECT_FAMILY = "Выбери семью для автоплате
 MSG_RECURRING_EDIT_CHOOSE = "Что изменить в «{description}»?"
 MSG_RECURRING_UPDATED = "✅ Автоплатёж обновлён."
 MSG_RECURRING_INVALID_DAY = "❌ Введи число от 1 до 28."
+
+# ============================================================================
+# Feedback
+# ============================================================================
+
+FEEDBACK_TRIGGER_10TH_EXPENSE = "10th_expense"
+FEEDBACK_TRIGGER_GOAL_COMPLETED = "goal_completed"
+FEEDBACK_TRIGGER_BUDGET_ALERT = "budget_alert"
+FEEDBACK_TRIGGER_FIRST_SCAN = "first_scan"
+
+FEEDBACK_COMPLAINT_SLOW = "slow"
+FEEDBACK_COMPLAINT_CONFUSING = "confusing"
+FEEDBACK_COMPLAINT_WRONG = "wrong"
+FEEDBACK_COMPLAINT_OTHER = "other"
+
+FEEDBACK_COMPLAINT_LABELS = {
+    FEEDBACK_COMPLAINT_SLOW: "🐌 Медленно",
+    FEEDBACK_COMPLAINT_CONFUSING: "😕 Непонятно",
+    FEEDBACK_COMPLAINT_WRONG: "❌ Ошибка",
+    FEEDBACK_COMPLAINT_OTHER: "💬 Другое",
+}
+
+MSG_FEEDBACK_THANKS_POSITIVE = "Спасибо! 😊"
+MSG_FEEDBACK_POSITIVE_ASK_COMMENT = "Спасибо! 😊 Что мы могли бы улучшить, добавить или изменить?"
+MSG_FEEDBACK_SELECT_COMPLAINT = "Что именно не понравилось?"
+MSG_FEEDBACK_WANT_COMMENT = "Спасибо за отзыв! Хочешь написать подробнее?"
+MSG_FEEDBACK_ASK_COMMENT = "Напиши, что можно улучшить, добавить или изменить:"
+MSG_FEEDBACK_THANKS_NEGATIVE = "Спасибо за отзыв! Мы учтём это."
+MSG_FEEDBACK_COMMENT_SAVED = "Спасибо! Мы обязательно это рассмотрим. 🙏"
+MSG_FEEDBACK_WRITE_BUTTON = "✏️ Написать"
+MSG_FEEDBACK_NO_THANKS = "Нет, спасибо"
+MSG_FEEDBACK_10TH_EXPENSE = "\n\n💬 Тебе нравится бот? Оцени!"
+MSG_FEEDBACK_BUDGET_ALERT = "💬 Полезно ли оповещение о лимите? Оцени!"
