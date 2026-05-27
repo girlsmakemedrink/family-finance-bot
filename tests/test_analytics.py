@@ -7,7 +7,10 @@ from sqlalchemy import select
 
 from bot.database.models import AnalyticsEvent
 from bot.utils.analytics import (
+    EVENT_EXPENSE_ADDED,
+    EVENT_FAMILY_JOINED,
     EVENT_FIRST_EXPENSE,
+    EVENT_INCOME_ADDED,
     EVENT_INLINE_EXPENSE,
     EVENT_REFERRAL_JOIN,
     EVENT_START,
@@ -81,3 +84,59 @@ async def test_get_active_users_count(test_session):
 
     count = await get_active_users_count(test_session, days=7)
     assert count == 2
+
+
+async def test_track_expense_added_event(test_session):
+    """EVENT_EXPENSE_ADDED records amount and family_id."""
+    await track_event(
+        test_session,
+        user_id=1,
+        event_type=EVENT_EXPENSE_ADDED,
+        metadata={"amount": "500.00", "family_id": 10},
+    )
+    await test_session.flush()
+
+    result = await test_session.execute(
+        select(AnalyticsEvent).where(AnalyticsEvent.event_type == EVENT_EXPENSE_ADDED)
+    )
+    event = result.scalar_one()
+    data = json.loads(event.metadata_json)
+    assert data["amount"] == "500.00"
+    assert data["family_id"] == 10
+
+
+async def test_track_income_added_event(test_session):
+    """EVENT_INCOME_ADDED records amount and family_id."""
+    await track_event(
+        test_session,
+        user_id=1,
+        event_type=EVENT_INCOME_ADDED,
+        metadata={"amount": "1000.00", "family_id": 5},
+    )
+    await test_session.flush()
+
+    result = await test_session.execute(
+        select(AnalyticsEvent).where(AnalyticsEvent.event_type == EVENT_INCOME_ADDED)
+    )
+    event = result.scalar_one()
+    data = json.loads(event.metadata_json)
+    assert data["amount"] == "1000.00"
+
+
+async def test_track_family_joined_event(test_session):
+    """EVENT_FAMILY_JOINED records family_id and join source."""
+    await track_event(
+        test_session,
+        user_id=1,
+        event_type=EVENT_FAMILY_JOINED,
+        metadata={"family_id": 3, "via": "deep_link"},
+    )
+    await test_session.flush()
+
+    result = await test_session.execute(
+        select(AnalyticsEvent).where(AnalyticsEvent.event_type == EVENT_FAMILY_JOINED)
+    )
+    event = result.scalar_one()
+    data = json.loads(event.metadata_json)
+    assert data["family_id"] == 3
+    assert data["via"] == "deep_link"

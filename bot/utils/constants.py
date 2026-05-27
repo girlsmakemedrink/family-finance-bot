@@ -326,6 +326,9 @@ MSG_DEEP_LINK_JOINED = (
 )
 MSG_DEEP_LINK_ALREADY_MEMBER = "ℹ️ Вы уже состоите в семье <b>{family_name}</b>."
 MSG_DEEP_LINK_INVALID = "❌ Ссылка приглашения недействительна или устарела."
+MSG_FAMILY_MEMBER_JOINED_NOTIFICATION = (
+    "👋 <b>{member_name}</b> присоединился к семье <b>{family_name}</b>!"
+)
 
 # Referral system
 REFERRAL_BONUS_TRANSACTIONS = 20

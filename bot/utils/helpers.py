@@ -494,6 +494,31 @@ async def notify_income_to_family(bot, income, family_members) -> None:
         logger.error(f"Error in notify_income_to_family: {e}")
 
 
+async def notify_member_joined_family(bot, member_name: str, family, family_members) -> None:
+    """Notify existing family members that a new member joined via deep link."""
+    from bot.utils.constants import MSG_FAMILY_MEMBER_JOINED_NOTIFICATION
+
+    message = MSG_FAMILY_MEMBER_JOINED_NOTIFICATION.format(
+        member_name=safe_html(member_name),
+        family_name=safe_html(family.name),
+    )
+
+    try:
+        for user, _fm in family_members:
+            if user.name == member_name:
+                continue
+            try:
+                await bot.send_message(
+                    chat_id=user.telegram_id,
+                    text=message,
+                    parse_mode=HTML_PARSE_MODE,
+                )
+            except Exception as e:
+                logger.warning(f"Failed to send join notification to user {user.id}: {e}")
+    except Exception as e:
+        logger.error(f"Error in notify_member_joined_family: {e}")
+
+
 def _build_operation_notification_message(
     *,
     title: str,

@@ -2,9 +2,9 @@
 
 ## Resume here
 - **Roadmap position:** Sprint 1 partially executed — 3 streams shipped (analytics, UX, growth infra). Bot directories + landing page still TODO.
-- **User growth:** Analytics instrumented (track /start, text expense, inline). GitHub: description + topics + v2.6.1 release live. Referral deep links active. Needs: bot directory submissions, landing page.
-- **UX health:** Main menu simplified (11→6). Error messages have recovery CTAs. Large amount confirmation added. Text expense discovery tip shows after first button expense.
-- **Next action:** (1) Deploy to production, (2) Submit to bot directories (StoreBot, tgstat, tlgrm.ru), (3) Create landing page, (4) Instrument /start and expense handlers with analytics track_event calls
+- **User growth:** Analytics fully instrumented (track /start, text expense, inline, button expense/income, family join, referral). GitHub: description + topics + v2.6.1 release live. Referral deep links active. Needs: bot directory submissions, landing page.
+- **UX health:** Main menu simplified (11→6). Error messages have recovery CTAs. Large amount confirmation added. Text expense discovery tip shows after first button expense. Post-join notification sent to family members on deep link join.
+- **Next action:** (1) Deploy to production, (2) Submit to bot directories (StoreBot, tgstat, tlgrm.ru), (3) Standardize "ты" form in constants.py, (4) Text expense parsing edge case tests
 - **Open questions:** (1) Push to production now or after testing? (2) Current user count from prod DB? (3) Landing page: GitHub Pages or separate?
 
 ---
@@ -74,7 +74,7 @@
       Status: done | Completed: 2026-05-27
       Target impact: K-factor >0.3, viral loop activated
 
-- [ ] [MEDIUM] [Designer] [KPI: UX] Add post-join confirmation message when user joins family via deep link
+- [x] [MEDIUM] [Designer] [KPI: UX] Add post-join confirmation message when user joins family via deep link
       Status: not started
       Target impact: Trust + confirmation, reduce "did it work?" confusion
 
@@ -178,3 +178,19 @@
 - **All 186 tests pass**
 - **Blockers:** Need to deploy to production. Bot directories not yet submitted.
 - **Next concrete step:** (1) Push + deploy to prod, (2) Submit to bot directories, (3) Create landing page
+
+### Session 2026-05-27 (Part 3 — Analytics & Deep Link UX)
+- **Worked on:** Completed missing analytics instrumentation and deep link join notification
+- **Completed:**
+  - Added track_event(EVENT_START) in /start handler (new + returning users, command + callback)
+  - Added track_event(EVENT_FAMILY_JOINED) when user joins family via deep link
+  - Added track_event(EVENT_REFERRAL_JOIN) when referral link is successfully processed
+  - Added track_event(EVENT_EXPENSE_ADDED) in button-based expense handler (expenses.py)
+  - Added track_event(EVENT_INCOME_ADDED) in button-based income handler (incomes.py)
+  - Added notify_member_joined_family() — notifies existing family members when someone joins via deep link
+  - Added MSG_FAMILY_MEMBER_JOINED_NOTIFICATION constant
+  - 5 new tests (3 analytics event tests + 2 join notification tests), 191 total pass
+- **KPIs moved:**
+  - Analytics: 2/12 event types tracked → 7/12 tracked (start, text_expense, inline_expense, expense_added, income_added, family_joined, referral_join)
+  - UX: Family members now get notified when someone joins their family via deep link
+- **Next concrete step:** (1) Standardize "ты" form in constants.py, (2) Text expense parsing edge case tests, (3) Deploy

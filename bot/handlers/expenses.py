@@ -19,6 +19,7 @@ from telegram.ext import (
 )
 
 from bot.database import CategoryTypeEnum, crud, get_db
+from bot.utils.analytics import track_event, EVENT_EXPENSE_ADDED
 from bot.utils.constants import (
     AMOUNT_CONFIRM_THRESHOLD,
     ERROR_USER_NOT_REGISTERED,
@@ -474,6 +475,12 @@ async def create_expense_and_load_related_data(
         family_members = await crud.get_family_members(session, expense_data.family_id)
 
         await notify_expense_to_family(context.bot, expense, family_members)
+        await track_event(
+            session,
+            user_id=user_id,
+            event_type=EVENT_EXPENSE_ADDED,
+            metadata={"amount": str(expense_data.amount), "family_id": expense_data.family_id},
+        )
         return expense, user, category
 
     return await handle_db_operation(create_expense_operation, "Error creating expense")

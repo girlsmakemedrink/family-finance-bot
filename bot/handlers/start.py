@@ -10,6 +10,12 @@ from telegram.error import BadRequest
 from telegram.ext import CallbackQueryHandler, CommandHandler, ContextTypes
 
 from bot.database import crud, get_db
+from bot.utils.analytics import (
+    track_event,
+    EVENT_START,
+    EVENT_FAMILY_JOINED,
+    EVENT_REFERRAL_JOIN,
+)
 from bot.utils.constants import (
     AUTO_FAMILY_NAME,
     HTML_PARSE_MODE,
@@ -22,6 +28,7 @@ from bot.utils.constants import (
     WELCOME_NEW_USER_WITH_FAMILY,
     WELCOME_RETURNING_USER,
 )
+from bot.utils.helpers import notify_member_joined_family
 from bot.utils.keyboards import get_main_menu_keyboard
 from bot.utils.message_utils import UserDataExtractor, format_families_list
 from bot.utils.navigation import NavigationManager
@@ -299,6 +306,14 @@ async def _process_start_command(
         # Save user data to context
         _save_user_to_context(context, user.id, telegram_id)
 
+        # Track /start event
+        await track_event(
+            session,
+            user_id=user.id,
+            event_type=EVENT_START,
+            metadata={"is_new": is_new_user, "source": "callback" if is_callback else "command"},
+        )
+
         # Handle deep link join
         deep_link_message = None
         if (
@@ -318,6 +333,16 @@ async def _process_start_command(
                     deep_link_message = MSG_DEEP_LINK_ALREADY_MEMBER.format(family_name=family.name)
                 else:
                     deep_link_message = MSG_DEEP_LINK_JOINED.format(family_name=family.name)
+                    await track_event(
+                        session,
+                        user_id=user.id,
+                        event_type=EVENT_FAMILY_JOINED,
+                        metadata={"family_id": family.id, "via": "deep_link"},
+                    )
+                    family_members = await crud.get_family_members(session, family.id)
+                    await notify_member_joined_family(
+                        context.bot, user.name, family, family_members
+                    )
 
         # Handle referral deep link
         if (
@@ -331,6 +356,12 @@ async def _process_start_command(
             referrer_id_str = context.args[0][4:]
             referral_message = await _handle_referral_link(session, user, referrer_id_str)
             if referral_message:
+                await track_event(
+                    session,
+                    user_id=user.id,
+                    event_type=EVENT_REFERRAL_JOIN,
+                    metadata={"referrer_id": referrer_id_str},
+                )
                 if deep_link_message:
                     deep_link_message += "\n\n" + referral_message
                 else:

@@ -18,6 +18,7 @@ from telegram.ext import (
 )
 
 from bot.database import CategoryTypeEnum, crud
+from bot.utils.analytics import track_event, EVENT_INCOME_ADDED
 from bot.utils.constants import (
     ERROR_USER_NOT_REGISTERED,
     HTML_PARSE_MODE,
@@ -681,6 +682,13 @@ async def _save_income(
         user = await crud.get_user_by_id(session, user_id)
         category = await crud.get_category_by_id(session, income_data.category_id)
         family_members = await crud.get_family_members(session, income_data.family_id)
+
+        await track_event(
+            session,
+            user_id=user_id,
+            event_type=EVENT_INCOME_ADDED,
+            metadata={"amount": str(income_data.amount), "family_id": income_data.family_id},
+        )
 
         return income, user, category, family_members
 
