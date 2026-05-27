@@ -31,6 +31,7 @@ NAVIGATION_ROUTES: Dict[str, tuple[str, str]] = {
     "family_settings": ("bot.handlers.family_settings", "family_settings_command"),
     "scan_receipt": ("bot.handlers.screenshot", "scan_start"),
     "goals": ("bot.handlers.goals", "goals_list_callback"),
+    "budgets": ("bot.handlers.budgets", "budgets_list_callback"),
 }
 
 

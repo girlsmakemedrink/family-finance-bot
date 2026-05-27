@@ -126,6 +126,7 @@ def get_more_menu_keyboard() -> InlineKeyboardMarkup:
     """Get secondary menu with less-frequent actions."""
     buttons = [
         [("🏷️ Категории", "categories"), ("🎯 Цели", "goals_list")],
+        [("📊 Лимиты", "budgets_list")],
         [("👨‍👩‍👧‍👦 Мои семьи", "my_families"), ("📤 Пригласить", "share_invite")],
         [("🔗 Присоединиться", "join_family")],
         [("⚙️ Настройки", "settings"), ("❓ Помощь", "help")],

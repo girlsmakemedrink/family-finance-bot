@@ -146,6 +146,16 @@ class FamilyFinanceBot:
             goals_family_select_handler,
             goals_list_handler,
         )
+        from bot.handlers.budgets import (
+            budget_confirm_delete_handler,
+            budget_delete_handler,
+            budget_detail_handler,
+            budgets_command_handler,
+            budgets_family_select_handler,
+            budgets_list_handler,
+            create_budget_handler,
+            edit_budget_handler,
+        )
         from bot.handlers.settings import (
             currency_selection_handler,
             daily_summary_time_handler_setting,
@@ -224,6 +234,7 @@ class FamilyFinanceBot:
             categories_handler,
             recent_operations_command_handler,
             goals_command_handler,
+            budgets_command_handler,
         )
 
         # Register conversation handlers (must be before callback handlers)
@@ -245,6 +256,8 @@ class FamilyFinanceBot:
             create_goal_handler,
             deposit_handler,
             edit_goal_handler,
+            create_budget_handler,
+            edit_budget_handler,
         )
 
         # Register family command handlers
@@ -342,6 +355,13 @@ class FamilyFinanceBot:
         app.add_handler(goal_delete_handler)
         app.add_handler(goal_confirm_delete_handler)
 
+        # Register budget limits callback handlers
+        app.add_handler(budgets_list_handler)
+        app.add_handler(budgets_family_select_handler)
+        app.add_handler(budget_detail_handler)
+        app.add_handler(budget_delete_handler)
+        app.add_handler(budget_confirm_delete_handler)
+
         # Register start callback handler
         app.add_handler(start_callback_handler)
 
@@ -389,6 +409,7 @@ class FamilyFinanceBot:
                 [
                     BotCommand("start", "Главное меню"),
                     BotCommand("goals", "Цели накоплений"),
+                    BotCommand("budgets", "Лимиты расходов"),
                     BotCommand("help", "Помощь и инструкции"),
                     BotCommand("settings", "Настройки"),
                     BotCommand("about", "О боте"),
