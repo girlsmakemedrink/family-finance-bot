@@ -5,7 +5,7 @@ on database models.
 """
 
 import logging
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Dict, List, Optional, Tuple
 
@@ -23,6 +23,7 @@ from .models import (
     Family,
     FamilyMember,
     Income,
+    RecurringTransaction,
     SavingsDeposit,
     SavingsGoal,
     User,
@@ -3834,6 +3835,7 @@ async def count_active_goals(
     family_id: int,
 ) -> int:
     from sqlalchemy import func
+
     try:
         result = await session.execute(
             select(func.count(SavingsGoal.id)).where(
@@ -3875,7 +3877,9 @@ async def get_family_budget_limits(
 ) -> List[BudgetLimit]:
     stmt = (
         select(BudgetLimit)
-        .options(selectinload(BudgetLimit.category), selectinload(BudgetLimit.created_by))
+        .options(
+            selectinload(BudgetLimit.category), selectinload(BudgetLimit.created_by)
+        )
         .where(BudgetLimit.family_id == family_id)
     )
     if active_only:
@@ -3942,10 +3946,9 @@ async def delete_budget_limit(session: AsyncSession, limit_id: int) -> bool:
     return True
 
 
-async def count_family_budget_limits(
-    session: AsyncSession, family_id: int
-) -> int:
+async def count_family_budget_limits(session: AsyncSession, family_id: int) -> int:
     from sqlalchemy import func
+
     stmt = (
         select(func.count())
         .select_from(BudgetLimit)
@@ -3959,15 +3962,13 @@ async def get_category_month_total(
     session: AsyncSession, family_id: int, category_id: int
 ) -> Decimal:
     from sqlalchemy import func
+
     now = datetime.utcnow()
     first_of_month = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-    stmt = (
-        select(func.coalesce(func.sum(Expense.amount), 0))
-        .where(
-            Expense.family_id == family_id,
-            Expense.category_id == category_id,
-            Expense.date >= first_of_month,
-        )
+    stmt = select(func.coalesce(func.sum(Expense.amount), 0)).where(
+        Expense.family_id == family_id,
+        Expense.category_id == category_id,
+        Expense.date >= first_of_month,
     )
     result = await session.execute(stmt)
     return Decimal(str(result.scalar_one()))
@@ -3977,6 +3978,7 @@ async def has_budget_notification_been_sent(
     session: AsyncSession, budget_limit_id: int, year_month: str, threshold_pct: int
 ) -> bool:
     from sqlalchemy import func
+
     stmt = (
         select(func.count())
         .select_from(BudgetNotification)
@@ -4008,3 +4010,213 @@ async def record_budget_notification(
     session.add(notification)
     await session.flush()
     return notification
+
+
+# ============================================================================
+# Recurring Transaction CRUD operations
+# ============================================================================
+
+
+def _compute_next_run_date(day_of_month: int) -> date:
+    today = date.today()
+    try:
+        candidate = today.replace(day=day_of_month)
+    except ValueError:
+        candidate = today.replace(day=28)
+    if candidate <= today:
+        month = today.month + 1
+        year = today.year
+        if month > 12:
+            month = 1
+            year += 1
+        candidate = date(year, month, day_of_month)
+    return candidate
+
+
+def _advance_next_run_date(current: date, day_of_month: int) -> date:
+    month = current.month + 1
+    year = current.year
+    if month > 12:
+        month = 1
+        year += 1
+    return date(year, month, day_of_month)
+
+
+async def create_recurring_transaction(
+    session: AsyncSession,
+    family_id: int,
+    user_id: int,
+    category_id: int,
+    transaction_type,
+    amount: Decimal,
+    description,
+    day_of_month: int,
+):
+    try:
+        rt = RecurringTransaction(
+            family_id=family_id,
+            created_by_user_id=user_id,
+            category_id=category_id,
+            transaction_type=transaction_type,
+            amount=Decimal(str(amount)),
+            description=description,
+            day_of_month=day_of_month,
+            next_run_date=_compute_next_run_date(day_of_month),
+        )
+        session.add(rt)
+        await session.flush()
+        logger.info(f"Created recurring transaction id={rt.id}")
+        return rt
+    except Exception as e:
+        logger.error(f"Error creating recurring transaction: {e}")
+        raise
+
+
+async def get_recurring_transactions(
+    session: AsyncSession, family_id: int
+):
+    try:
+        result = await session.execute(
+            select(RecurringTransaction)
+            .options(
+                selectinload(RecurringTransaction.category),
+                selectinload(RecurringTransaction.created_by),
+            )
+            .where(RecurringTransaction.family_id == family_id)
+            .order_by(RecurringTransaction.day_of_month)
+        )
+        return list(result.scalars().all())
+    except Exception as e:
+        logger.error(f"Error getting recurring transactions: {e}")
+        raise
+
+
+async def get_recurring_transaction(
+    session: AsyncSession, recurring_id: int
+):
+    try:
+        result = await session.execute(
+            select(RecurringTransaction)
+            .options(
+                selectinload(RecurringTransaction.category),
+                selectinload(RecurringTransaction.created_by),
+                selectinload(RecurringTransaction.family),
+            )
+            .where(RecurringTransaction.id == recurring_id)
+        )
+        return result.scalar_one_or_none()
+    except Exception as e:
+        logger.error(
+            f"Error getting recurring transaction {recurring_id}: {e}"
+        )
+        raise
+
+
+async def update_recurring_transaction(
+    session: AsyncSession, recurring_id: int, **kwargs
+):
+    try:
+        rt = await get_recurring_transaction(session, recurring_id)
+        if not rt:
+            return None
+        allowed = {"amount", "description", "category_id", "day_of_month"}
+        for key, value in kwargs.items():
+            if key in allowed:
+                setattr(rt, key, value)
+        if "day_of_month" in kwargs:
+            rt.next_run_date = _compute_next_run_date(
+                kwargs["day_of_month"]
+            )
+        await session.flush()
+        logger.info(
+            f"Updated recurring transaction {recurring_id}: {kwargs}"
+        )
+        return rt
+    except Exception as e:
+        logger.error(
+            f"Error updating recurring transaction {recurring_id}: {e}"
+        )
+        raise
+
+
+async def delete_recurring_transaction(
+    session: AsyncSession, recurring_id: int
+):
+    try:
+        rt = await get_recurring_transaction(session, recurring_id)
+        if not rt:
+            return False
+        await session.delete(rt)
+        await session.flush()
+        logger.info(f"Deleted recurring transaction {recurring_id}")
+        return True
+    except Exception as e:
+        logger.error(
+            f"Error deleting recurring transaction {recurring_id}: {e}"
+        )
+        raise
+
+
+async def toggle_recurring_transaction(
+    session: AsyncSession, recurring_id: int
+):
+    try:
+        rt = await get_recurring_transaction(session, recurring_id)
+        if not rt:
+            return None
+        rt.is_active = not rt.is_active
+        if rt.is_active:
+            rt.next_run_date = _compute_next_run_date(rt.day_of_month)
+        await session.flush()
+        logger.info(
+            f"Toggled recurring transaction {recurring_id}: "
+            f"is_active={rt.is_active}"
+        )
+        return rt
+    except Exception as e:
+        logger.error(
+            f"Error toggling recurring transaction {recurring_id}: {e}"
+        )
+        raise
+
+
+async def get_due_recurring_transactions(session: AsyncSession, today):
+    try:
+        result = await session.execute(
+            select(RecurringTransaction)
+            .options(
+                selectinload(RecurringTransaction.category),
+                selectinload(RecurringTransaction.created_by),
+                selectinload(RecurringTransaction.family),
+            )
+            .where(
+                RecurringTransaction.is_active == True,  # noqa: E712
+                RecurringTransaction.next_run_date <= today,
+            )
+        )
+        return list(result.scalars().all())
+    except Exception as e:
+        logger.error(
+            f"Error getting due recurring transactions: {e}"
+        )
+        raise
+
+
+async def count_recurring_transactions(
+    session: AsyncSession, family_id: int
+):
+    from sqlalchemy import func
+
+    try:
+        result = await session.execute(
+            select(func.count(RecurringTransaction.id)).where(
+                RecurringTransaction.family_id == family_id,
+            )
+        )
+        return result.scalar() or 0
+    except Exception as e:
+        logger.error(
+            f"Error counting recurring transactions "
+            f"for family {family_id}: {e}"
+        )
+        raise
