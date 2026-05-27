@@ -183,3 +183,63 @@ class TestFeedbackCRUD:
         results = await crud.get_recent_feedback_comments(test_session, limit=5)
         assert len(results) >= 1
         assert any(r.comment == "Хочу экспорт в Excel" for r in results)
+
+
+from bot.utils.feedback import build_feedback_keyboard, should_show_feedback
+
+
+class TestFeedbackUtils:
+    def test_build_feedback_keyboard(self):
+        kb = build_feedback_keyboard("10th_expense", entity_id=0)
+        buttons = kb.inline_keyboard
+        assert len(buttons) == 1
+        assert len(buttons[0]) == 2
+        assert "👍" in buttons[0][0].text
+        assert "👎" in buttons[0][1].text
+        assert buttons[0][0].callback_data == "feedback_pos_10th_expense_0"
+        assert buttons[0][1].callback_data == "feedback_neg_10th_expense_0"
+
+    def test_build_feedback_keyboard_with_entity_id(self):
+        kb = build_feedback_keyboard("goal_completed", entity_id=42)
+        pos_data = kb.inline_keyboard[0][0].callback_data
+        neg_data = kb.inline_keyboard[0][1].callback_data
+        assert pos_data == "feedback_pos_goal_completed_42"
+        assert neg_data == "feedback_neg_goal_completed_42"
+
+    async def test_should_show_feedback_no_prior(
+        self, test_session: AsyncSession, test_user: User
+    ):
+        result = await should_show_feedback(
+            test_session, test_user.id, "10th_expense"
+        )
+        assert result is True
+
+    async def test_should_show_feedback_already_voted(
+        self, test_session: AsyncSession, test_user: User
+    ):
+        await crud.create_feedback(
+            test_session,
+            user_id=test_user.id,
+            trigger_type="10th_expense",
+            trigger_entity_id=0,
+            is_positive=True,
+        )
+        result = await should_show_feedback(
+            test_session, test_user.id, "10th_expense"
+        )
+        assert result is False
+
+    async def test_should_show_feedback_different_entity(
+        self, test_session: AsyncSession, test_user: User
+    ):
+        await crud.create_feedback(
+            test_session,
+            user_id=test_user.id,
+            trigger_type="goal_completed",
+            trigger_entity_id=1,
+            is_positive=True,
+        )
+        result = await should_show_feedback(
+            test_session, test_user.id, "goal_completed", entity_id=2
+        )
+        assert result is True
