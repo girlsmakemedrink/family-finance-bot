@@ -3672,3 +3672,174 @@ async def get_user_expense_count(session: AsyncSession, user_id: int) -> int:
         select(func.count(Expense.id)).where(Expense.user_id == user_id)
     )
     return result.scalar() or 0
+
+
+# ============================================================================
+# Savings Goals CRUD operations
+# ============================================================================
+
+
+async def create_savings_goal(
+    session: AsyncSession,
+    family_id: int,
+    created_by_user_id: int,
+    name: str,
+    target_amount: Decimal,
+    deadline: Optional[datetime] = None,
+) -> "SavingsGoal":
+    try:
+        goal = SavingsGoal(
+            family_id=family_id,
+            created_by_user_id=created_by_user_id,
+            name=name,
+            target_amount=Decimal(str(target_amount)),
+            deadline=deadline,
+        )
+        session.add(goal)
+        await session.flush()
+        logger.info(f"Created savings goal: {goal.name} (id={goal.id})")
+        return goal
+    except Exception as e:
+        logger.error(f"Error creating savings goal: {e}")
+        raise
+
+
+async def get_family_goals(
+    session: AsyncSession,
+    family_id: int,
+    active_only: bool = True,
+) -> List["SavingsGoal"]:
+    try:
+        stmt = select(SavingsGoal).where(SavingsGoal.family_id == family_id)
+        if active_only:
+            stmt = stmt.where(SavingsGoal.is_active == True)
+        stmt = stmt.order_by(SavingsGoal.created_at.desc())
+        result = await session.execute(stmt)
+        return list(result.scalars().all())
+    except Exception as e:
+        logger.error(f"Error getting family goals: {e}")
+        raise
+
+
+async def get_goal_by_id(
+    session: AsyncSession,
+    goal_id: int,
+) -> Optional["SavingsGoal"]:
+    try:
+        result = await session.execute(
+            select(SavingsGoal)
+            .options(
+                selectinload(SavingsGoal.created_by),
+                selectinload(SavingsGoal.family),
+            )
+            .where(SavingsGoal.id == goal_id)
+        )
+        return result.scalar_one_or_none()
+    except Exception as e:
+        logger.error(f"Error getting goal by id {goal_id}: {e}")
+        raise
+
+
+async def add_goal_deposit(
+    session: AsyncSession,
+    goal_id: int,
+    user_id: int,
+    amount: Decimal,
+) -> "SavingsDeposit":
+    try:
+        deposit = SavingsDeposit(
+            goal_id=goal_id,
+            user_id=user_id,
+            amount=Decimal(str(amount)),
+        )
+        session.add(deposit)
+        await session.flush()
+
+        goal = await get_goal_by_id(session, goal_id)
+        if goal:
+            goal.current_amount = goal.current_amount + Decimal(str(amount))
+            if goal.current_amount >= goal.target_amount:
+                goal.is_active = False
+                goal.completed_at = datetime.utcnow()
+            await session.flush()
+
+        logger.info(f"Added deposit {amount} to goal {goal_id}")
+        return deposit
+    except Exception as e:
+        logger.error(f"Error adding deposit to goal {goal_id}: {e}")
+        raise
+
+
+async def get_goal_deposits(
+    session: AsyncSession,
+    goal_id: int,
+    limit: int = 5,
+) -> List["SavingsDeposit"]:
+    try:
+        result = await session.execute(
+            select(SavingsDeposit)
+            .options(selectinload(SavingsDeposit.user))
+            .where(SavingsDeposit.goal_id == goal_id)
+            .order_by(SavingsDeposit.created_at.desc())
+            .limit(limit)
+        )
+        return list(result.scalars().all())
+    except Exception as e:
+        logger.error(f"Error getting deposits for goal {goal_id}: {e}")
+        raise
+
+
+async def update_goal(
+    session: AsyncSession,
+    goal_id: int,
+    **kwargs,
+) -> Optional["SavingsGoal"]:
+    try:
+        goal = await get_goal_by_id(session, goal_id)
+        if not goal:
+            return None
+        allowed = {"name", "target_amount", "deadline"}
+        for key, value in kwargs.items():
+            if key in allowed:
+                setattr(goal, key, value)
+        await session.flush()
+        logger.info(f"Updated goal {goal_id}: {kwargs}")
+        return goal
+    except Exception as e:
+        logger.error(f"Error updating goal {goal_id}: {e}")
+        raise
+
+
+async def delete_goal(
+    session: AsyncSession,
+    goal_id: int,
+) -> bool:
+    try:
+        goal = await get_goal_by_id(session, goal_id)
+        if not goal:
+            return False
+        await session.delete(goal)
+        await session.flush()
+        logger.info(f"Deleted goal {goal_id}")
+        return True
+    except Exception as e:
+        logger.error(f"Error deleting goal {goal_id}: {e}")
+        raise
+
+
+async def count_active_goals(
+    session: AsyncSession,
+    family_id: int,
+) -> int:
+    from sqlalchemy import func
+    try:
+        result = await session.execute(
+            select(func.count(SavingsGoal.id)).where(
+                SavingsGoal.family_id == family_id,
+                SavingsGoal.is_active == True,
+            )
+        )
+        return result.scalar() or 0
+    except Exception as e:
+        logger.error(f"Error counting active goals for family {family_id}: {e}")
+        raise
