@@ -32,6 +32,8 @@ from bot.utils.text_parser import (
     parse_transaction_text,
 )
 
+from bot.utils.analytics import track_event, EVENT_TEXT_EXPENSE
+
 logger = logging.getLogger(__name__)
 
 
@@ -203,6 +205,8 @@ async def _save_and_reply(
                 icon=icon, category=cat_name, amount=format_amount(parsed.amount)
             )
 
+    await track_event(session, user_id=user_id, event_type=EVENT_TEXT_EXPENSE, metadata={"amount": str(parsed.amount)})
+
     await update.message.reply_text(msg, parse_mode=HTML_PARSE_MODE)
     kind = "income" if parsed.is_income else "expense"
     logger.info(
@@ -352,6 +356,7 @@ async def _save_and_reply_callback(
             msg = MSG_TEXT_EXPENSE_SAVED_NO_DESC.format(
                 icon=icon, category=cat_name, amount=format_amount(parsed.amount)
             )
+    await track_event(session, user_id=user_id, event_type=EVENT_TEXT_EXPENSE, metadata={"amount": str(parsed.amount)})
     await update.callback_query.edit_message_text(msg, parse_mode=HTML_PARSE_MODE)
 
 
