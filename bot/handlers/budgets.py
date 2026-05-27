@@ -1,7 +1,6 @@
 import logging
 import re
 from decimal import Decimal
-from typing import Optional
 
 from telegram import Update
 from telegram.ext import (
@@ -147,7 +146,9 @@ async def budgets_command(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
             )
 
 
-async def budgets_list_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+async def budgets_list_callback(
+    update: Update, context: ContextTypes.DEFAULT_TYPE
+) -> None:
     query = update.callback_query
     if query:
         await query.answer()
@@ -158,7 +159,9 @@ async def budgets_list_callback(update: Update, context: ContextTypes.DEFAULT_TY
     await _show_budgets(update, context, family_id)
 
 
-async def _show_budgets(update: Update, context: ContextTypes.DEFAULT_TYPE, family_id: int) -> None:
+async def _show_budgets(
+    update: Update, context: ContextTypes.DEFAULT_TYPE, family_id: int
+) -> None:
     NavigationManager.push_state(context, STATE_BUDGETS)
     context.user_data["budgets_family_id"] = family_id
 
@@ -185,14 +188,18 @@ async def _show_budgets(update: Update, context: ContextTypes.DEFAULT_TYPE, fami
         totals = {}
         for limit in limits:
             cat_id = limit.category.id if limit.category else 0
-            totals[cat_id] = await crud.get_category_month_total(session, family_id, cat_id)
+            totals[cat_id] = await crud.get_category_month_total(
+                session, family_id, cat_id
+            )
 
         text = _build_budgets_list_text(limits, totals, family.name)
         keyboard = _build_budgets_list_keyboard(limits, family_id)
         await MsgHandler.send_or_edit(update, text, reply_markup=keyboard)
 
 
-async def budgets_family_select(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+async def budgets_family_select(
+    update: Update, context: ContextTypes.DEFAULT_TYPE
+) -> None:
     query = update.callback_query
     if query:
         await query.answer()
@@ -241,7 +248,9 @@ async def budget_delete(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
             await MsgHandler.send_or_edit(update, text, reply_markup=keyboard)
 
 
-async def budget_confirm_delete(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+async def budget_confirm_delete(
+    update: Update, context: ContextTypes.DEFAULT_TYPE
+) -> None:
     query = update.callback_query
     if query:
         await query.answer()
@@ -256,7 +265,9 @@ async def budget_confirm_delete(update: Update, context: ContextTypes.DEFAULT_TY
                 notice = MSG_BUDGET_DELETED.format(category=cat_name)
                 if query:
                     try:
-                        await query.edit_message_text(notice, parse_mode=HTML_PARSE_MODE)
+                        await query.edit_message_text(
+                            notice, parse_mode=HTML_PARSE_MODE
+                        )
                     except Exception:
                         pass
                 if family_id:
@@ -265,7 +276,9 @@ async def budget_confirm_delete(update: Update, context: ContextTypes.DEFAULT_TY
                 await query.edit_message_text("❌ Лимит не найден или уже удалён.")
 
 
-async def create_budget_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+async def create_budget_start(
+    update: Update, context: ContextTypes.DEFAULT_TYPE
+) -> int:
     query = update.callback_query
     if query:
         await query.answer()
@@ -293,12 +306,12 @@ async def create_budget_start(update: Update, context: ContextTypes.DEFAULT_TYPE
         context.user_data["budgets_family_id"] = families[0].id
         return await _show_category_picker(update, context, families[0].id)
 
-    buttons = [
-        [(safe_html(fam.name), f"new_budget_fam_{fam.id}")] for fam in families
-    ]
+    buttons = [[(safe_html(fam.name), f"new_budget_fam_{fam.id}")] for fam in families]
     buttons.append([HOME_BUTTON])
     keyboard = build_inline_keyboard(buttons)
-    await MsgHandler.send_or_edit(update, MSG_BUDGET_SELECT_FAMILY, reply_markup=keyboard)
+    await MsgHandler.send_or_edit(
+        update, MSG_BUDGET_SELECT_FAMILY, reply_markup=keyboard
+    )
     return BUDGET_SELECT_FAMILY
 
 
@@ -307,24 +320,25 @@ async def _show_category_picker(update, context, family_id: int) -> int:
         count = await crud.count_family_budget_limits(session, family_id)
         if count >= MAX_BUDGET_LIMITS_PER_FAMILY:
             await MsgHandler.send_or_edit(
-                update, MSG_BUDGET_LIMIT_REACHED.format(limit=MAX_BUDGET_LIMITS_PER_FAMILY)
+                update,
+                MSG_BUDGET_LIMIT_REACHED.format(limit=MAX_BUDGET_LIMITS_PER_FAMILY),
             )
             return ConversationHandler.END
 
         categories = await crud.get_family_categories(session, family_id)
-        expense_categories = [c for c in categories if c.category_type == CategoryTypeEnum.EXPENSE]
+        expense_categories = [
+            c for c in categories if c.category_type == CategoryTypeEnum.EXPENSE
+        ]
 
         existing_limits = await crud.get_family_budget_limits(session, family_id)
-        existing_cat_ids = {l.category_id for l in existing_limits}
+        existing_cat_ids = {bl.category_id for bl in existing_limits}
         available = [c for c in expense_categories if c.id not in existing_cat_ids]
 
         if not available:
             await MsgHandler.send_or_edit(update, MSG_BUDGET_NO_CATEGORIES)
             return ConversationHandler.END
 
-        buttons = [
-            [(f"{c.icon} {c.name}", f"budget_cat_{c.id}")] for c in available
-        ]
+        buttons = [[(f"{c.icon} {c.name}", f"budget_cat_{c.id}")] for c in available]
         buttons.append([HOME_BUTTON])
         keyboard = build_inline_keyboard(buttons)
         await MsgHandler.send_or_edit(
@@ -333,7 +347,9 @@ async def _show_category_picker(update, context, family_id: int) -> int:
         return BUDGET_SELECT_CATEGORY
 
 
-async def create_budget_family_selected(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+async def create_budget_family_selected(
+    update: Update, context: ContextTypes.DEFAULT_TYPE
+) -> int:
     query = update.callback_query
     if query:
         await query.answer()
@@ -344,7 +360,9 @@ async def create_budget_family_selected(update: Update, context: ContextTypes.DE
     return ConversationHandler.END
 
 
-async def create_budget_category_selected(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+async def create_budget_category_selected(
+    update: Update, context: ContextTypes.DEFAULT_TYPE
+) -> int:
     query = update.callback_query
     if query:
         await query.answer()
@@ -362,7 +380,9 @@ async def create_budget_category_selected(update: Update, context: ContextTypes.
     return ConversationHandler.END
 
 
-async def create_budget_amount_received(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+async def create_budget_amount_received(
+    update: Update, context: ContextTypes.DEFAULT_TYPE
+) -> int:
     text = update.message.text.strip() if update.message else ""
     is_valid, error_msg, amount = ValidationHelper.validate_amount(text)
     if not is_valid:
@@ -378,7 +398,7 @@ async def create_budget_amount_received(update: Update, context: ContextTypes.DE
         return ConversationHandler.END
 
     async for session in get_db():
-        limit = await crud.create_budget_limit(
+        await crud.create_budget_limit(
             session,
             family_id=family_id,
             category_id=category_id,
@@ -390,27 +410,33 @@ async def create_budget_amount_received(update: Update, context: ContextTypes.DE
         await session.commit()
 
         cat_name = safe_html(category.name) if category else "?"
-        text = MSG_BUDGET_CREATED.format(
-            limit=format_amount(amount), category=cat_name
-        )
+        text = MSG_BUDGET_CREATED.format(limit=format_amount(amount), category=cat_name)
         buttons = [
             [("◀️ К лимитам", "budgets_list"), HOME_BUTTON],
         ]
         keyboard = build_inline_keyboard(buttons)
-        await update.message.reply_text(text, parse_mode=HTML_PARSE_MODE, reply_markup=keyboard)
+        await update.message.reply_text(
+            text, parse_mode=HTML_PARSE_MODE, reply_markup=keyboard
+        )
 
     for key in ("new_budget_family_id", "new_budget_category_id"):
         context.user_data.pop(key, None)
     return ConversationHandler.END
 
 
-async def cancel_create_budget(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+async def cancel_create_budget(
+    update: Update, context: ContextTypes.DEFAULT_TYPE
+) -> int:
     for key in ("new_budget_family_id", "new_budget_category_id"):
         context.user_data.pop(key, None)
     if update.message:
-        keyboard = build_inline_keyboard([[("◀️ К лимитам", "budgets_list"), HOME_BUTTON]])
+        keyboard = build_inline_keyboard(
+            [[("◀️ К лимитам", "budgets_list"), HOME_BUTTON]]
+        )
         await update.message.reply_text(
-            "❌ Создание лимита отменено.", parse_mode=HTML_PARSE_MODE, reply_markup=keyboard
+            "❌ Создание лимита отменено.",
+            parse_mode=HTML_PARSE_MODE,
+            reply_markup=keyboard,
         )
     return ConversationHandler.END
 
@@ -439,7 +465,9 @@ async def edit_budget_start(update: Update, context: ContextTypes.DEFAULT_TYPE) 
     return ConversationHandler.END
 
 
-async def edit_budget_amount_received(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+async def edit_budget_amount_received(
+    update: Update, context: ContextTypes.DEFAULT_TYPE
+) -> int:
     text = update.message.text.strip() if update.message else ""
     is_valid, error_msg, amount = ValidationHelper.validate_amount(text)
     if not is_valid:
@@ -481,7 +509,9 @@ async def edit_budget_amount_received(update: Update, context: ContextTypes.DEFA
 
 budgets_command_handler = CommandHandler("budgets", budgets_command)
 
-budgets_list_handler = CallbackQueryHandler(budgets_list_callback, pattern=r"^budgets_list$")
+budgets_list_handler = CallbackQueryHandler(
+    budgets_list_callback, pattern=r"^budgets_list$"
+)
 
 budgets_family_select_handler = CallbackQueryHandler(
     budgets_family_select, pattern=r"^budgets_fam_\d+$"
@@ -489,7 +519,9 @@ budgets_family_select_handler = CallbackQueryHandler(
 
 budget_detail_handler = CallbackQueryHandler(budget_detail, pattern=r"^budget_\d+$")
 
-budget_delete_handler = CallbackQueryHandler(budget_delete, pattern=r"^budget_delete_\d+$")
+budget_delete_handler = CallbackQueryHandler(
+    budget_delete, pattern=r"^budget_delete_\d+$"
+)
 
 budget_confirm_delete_handler = CallbackQueryHandler(
     budget_confirm_delete, pattern=r"^budget_confirm_delete_\d+$"
@@ -511,13 +543,17 @@ create_budget_handler = ConversationHandler(
             ),
         ],
         BUDGET_ENTER_AMOUNT: [
-            MessageHandler(filters.TEXT & ~filters.COMMAND, create_budget_amount_received),
+            MessageHandler(
+                filters.TEXT & ~filters.COMMAND, create_budget_amount_received
+            ),
         ],
     },
     fallbacks=[
         CommandHandler("cancel", cancel_create_budget),
         CallbackQueryHandler(end_conversation_silently, pattern=r"^nav_back$"),
-        CallbackQueryHandler(end_conversation_and_route, pattern=MAIN_NAV_PATTERN_BUDGETS),
+        CallbackQueryHandler(
+            end_conversation_and_route, pattern=MAIN_NAV_PATTERN_BUDGETS
+        ),
     ],
     per_message=False,
     allow_reentry=True,
@@ -530,13 +566,17 @@ edit_budget_handler = ConversationHandler(
     ],
     states={
         EDIT_BUDGET_AMOUNT: [
-            MessageHandler(filters.TEXT & ~filters.COMMAND, edit_budget_amount_received),
+            MessageHandler(
+                filters.TEXT & ~filters.COMMAND, edit_budget_amount_received
+            ),
         ],
     },
     fallbacks=[
         CommandHandler("cancel", cancel_create_budget),
         CallbackQueryHandler(end_conversation_silently, pattern=r"^nav_back$"),
-        CallbackQueryHandler(end_conversation_and_route, pattern=MAIN_NAV_PATTERN_BUDGETS),
+        CallbackQueryHandler(
+            end_conversation_and_route, pattern=MAIN_NAV_PATTERN_BUDGETS
+        ),
     ],
     per_message=False,
     allow_reentry=True,
