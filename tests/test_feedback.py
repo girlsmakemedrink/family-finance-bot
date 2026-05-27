@@ -373,3 +373,35 @@ class TestFeedbackHandlers:
                 mock_session, 5, "Хочу Excel экспорт"
             )
             assert "awaiting_feedback_comment" not in context.user_data
+
+
+class TestAdminFeedbackStats:
+    async def test_feedback_stats_format(
+        self, test_session: AsyncSession, test_user: User
+    ):
+        """Verify get_feedback_stats returns correct shape."""
+        await crud.create_feedback(
+            test_session,
+            user_id=test_user.id,
+            trigger_type="10th_expense",
+            trigger_entity_id=0,
+            is_positive=True,
+        )
+        await crud.create_feedback(
+            test_session,
+            user_id=test_user.id,
+            trigger_type="first_scan",
+            trigger_entity_id=0,
+            is_positive=False,
+            complaint_category="confusing",
+            comment="Не понял что делать",
+        )
+
+        stats = await crud.get_feedback_stats(test_session, days=7)
+        assert stats["positive"] >= 1
+        assert stats["negative"] >= 1
+        assert stats["complaints"].get("confusing", 0) >= 1
+
+        comments = await crud.get_recent_feedback_comments(test_session, limit=10)
+        assert len(comments) >= 1
+        assert any(c.comment == "Не понял что делать" for c in comments)

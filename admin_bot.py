@@ -847,6 +847,61 @@ async def analytics_command(update: Update, context: ContextTypes.DEFAULT_TYPE) 
     await update.message.reply_text(text, parse_mode=ParseMode.HTML)
 
 
+async def feedback_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Show feedback statistics."""
+    if not update.message or not update.effective_user:
+        return
+    if update.effective_user.id not in settings.ADMIN_USER_IDS:
+        return
+
+    from bot.utils.constants import FEEDBACK_COMPLAINT_LABELS
+
+    lines = ["📊 <b>Feedback Report</b>\n"]
+
+    async for session in get_db():
+        stats_7 = await crud.get_feedback_stats(session, days=7)
+        stats_30 = await crud.get_feedback_stats(session, days=30)
+
+        total_7 = stats_7["positive"] + stats_7["negative"]
+        pct_7 = int(stats_7["positive"] / total_7 * 100) if total_7 else 0
+        total_30 = stats_30["positive"] + stats_30["negative"]
+        pct_30 = int(stats_30["positive"] / total_30 * 100) if total_30 else 0
+
+        lines.append("📅 <b>Last 7 days:</b>")
+        lines.append(
+            f"  👍 {stats_7['positive']} | 👎 {stats_7['negative']}"
+            f" ({pct_7}% positive)"
+        )
+        lines.append("")
+        lines.append("📅 <b>Last 30 days:</b>")
+        lines.append(
+            f"  👍 {stats_30['positive']} | 👎 {stats_30['negative']}"
+            f" ({pct_30}% positive)"
+        )
+
+        if stats_30["complaints"]:
+            lines.append("")
+            lines.append("😕 <b>Top complaints (30d):</b>")
+            for key, count in sorted(
+                stats_30["complaints"].items(), key=lambda x: x[1], reverse=True
+            ):
+                label = FEEDBACK_COMPLAINT_LABELS.get(key, key)
+                lines.append(f"  {label}: {count}")
+
+        comments = await crud.get_recent_feedback_comments(session, limit=10)
+        if comments:
+            lines.append("")
+            lines.append("💬 <b>Recent comments:</b>")
+            for c in comments:
+                date_str = c.created_at.strftime("%Y-%m-%d")
+                uid = c.user_id
+                comment_text = html.escape(c.comment[:100])
+                lines.append(f'  • [{date_str}] User {uid}: "{comment_text}"')
+
+    text = "\n".join(lines)
+    await update.message.reply_text(text, parse_mode=ParseMode.HTML)
+
+
 class AdminBotRunner:
     def __init__(self) -> None:
         self.application: Optional[Application] = None
@@ -865,6 +920,7 @@ class AdminBotRunner:
         # Commands
         self.application.add_handler(CommandHandler("start", start_cmd))
         self.application.add_handler(CommandHandler("analytics", analytics_command))
+        self.application.add_handler(CommandHandler("feedback", feedback_command))
 
         # Menu callbacks
         self.application.add_handler(CallbackQueryHandler(menu_cb, pattern=r"^menu:(home|stats|families|search|top_exp|top_inc)$"))
