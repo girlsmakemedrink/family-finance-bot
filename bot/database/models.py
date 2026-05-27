@@ -106,6 +106,14 @@ class User(Base):
         DateTime, nullable=True
     )
 
+    # Referral tracking
+    referred_by: Mapped[Optional[int]] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    referral_bonus_granted: Mapped[bool] = mapped_column(
+        Boolean, default=False, nullable=False
+    )
+
     # Relationships
     family_memberships: Mapped[list["FamilyMember"]] = relationship(
         "FamilyMember", back_populates="user", cascade="all, delete-orphan"
@@ -366,3 +374,24 @@ class ExpenseTemplate(Base):
             f"<ExpenseTemplate(id={self.id}, name={self.name}, "
             f"user_id={self.user_id}, amount={self.amount})>"
         )
+
+
+class AnalyticsEvent(Base):
+    """Lightweight event tracking for growth analytics."""
+
+    __tablename__ = "analytics_events"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[Optional[int]] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    event_type: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
+    metadata_json: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=datetime.utcnow, nullable=False, index=True
+    )
+
+    __table_args__ = (
+        Index("ix_analytics_user_event", "user_id", "event_type"),
+        Index("ix_analytics_created", "created_at"),
+    )
