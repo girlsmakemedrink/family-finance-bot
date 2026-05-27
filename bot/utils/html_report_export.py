@@ -13,7 +13,7 @@ logger = logging.getLogger(__name__)
 COLOR_BODY_BG = "#121212"
 COLOR_CONTAINER_BG = "#1e1e1e"
 COLOR_CARD_BG = "#2a2a2a"
-COLOR_TEXT = "#e0e0e0"          # off-white
+COLOR_TEXT = "#e0e0e0"  # off-white
 COLOR_TEXT_MUTED = "#9e9e9e"
 
 COLOR_BORDER = "rgba(255, 255, 255, 0.10)"
@@ -39,31 +39,33 @@ def generate_html_report(
     period_name: str,
     stats: Dict,
     budget: Optional[Decimal] = None,
-    report_type: str = "monthly"
+    report_type: str = "monthly",
 ) -> BytesIO:
     """Generate HTML report for financial statistics.
-    
+
     Args:
         family_name: Name of the family
         period_name: Period name (e.g., "Январь 2024")
         stats: Statistics data with categories
         budget: Optional budget amount
         report_type: Type of report ("monthly" or "yearly")
-        
+
     Returns:
         BytesIO object containing HTML data
     """
     try:
-        html = _create_html_structure(family_name, period_name, stats, budget, report_type)
-        
+        html = _create_html_structure(
+            family_name, period_name, stats, budget, report_type
+        )
+
         # Convert to BytesIO
         byte_buffer = BytesIO()
-        byte_buffer.write(html.encode('utf-8'))
+        byte_buffer.write(html.encode("utf-8"))
         byte_buffer.seek(0)
-        
+
         logger.info(f"Generated HTML report: {period_name}")
         return byte_buffer
-        
+
     except Exception as e:
         logger.error(f"Error generating HTML report: {e}", exc_info=True)
         raise
@@ -74,23 +76,24 @@ def _create_html_structure(
     period_name: str,
     stats: Dict,
     budget: Optional[Decimal],
-    report_type: str
+    report_type: str,
 ) -> str:
     """Create HTML structure for the report."""
-    
-    expense_total = stats.get('expense_total', stats.get('total', Decimal('0')))
-    income_total = stats.get('income_total', Decimal('0'))
-    balance = stats.get('balance', income_total - expense_total)
-    expense_categories = stats.get('expense_by_category', stats.get('by_category', []))
-    income_categories = stats.get('income_by_category', [])
-    
+
+    expense_total = stats.get("expense_total", stats.get("total", Decimal("0")))
+    income_total = stats.get("income_total", Decimal("0"))
+    balance = stats.get("balance", income_total - expense_total)
+    expense_categories = stats.get("expense_by_category", stats.get("by_category", []))
+    income_categories = stats.get("income_by_category", [])
+
     # Calculate statistics
     remaining = budget - expense_total if budget else None
-    percentage = (expense_total / budget * 100) if budget and budget > 0 else 0
-    savings_percentage = ((budget - expense_total) / budget * 100) if budget and budget > 0 else 0
+    savings_percentage = (
+        ((budget - expense_total) / budget * 100) if budget and budget > 0 else 0
+    )
 
     report_title = _get_report_title(period_name)
-    
+
     html = f"""<!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -142,7 +145,7 @@ def _create_html_structure(
     </script>
 </body>
 </html>"""
-    
+
     return html
 
 
@@ -701,7 +704,7 @@ def _create_statistics_section(
     total: Decimal,
     budget: Decimal,
     remaining: Optional[Decimal],
-    savings_percentage: float
+    savings_percentage: float,
 ) -> str:
     """Create statistics section."""
     return f"""
@@ -722,12 +725,11 @@ def _create_statistics_section(
     """
 
 
-
 def _create_charts_row(
     expense_categories: List[Dict],
     expense_total: Decimal,
     income_categories: List[Dict],
-    income_total: Decimal
+    income_total: Decimal,
 ) -> str:
     """Render expense + income charts side-by-side (responsive)."""
     expense_chart = _create_chart_section(expense_categories, expense_total, "Расходы")
@@ -864,15 +866,15 @@ def _get_pie_interaction_script() -> str:
 """.strip()
 
 
-def _hsl_to_hex(h: float, s: float, l: float) -> str:
+def _hsl_to_hex(h: float, s: float, lightness: float) -> str:
     """Convert HSL to hex color (#RRGGBB)."""
     h = h % 360.0
     s = 0.0 if s < 0 else 1.0 if s > 1 else s
-    l = 0.0 if l < 0 else 1.0 if l > 1 else l
+    lightness = 0.0 if lightness < 0 else 1.0 if lightness > 1 else lightness
 
-    c = (1 - abs(2 * l - 1)) * s
+    c = (1 - abs(2 * lightness - 1)) * s
     x = c * (1 - abs(((h / 60.0) % 2) - 1))
-    m = l - c / 2
+    m = lightness - c / 2
 
     if 0 <= h < 60:
         r, g, b = c, x, 0
@@ -975,24 +977,82 @@ def _make_safe_anchor_id(category_name: str, kind: str) -> str:
     """Create a safe anchor ID from category name for navigation."""
     # Transliterate Cyrillic to Latin for safe IDs
     translit_map = {
-        'а': 'a', 'б': 'b', 'в': 'v', 'г': 'g', 'д': 'd', 'е': 'e', 'ё': 'e',
-        'ж': 'zh', 'з': 'z', 'и': 'i', 'й': 'y', 'к': 'k', 'л': 'l', 'м': 'm',
-        'н': 'n', 'о': 'o', 'п': 'p', 'р': 'r', 'с': 's', 'т': 't', 'у': 'u',
-        'ф': 'f', 'х': 'h', 'ц': 'ts', 'ч': 'ch', 'ш': 'sh', 'щ': 'sch',
-        'ъ': '', 'ы': 'y', 'ь': '', 'э': 'e', 'ю': 'yu', 'я': 'ya',
-        'А': 'A', 'Б': 'B', 'В': 'V', 'Г': 'G', 'Д': 'D', 'Е': 'E', 'Ё': 'E',
-        'Ж': 'Zh', 'З': 'Z', 'И': 'I', 'Й': 'Y', 'К': 'K', 'Л': 'L', 'М': 'M',
-        'Н': 'N', 'О': 'O', 'П': 'P', 'Р': 'R', 'С': 'S', 'Т': 'T', 'У': 'U',
-        'Ф': 'F', 'Х': 'H', 'Ц': 'Ts', 'Ч': 'Ch', 'Ш': 'Sh', 'Щ': 'Sch',
-        'Ъ': '', 'Ы': 'Y', 'Ь': '', 'Э': 'E', 'Ю': 'Yu', 'Я': 'Ya',
+        "а": "a",
+        "б": "b",
+        "в": "v",
+        "г": "g",
+        "д": "d",
+        "е": "e",
+        "ё": "e",
+        "ж": "zh",
+        "з": "z",
+        "и": "i",
+        "й": "y",
+        "к": "k",
+        "л": "l",
+        "м": "m",
+        "н": "n",
+        "о": "o",
+        "п": "p",
+        "р": "r",
+        "с": "s",
+        "т": "t",
+        "у": "u",
+        "ф": "f",
+        "х": "h",
+        "ц": "ts",
+        "ч": "ch",
+        "ш": "sh",
+        "щ": "sch",
+        "ъ": "",
+        "ы": "y",
+        "ь": "",
+        "э": "e",
+        "ю": "yu",
+        "я": "ya",
+        "А": "A",
+        "Б": "B",
+        "В": "V",
+        "Г": "G",
+        "Д": "D",
+        "Е": "E",
+        "Ё": "E",
+        "Ж": "Zh",
+        "З": "Z",
+        "И": "I",
+        "Й": "Y",
+        "К": "K",
+        "Л": "L",
+        "М": "M",
+        "Н": "N",
+        "О": "O",
+        "П": "P",
+        "Р": "R",
+        "С": "S",
+        "Т": "T",
+        "У": "U",
+        "Ф": "F",
+        "Х": "H",
+        "Ц": "Ts",
+        "Ч": "Ch",
+        "Ш": "Sh",
+        "Щ": "Sch",
+        "Ъ": "",
+        "Ы": "Y",
+        "Ь": "",
+        "Э": "E",
+        "Ю": "Yu",
+        "Я": "Ya",
     }
-    transliterated = ''.join(translit_map.get(c, c) for c in category_name)
-    safe_id = transliterated.replace(' ', '-').replace('/', '-')
-    safe_id = ''.join(c for c in safe_id if c.isalnum() or c == '-')
+    transliterated = "".join(translit_map.get(c, c) for c in category_name)
+    safe_id = transliterated.replace(" ", "-").replace("/", "-")
+    safe_id = "".join(c for c in safe_id if c.isalnum() or c == "-")
     return f"{kind}-{safe_id}"
 
 
-def _create_chart_section(categories: List[Dict], max_amount: Decimal, title: str) -> str:
+def _create_chart_section(
+    categories: List[Dict], max_amount: Decimal, title: str
+) -> str:
     """Create chart section with SVG pie visualization + legend."""
     if not categories:
         return ""
@@ -1002,8 +1062,14 @@ def _create_chart_section(categories: List[Dict], max_amount: Decimal, title: st
         kind_class = "chart--income"
     elif title.strip().lower() == "расходы":
         kind_class = "chart--expense"
-    
-    kind = "income" if "income" in kind_class else "expense" if "expense" in kind_class else "expense"
+
+    kind = (
+        "income"
+        if "income" in kind_class
+        else "expense"
+        if "expense" in kind_class
+        else "expense"
+    )
     colors = _get_pie_palette(kind, len(categories))
 
     # Build pie segments (normalized so total = 100)
@@ -1022,7 +1088,9 @@ def _create_chart_section(categories: List[Dict], max_amount: Decimal, title: st
         # fallback: compute from amounts if available
         amounts = [float(cat.get("amount", 0) or 0) for cat in categories]
         total_amount = sum(amounts)
-        raw_pcts = [(a / total_amount * 100.0) if total_amount > 0 else 0.0 for a in amounts]
+        raw_pcts = [
+            (a / total_amount * 100.0) if total_amount > 0 else 0.0 for a in amounts
+        ]
         total_pct = sum(raw_pcts)
 
     norm_pcts: List[float] = []
@@ -1044,22 +1112,28 @@ def _create_chart_section(categories: List[Dict], max_amount: Decimal, title: st
     # Donut geometry (must fit into viewBox 200x200: r + stroke_width/2 <= 100)
     ring_r = 60.0
     ring_stroke = 40.0
-    hole_outline_r = ring_r - ring_stroke / 2.0  # outline should match inner black circle edge
+    hole_outline_r = (
+        ring_r - ring_stroke / 2.0
+    )  # outline should match inner black circle edge
 
     cumulative_pct = 0.0
 
     for idx, cat in enumerate(categories):
         amount = cat["amount"]
-        category_name = cat['category_name']
+        category_name = cat["category_name"]
         pct = norm_pcts[idx] if idx < len(norm_pcts) else 0.0
 
-        color = colors[idx] if idx < len(colors) else (COLOR_INCOME_BAR_FROM if kind == "income" else COLOR_EXPENSE_BAR_FROM)
+        color = (
+            colors[idx]
+            if idx < len(colors)
+            else (COLOR_INCOME_BAR_FROM if kind == "income" else COLOR_EXPENSE_BAR_FROM)
+        )
         rotation = -90.0 + cumulative_pct * 3.6
         anchor_id = _make_safe_anchor_id(category_name, kind)
-        
+
         # Geometry note: keep the whole ring inside viewBox 200x200.
         # Condition: r + stroke_width/2 <= 100.
-        
+
         # Main colored segment
         segments_html += f"""
             <circle class="pie-segment"
@@ -1076,7 +1150,7 @@ def _create_chart_section(categories: List[Dict], max_amount: Decimal, title: st
                     data-color="{color}"
                     data-anchor="{anchor_id}" />
         """
-        
+
         # White separator line at start of segment (radial line from inner to outer edge)
         inner_r = ring_r - ring_stroke / 2.0
         outer_r = ring_r + ring_stroke / 2.0
@@ -1086,7 +1160,7 @@ def _create_chart_section(categories: List[Dict], max_amount: Decimal, title: st
         y1 = inner_r * math.sin(angle_rad)
         x2 = outer_r * math.cos(angle_rad)
         y2 = outer_r * math.sin(angle_rad)
-        
+
         segments_html += f"""
             <line class="pie-separator-line"
                   x1="{x1:.2f}" y1="{y1:.2f}"
@@ -1094,7 +1168,7 @@ def _create_chart_section(categories: List[Dict], max_amount: Decimal, title: st
                   stroke="#ffffff"
                   stroke-width="1.25" />
         """
-        
+
         # Legend item wrapped in link for navigation
         legend_html += f"""
             <a href="#{anchor_id}" class="legend-item-link">
@@ -1113,7 +1187,6 @@ def _create_chart_section(categories: List[Dict], max_amount: Decimal, title: st
 
     # Center text display for hover info (with text truncation via CSS)
     # Max width for text is roughly inner_r * 2 - some padding
-    max_text_width = int((ring_r - ring_stroke / 2) * 1.6)
     center_text_html = f"""
         <!-- Center text display -->
         <text class="pie-center-text"
@@ -1178,14 +1251,16 @@ def _create_detailed_categories(categories: List[Dict], kind: str) -> str:
     """Create detailed categories section."""
     if not categories:
         return "<p>Нет операций за этот период</p>"
-    
-    grid_kind = "category-grid--income" if kind == "income" else "category-grid--expense"
+
+    grid_kind = (
+        "category-grid--income" if kind == "income" else "category-grid--expense"
+    )
     html = f'<div class="category-grid {grid_kind}">'
-    
+
     for cat in categories:
         # Create anchor ID for navigation from pie chart
-        anchor_id = _make_safe_anchor_id(cat['category_name'], kind)
-        
+        anchor_id = _make_safe_anchor_id(cat["category_name"], kind)
+
         html += f"""
             <div class="category-detail" id="{anchor_id}">
                 <div class="category-header">
@@ -1199,24 +1274,26 @@ def _create_detailed_categories(categories: List[Dict], kind: str) -> str:
                     ({cat['count']} {_get_operation_word(cat['count'], kind)})
                 </div>
         """
-        
+
         # Add individual items if available
-        expenses = cat.get('expenses', [])
+        expenses = cat.get("expenses", [])
         if expenses:
-            list_title = "Детализация доходов:" if kind == "income" else "Детализация расходов:"
+            list_title = (
+                "Детализация доходов:" if kind == "income" else "Детализация расходов:"
+            )
             html += f"""
                 <div class="expenses-list">
                     <div class="expenses-list-title">{list_title}</div>
             """
-            
+
             for expense in expenses:
-                date_str = expense['date'].strftime('%d.%m.%Y')
-                description = expense.get('description')
+                date_str = expense["date"].strftime("%d.%m.%Y")
+                description = expense.get("description")
                 # Replace None or empty string with dash
                 if not description:
-                    description = '—'
-                amount = expense['amount']
-                
+                    description = "—"
+                amount = expense["amount"]
+
                 html += f"""
                     <div class="expense-item">
                         <span class="expense-date">{date_str}</span>
@@ -1224,25 +1301,25 @@ def _create_detailed_categories(categories: List[Dict], kind: str) -> str:
                         <span class="expense-amount">{amount:,.0f} ₽</span>
                     </div>
                 """
-            
+
             html += """
                 </div>
             """
-        
+
         html += """
             </div>
         """
-    
+
     html += "</div>"
     return html
 
 
 def _get_operation_word(count: int, kind: str) -> str:
     """Get correct Russian word form for income/expense based on count.
-    
+
     Args:
         count: Number of expenses
-        
+
     Returns:
         Correct word form
     """
@@ -1261,37 +1338,30 @@ def _get_operation_word(count: int, kind: str) -> str:
 
 
 async def export_monthly_report(
-    family_name: str,
-    period_name: str,
-    stats: Dict,
-    budget: Optional[Decimal] = None
+    family_name: str, period_name: str, stats: Dict, budget: Optional[Decimal] = None
 ) -> BytesIO:
     """Export monthly report as HTML.
-    
+
     Args:
         family_name: Name of the family
         period_name: Period name
         stats: Statistics data
         budget: Optional budget amount
-        
+
     Returns:
         BytesIO with HTML content
     """
     return generate_html_report(family_name, period_name, stats, budget, "monthly")
 
 
-async def export_yearly_report(
-    family_name: str,
-    year: int,
-    stats: Dict
-) -> BytesIO:
+async def export_yearly_report(family_name: str, year: int, stats: Dict) -> BytesIO:
     """Export yearly report as HTML.
-    
+
     Args:
         family_name: Name of the family
         year: Year for the report
         stats: Statistics data
-        
+
     Returns:
         BytesIO with HTML content
     """
@@ -1299,27 +1369,32 @@ async def export_yearly_report(
     return generate_html_report(family_name, period_name, stats, None, "yearly")
 
 
-def generate_report_filename(family_name: str, period_name: str, is_personal: bool = False) -> str:
+def generate_report_filename(
+    family_name: str, period_name: str, is_personal: bool = False
+) -> str:
     """Generate filename for report.
-    
+
     Args:
         family_name: Name of the family
         period_name: Period name
         is_personal: Whether this is personal report
-        
+
     Returns:
         Formatted filename string
     """
-    timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
-    
-    # Replace spaces and special characters
-    safe_name = "".join(c for c in family_name if c.isalnum() or c in (' ', '-', '_')).strip()
-    safe_name = safe_name.replace(' ', '_')
-    
-    safe_period = "".join(c for c in period_name if c.isalnum() or c in (' ', '-', '_')).strip()
-    safe_period = safe_period.replace(' ', '_')
-    
-    prefix = "my" if is_personal else "family"
-    
-    return f"{prefix}_{safe_name}_{safe_period}_{timestamp}.html"
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
 
+    # Replace spaces and special characters
+    safe_name = "".join(
+        c for c in family_name if c.isalnum() or c in (" ", "-", "_")
+    ).strip()
+    safe_name = safe_name.replace(" ", "_")
+
+    safe_period = "".join(
+        c for c in period_name if c.isalnum() or c in (" ", "-", "_")
+    ).strip()
+    safe_period = safe_period.replace(" ", "_")
+
+    prefix = "my" if is_personal else "family"
+
+    return f"{prefix}_{safe_name}_{safe_period}_{timestamp}.html"

@@ -31,13 +31,13 @@ RUN apt-get update && \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy Python dependencies from builder
-COPY --from=builder /root/.local /root/.local
+COPY --from=builder /root/.local /home/botuser/.local
 
 # Copy application code
 COPY . .
 
 # Make sure scripts in .local are usable
-ENV PATH=/root/.local/bin:$PATH
+ENV PATH=/home/botuser/.local/bin:$PATH
 
 # Create non-root user
 RUN useradd -m -u 1000 botuser && \

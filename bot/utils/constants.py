@@ -1,5 +1,6 @@
 """Constants for messages and mappings used across handlers."""
 
+from decimal import Decimal
 from typing import Dict
 
 # ============================================================================
@@ -7,10 +8,19 @@ from typing import Dict
 # ============================================================================
 
 # Error Messages
-ERROR_USER_NOT_REGISTERED = "❌ Вы не зарегистрированы. Используйте команду /start для регистрации."
+ERROR_USER_NOT_REGISTERED = (
+    "❌ Вы не зарегистрированы. Используйте команду /start для регистрации."
+)
 ERROR_USER_NOT_FOUND = "❌ Ошибка: пользователь не найден. Используйте команду /start."
 ERROR_TEXT_INPUT_REQUIRED = "❌ Пожалуйста, введите текстовое название семьи."
-ERROR_GENERIC = "❌ Произошла ошибка при обработке запроса. Пожалуйста, попробуйте позже."
+ERROR_GENERIC = (
+    "❌ Произошла ошибка при обработке запроса. Пожалуйста, попробуйте позже."
+)
+
+# Telegram message settings
+TELEGRAM_MAX_MESSAGE_LENGTH = 4096
+HTML_PARSE_MODE = "HTML"
+TELEGRAM_MESSAGE_NOT_MODIFIED_ERROR_TEXT = "Message is not modified"
 
 # Family Messages
 FAMILY_NAME_MIN_LENGTH = 2
@@ -19,7 +29,9 @@ INVITE_CODE_MIN_LENGTH = 6
 INVITE_CODE_MAX_LENGTH = 16
 
 MSG_FAMILY_NAME_TOO_SHORT = f"❌ Название семьи слишком короткое. Введите минимум {FAMILY_NAME_MIN_LENGTH} символа."
-MSG_FAMILY_NAME_TOO_LONG = f"❌ Название семьи слишком длинное. Максимум {FAMILY_NAME_MAX_LENGTH} символов."
+MSG_FAMILY_NAME_TOO_LONG = (
+    f"❌ Название семьи слишком длинное. Максимум {FAMILY_NAME_MAX_LENGTH} символов."
+)
 MSG_INVITE_CODE_INVALID = f"❌ Некорректный код приглашения. Код должен содержать от {INVITE_CODE_MIN_LENGTH} до {INVITE_CODE_MAX_LENGTH} символов."
 MSG_FAMILY_NOT_FOUND = (
     "❌ Семья с таким кодом приглашения не найдена.\n\n"
@@ -37,9 +49,11 @@ WELCOME_NEW_USER = (
     "• 💵 Учёт расходов и доходов\n"
     "• 🏷️ Категории (свои + стандартные)\n"
     "• ⚡ Быстрые расходы — шаблоны\n"
-    "• 📊 Детальная аналитика и графики\n"
+    "• 📸 Сканирование чеков и скриншотов\n"
+    "• 🔍 Поиск расходов\n"
+    "• 📊 Детальная аналитика и отчёты\n"
     "• 📅 Автоматические месячные сводки\n"
-    "• 📄 Экспорт: HTML отчёты\n\n"
+    "• 📄 Экспорт в HTML\n\n"
 )
 
 WELCOME_RETURNING_USER = (
@@ -47,15 +61,10 @@ WELCOME_RETURNING_USER = (
     "Рад снова видеть тебя в <b>Family Finance Bot</b>! 💰\n\n"
 )
 
-MSG_WITH_FAMILIES = (
-    "👨‍👩‍👧‍👦 <b>Ваши семьи:</b>\n"
-    "{families_list}"
-    "\n"
-)
+MSG_WITH_FAMILIES = "👨‍👩‍👧‍👦 <b>Ваши семьи:</b>\n" "{families_list}" "\n"
 
 MSG_QUICK_ACTIONS_FOOTER = (
-    "✨ <b>Быстрые действия:</b>\n"
-    "Используйте кнопки ниже для быстрого доступа 👇"
+    "✨ <b>Быстрые действия:</b>\n" "Используйте кнопки ниже для быстрого доступа 👇"
 )
 
 MSG_WITHOUT_FAMILIES = (
@@ -65,6 +74,18 @@ MSG_WITHOUT_FAMILIES = (
     "Выберите действие ниже 👇"
 )
 
+AUTO_FAMILY_NAME = "Мои финансы"
+
+WELCOME_NEW_USER_WITH_FAMILY = (
+    "👋 Привет, <b>{name}</b>! Я помогу вести бюджет.\n\n"
+    "Просто напиши расход — например:\n"
+    "<code>500 кофе</code>\n"
+    "<code>такси 350</code>\n\n"
+    "Или нажми кнопку ниже 👇"
+)
+
+MSG_TEXT_EXPENSE_TIP = "\n\n💡 <b>Совет:</b> можно просто написать «500 кофе» в чат, без кнопок!"
+
 # ============================================================================
 # Settings Mappings
 # ============================================================================
@@ -73,7 +94,7 @@ CURRENCY_MAPPING: Dict[str, str] = {
     "currency_rub": "₽",
     "currency_usd": "$",
     "currency_eur": "€",
-    "currency_uah": "₴"
+    "currency_uah": "₴",
 }
 
 TIMEZONE_MAPPING: Dict[str, str] = {
@@ -82,20 +103,20 @@ TIMEZONE_MAPPING: Dict[str, str] = {
     "tz_asia_novosibirsk": "Asia/Novosibirsk",
     "tz_asia_vladivostok": "Asia/Vladivostok",
     "tz_europe_kiev": "Europe/Kiev",
-    "tz_asia_almaty": "Asia/Almaty"
+    "tz_asia_almaty": "Asia/Almaty",
 }
 
 DATE_FORMAT_MAPPING: Dict[str, str] = {
     "date_format_dmy": "DD.MM.YYYY",
     "date_format_mdy": "MM/DD/YYYY",
-    "date_format_ymd": "YYYY-MM-DD"
+    "date_format_ymd": "YYYY-MM-DD",
 }
 
 TIME_MAPPING: Dict[str, str] = {
     "summary_time_08": "08:00",
     "summary_time_10": "10:00",
     "summary_time_12": "12:00",
-    "summary_time_18": "18:00"
+    "summary_time_18": "18:00",
 }
 
 # ============================================================================
@@ -103,6 +124,216 @@ TIME_MAPPING: Dict[str, str] = {
 # ============================================================================
 
 MAX_AMOUNT = "999999999.99"
+MAX_AMOUNT_DECIMAL = Decimal(MAX_AMOUNT)
 MSG_INVALID_AMOUNT = f"❌ Неверная сумма. Введите положительное число до {MAX_AMOUNT}"
 MSG_INVALID_FORMAT = "❌ Неверный формат. Введите число (например: 5000 или 5000.50)"
 
+# ============================================================================
+# Premium System
+# ============================================================================
+
+FREE_TIER_MAX_TRANSACTIONS = 50
+FREE_TIER_MAX_FAMILIES = 1
+FREE_TIER_MAX_CUSTOM_CATEGORIES = 5
+PREMIUM_STARS_PRICE = 1000
+
+MSG_PREMIUM_UPGRADE = (
+    "⭐ <b>Разблокируйте Premium</b>\n\n"
+    "Вы достигли лимита бесплатного плана.\n\n"
+    "Premium включает:\n"
+    "• ♾️ Безлимитные транзакции\n"
+    "• 👨‍👩‍👧‍👦 Неограниченное количество семей\n"
+    "• 🏷️ Неограниченные пользовательские категории\n"
+    "• 📊 Полная история статистики\n"
+    "• 📸 Сканирование чеков\n"
+    "• 📱 Разбор SMS (скоро)\n\n"
+    "Стоимость: <b>{price} ⭐ Stars</b> — единоразовая покупка"
+)
+
+MSG_TRANSACTION_LIMIT = (
+    "📊 Вы использовали <b>{count}/{limit}</b> транзакций в этом месяце.\n\n"
+)
+
+MSG_FAMILY_LIMIT = (
+    "👨‍👩‍👧‍👦 Вы уже состоите в <b>{count}</b> семье. "
+    "Бесплатный план поддерживает максимум <b>{limit}</b>.\n\n"
+)
+
+MSG_CATEGORY_LIMIT = (
+    "🏷️ У этой семьи уже <b>{count}/{limit}</b> пользовательских категорий.\n\n"
+)
+
+MSG_STATS_PREMIUM_ONLY = (
+    "📊 Просмотр статистики за прошлые месяцы доступен в Premium.\n\n"
+)
+
+MSG_PREMIUM_ACTIVATED = (
+    "🎉 <b>Premium активирован!</b>\n\n"
+    "Теперь вам доступны все функции без ограничений.\n"
+    "Спасибо за поддержку! ❤️"
+)
+
+MSG_PREMIUM_ALREADY_ACTIVE = "✅ У вас уже активирован Premium!"
+
+MSG_PREMIUM_REQUIRED = "⭐ Эта функция доступна только для Premium-пользователей.\n\n"
+
+# ============================================================================
+# Screenshot Scanning
+# ============================================================================
+
+SCAN_DAILY_LIMIT = 10
+
+MSG_SCAN_SEND_PHOTO = (
+    "📸 <b>Сканирование чека</b>\n\n"
+    "Отправьте фото чека или скриншот банковского приложения.\n\n"
+    "Я распознаю все суммы и предложу добавить каждую отдельно."
+)
+
+MSG_SCAN_PROCESSING = "⏳ Анализирую изображение..."
+
+MSG_SCAN_FOUND_ITEMS = (
+    "📸 <b>Результат сканирования</b>\n\n"
+    "Найдено сумм: <b>{count}</b>\n\n"
+    "{items_preview}"
+)
+
+MSG_SCAN_ITEM = (
+    "💰 <b>Сумма {current}/{total}</b>\n\n"
+    "Сумма: <b>{amount}</b>\n"
+    "{description_line}"
+    "\nВыберите действие:"
+)
+
+MSG_SCAN_DESCRIPTION_LINE = "📝 Описание: {description}\n"
+
+MSG_SCAN_ENTER_DESCRIPTION = (
+    "📝 <b>Описание расхода</b>\n\n"
+    "💰 Сумма: <b>{amount}</b>\n"
+    "🏷️ Категория: {category}\n\n"
+    "Введите описание или нажмите кнопку ниже:"
+)
+
+MSG_SCAN_NO_AMOUNTS = (
+    "❌ Не удалось найти суммы на изображении.\n\n"
+    "Попробуйте отправить более чёткое фото."
+)
+
+MSG_SCAN_DAILY_LIMIT = (
+    "📸 Вы использовали <b>{count}/{limit}</b> сканирований сегодня.\n\n"
+    "Лимит обновится завтра."
+)
+
+MSG_SCAN_SAVED = "✅ Сохранено: <b>{amount}</b> → {category}"
+
+MSG_SCAN_SUMMARY = (
+    "📊 <b>Сканирование завершено!</b>\n\n"
+    "Найдено: <b>{total}</b>\n"
+    "Сохранено: <b>{saved}</b>\n"
+    "Пропущено: <b>{skipped}</b>"
+)
+
+# ============================================================================
+# Text Expense Parsing — Category Keywords
+# ============================================================================
+
+CATEGORY_KEYWORDS: Dict[str, list[str]] = {
+    "Продукты": [
+        "кофе", "кафе", "ресторан", "обед", "завтрак", "ужин", "продукты",
+        "магазин", "пятёрочка", "пятерочка", "перекрёсток", "перекресток",
+        "ашан", "вкусвилл", "столовая", "еда", "пицца", "бургер", "суши",
+        "фастфуд", "доставка еды", "супермаркет", "лента", "дикси",
+        "мясо", "хлеб", "молоко", "макдоналдс",
+    ],
+    "Транспорт": [
+        "такси", "метро", "автобус", "бензин", "парковка", "яндекс го",
+        "убер", "каршеринг", "электричка", "поезд", "самолёт", "самолет",
+        "билет на поезд", "проезд", "трамвай", "троллейбус",
+    ],
+    "Здоровье": [
+        "аптека", "врач", "стоматолог", "клиника", "анализы", "лекарства",
+        "больница", "медицина", "витамины", "линзы",
+    ],
+    "Развлечения": [
+        "кино", "театр", "бар", "клуб", "концерт", "игра", "музей",
+        "билет", "подписка", "netflix", "spotify", "кинотеатр",
+    ],
+    "Одежда": [
+        "одежда", "обувь", "куртка", "джинсы", "футболка", "платье",
+        "кроссовки", "сумка",
+    ],
+}
+
+INCOME_CATEGORY_KEYWORDS: Dict[str, list[str]] = {
+    "Зарплата": ["зарплата", "зп", "оклад", "аванс"],
+    "Премия": ["премия", "бонус"],
+    "Подарки": ["подарок", "подарки"],
+    "Кэшбэк": ["кэшбэк", "кешбэк", "cashback", "возврат"],
+}
+
+MSG_TEXT_EXPENSE_SAVED = "✅ {icon} {category}: {amount} — {description}"
+MSG_TEXT_EXPENSE_SAVED_NO_DESC = "✅ {icon} {category}: {amount}"
+MSG_TEXT_INCOME_SAVED = "✅ Доход: {amount} — {description}"
+MSG_TEXT_INCOME_SAVED_NO_DESC = "✅ Доход: {amount}"
+MSG_TEXT_EXPENSE_SELECT_CATEGORY = (
+    "💰 <b>Сумма:</b> {amount}\n"
+    "📝 <b>Описание:</b> {description}\n\n"
+    "Выберите категорию:"
+)
+MSG_TEXT_EXPENSE_SELECT_FAMILY = (
+    "💰 <b>Сумма:</b> {amount}\n"
+    "📝 <b>Описание:</b> {description}\n\n"
+    "Выберите семью:"
+)
+
+# ============================================================================
+# Deep Link Invitations
+# ============================================================================
+
+DAILY_SUMMARY_TIME_MAPPING: Dict[str, int] = {
+    "daily_time_18": 18,
+    "daily_time_20": 20,
+    "daily_time_21": 21,
+    "daily_time_22": 22,
+}
+
+MSG_DEEP_LINK_JOINED = (
+    "🎉 Вы присоединились к семье <b>{family_name}</b>!\n\n"
+    "Теперь вы можете вести совместный бюджет."
+)
+MSG_DEEP_LINK_ALREADY_MEMBER = "ℹ️ Вы уже состоите в семье <b>{family_name}</b>."
+MSG_DEEP_LINK_INVALID = "❌ Ссылка приглашения недействительна или устарела."
+
+MSG_SHARE_INVITE = (
+    "👨‍👩‍👧‍👦 Присоединяйся к семейному бюджету «{family_name}»!\n"
+    "Будем вести расходы вместе 📊\n\n"
+    "👉 {deep_link}"
+)
+MSG_SHARE_INVITE_SENT = (
+    "📤 <b>Ссылка для приглашения</b>\n\n"
+    "Отправьте эту ссылку тому, кого хотите пригласить:\n\n"
+    "<code>{deep_link}</code>\n\n"
+    "Или перешлите сообщение выше."
+)
+MSG_SHARE_INVITE_SELECT_FAMILY = (
+    "📤 <b>Пригласить в семью</b>\n\n"
+    "Выберите семью, в которую хотите пригласить:"
+)
+MSG_SHARE_INVITE_NO_FAMILIES = "❌ Вы не состоите ни в одной семье."
+
+# ============================================================================
+# Inline Mode
+# ============================================================================
+
+MSG_INLINE_EXPENSE_TITLE = "💸 Расход: {amount} — {description}"
+MSG_INLINE_EXPENSE_TITLE_NO_DESC = "💸 Расход: {amount}"
+MSG_INLINE_INCOME_TITLE = "💰 Доход: {amount} — {description}"
+MSG_INLINE_INCOME_TITLE_NO_DESC = "💰 Доход: {amount}"
+MSG_INLINE_EXPENSE_BODY = "✅ {icon} {category}: {amount} — {description}"
+MSG_INLINE_EXPENSE_BODY_NO_DESC = "✅ {icon} {category}: {amount}"
+MSG_INLINE_INCOME_BODY = "✅ Доход: {amount} — {description}"
+MSG_INLINE_INCOME_BODY_NO_DESC = "✅ Доход: {amount}"
+MSG_INLINE_DESCRIPTION = "Нажмите, чтобы сохранить"
+MSG_INLINE_NO_PARSE = "Введите сумму, например: 500 кофе"
+MSG_INLINE_NOT_REGISTERED = (
+    "Вы не зарегистрированы. Откройте бота и нажмите /start"
+)
