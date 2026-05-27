@@ -210,3 +210,116 @@ class TestBudgetLimitCRUD:
             test_session, limit.id, "2026-05", 80
         )
         assert sent is True
+
+
+from unittest.mock import AsyncMock
+from bot.database.models import Expense, FamilyMember, RoleEnum
+
+
+class TestBudgetChecker:
+    async def _setup_family_with_limit(
+        self, test_session, test_user, test_family, test_category, limit_amount="10000"
+    ):
+        member = FamilyMember(
+            user_id=test_user.id, family_id=test_family.id, role=RoleEnum.ADMIN
+        )
+        test_session.add(member)
+        await test_session.flush()
+
+        limit = await crud.create_budget_limit(
+            test_session,
+            family_id=test_family.id,
+            category_id=test_category.id,
+            monthly_limit=Decimal(limit_amount),
+            created_by_user_id=test_user.id,
+        )
+        return limit
+
+    async def test_no_notification_below_80(
+        self, test_session: AsyncSession, test_user: User, test_family: Family, test_category: Category
+    ):
+        from bot.utils.budget_checker import check_budget_after_expense
+
+        await self._setup_family_with_limit(test_session, test_user, test_family, test_category)
+
+        expense = Expense(
+            user_id=test_user.id, family_id=test_family.id,
+            category_id=test_category.id, amount=Decimal("5000"),
+        )
+        test_session.add(expense)
+        await test_session.flush()
+
+        bot = AsyncMock()
+        await check_budget_after_expense(bot, test_session, test_family.id, test_category.id)
+        bot.send_message.assert_not_called()
+
+    async def test_notification_at_80(
+        self, test_session: AsyncSession, test_user: User, test_family: Family, test_category: Category
+    ):
+        from bot.utils.budget_checker import check_budget_after_expense
+
+        await self._setup_family_with_limit(test_session, test_user, test_family, test_category)
+
+        expense = Expense(
+            user_id=test_user.id, family_id=test_family.id,
+            category_id=test_category.id, amount=Decimal("8500"),
+        )
+        test_session.add(expense)
+        await test_session.flush()
+
+        bot = AsyncMock()
+        await check_budget_after_expense(bot, test_session, test_family.id, test_category.id)
+        bot.send_message.assert_called_once()
+        call_kwargs = bot.send_message.call_args[1]
+        assert "Лимит почти исчерпан" in call_kwargs["text"]
+
+    async def test_notification_at_100(
+        self, test_session: AsyncSession, test_user: User, test_family: Family, test_category: Category
+    ):
+        from bot.utils.budget_checker import check_budget_after_expense
+
+        await self._setup_family_with_limit(test_session, test_user, test_family, test_category)
+
+        expense = Expense(
+            user_id=test_user.id, family_id=test_family.id,
+            category_id=test_category.id, amount=Decimal("10500"),
+        )
+        test_session.add(expense)
+        await test_session.flush()
+
+        bot = AsyncMock()
+        await check_budget_after_expense(bot, test_session, test_family.id, test_category.id)
+        assert bot.send_message.call_count == 1
+        call_kwargs = bot.send_message.call_args[1]
+        assert "Лимит превышен" in call_kwargs["text"]
+
+    async def test_no_duplicate_notification(
+        self, test_session: AsyncSession, test_user: User, test_family: Family, test_category: Category
+    ):
+        from bot.utils.budget_checker import check_budget_after_expense
+
+        await self._setup_family_with_limit(test_session, test_user, test_family, test_category)
+
+        expense = Expense(
+            user_id=test_user.id, family_id=test_family.id,
+            category_id=test_category.id, amount=Decimal("8500"),
+        )
+        test_session.add(expense)
+        await test_session.flush()
+
+        bot = AsyncMock()
+        await check_budget_after_expense(bot, test_session, test_family.id, test_category.id)
+        assert bot.send_message.call_count == 1
+
+        bot.reset_mock()
+        await check_budget_after_expense(bot, test_session, test_family.id, test_category.id)
+        bot.send_message.assert_not_called()
+
+    async def test_no_limit_no_notification(
+        self, test_session: AsyncSession, test_user: User, test_family: Family, test_category: Category
+    ):
+        from bot.utils.budget_checker import check_budget_after_expense
+
+        bot = AsyncMock()
+        await check_budget_after_expense(bot, test_session, test_family.id, test_category.id)
+        bot.send_message.assert_not_called()
