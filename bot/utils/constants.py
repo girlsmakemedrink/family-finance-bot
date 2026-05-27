@@ -437,3 +437,33 @@ MSG_GOAL_SHARE_CARD = (
     "{deadline_line}"
     "\n— Семейный бюджет 🏠"
 )
+
+# ============================================================================
+# Budget Limits
+# ============================================================================
+
+MAX_BUDGET_LIMITS_PER_FAMILY = 20
+
+MSG_BUDGETS_TITLE = "📊 <b>Лимиты расходов</b>"
+MSG_BUDGETS_EMPTY = "Лимитов пока нет.\nУстанови лимит, чтобы контролировать расходы! 📊"
+MSG_BUDGETS_NO_FAMILY = "Для лимитов нужна семья. Создай или присоединись к семье."
+MSG_BUDGET_CREATED = "✅ Лимит {limit} на «{category}» установлен!"
+MSG_BUDGET_UPDATED = "✅ Лимит на «{category}» обновлён: {limit}"
+MSG_BUDGET_DELETED = "🗑 Лимит на «{category}» удалён."
+MSG_BUDGET_CONFIRM_DELETE = "Удалить лимит на «{category}»?"
+MSG_BUDGET_SELECT_FAMILY = "Выбери семью для лимитов:"
+MSG_BUDGET_SELECT_CATEGORY = "Выбери категорию расходов:"
+MSG_BUDGET_ENTER_AMOUNT = "Введи месячный лимит для «{category}»:"
+MSG_BUDGET_ENTER_NEW_AMOUNT = "Введи новый лимит для «{category}»:"
+MSG_BUDGET_NO_CATEGORIES = "Нет доступных категорий для лимита."
+MSG_BUDGET_LIMIT_REACHED = "Максимум {limit} лимитов на семью."
+MSG_BUDGET_80_NOTIFICATION = (
+    "⚠️ <b>Лимит почти исчерпан</b>\n\n"
+    "{icon} {category}: {spent} / {limit} ({pct}%)\n"
+    "Осталось: {remaining}"
+)
+MSG_BUDGET_100_NOTIFICATION = (
+    "🚫 <b>Лимит превышен!</b>\n\n"
+    "{icon} {category}: {spent} / {limit} ({pct}%)\n"
+    "Превышение: {overspent}"
+)

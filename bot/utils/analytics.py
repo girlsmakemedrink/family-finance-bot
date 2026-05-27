@@ -33,6 +33,9 @@ EVENT_SCAN_RECEIPT = "scan_receipt"
 EVENT_GOAL_CREATED = "goal_created"
 EVENT_GOAL_DEPOSIT = "goal_deposit"
 EVENT_GOAL_COMPLETED = "goal_completed"
+EVENT_BUDGET_CREATED = "budget_created"
+EVENT_BUDGET_80_TRIGGERED = "budget_80_triggered"
+EVENT_BUDGET_100_TRIGGERED = "budget_100_triggered"
 
 
 async def track_event(
