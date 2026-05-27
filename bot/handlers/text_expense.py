@@ -32,6 +32,9 @@ from bot.utils.text_parser import (
 )
 
 from bot.utils.analytics import track_event, EVENT_FIRST_EXPENSE, EVENT_TEXT_EXPENSE
+from bot.utils.constants import FEEDBACK_TRIGGER_10TH_EXPENSE, MSG_FEEDBACK_10TH_EXPENSE
+from bot.utils.feedback import build_feedback_keyboard, should_show_feedback
+from bot.handlers.feedback import handle_feedback_comment_text
 
 logger = logging.getLogger(__name__)
 
@@ -56,6 +59,10 @@ async def handle_text_message(
     update: Update, context: ContextTypes.DEFAULT_TYPE
 ) -> None:
     if not update.message or not update.message.text or not update.effective_user:
+        return
+
+    if context.user_data.get("awaiting_feedback_comment"):
+        await handle_feedback_comment_text(update, context)
         return
 
     parsed = parse_transaction_text(update.message.text)
@@ -182,6 +189,7 @@ async def _save_and_reply(
         family_members = await crud.get_family_members(session, family_id)
         await notify_expense_to_family(context.bot, expense, family_members)
         from bot.utils.budget_checker import check_budget_after_expense
+
         await check_budget_after_expense(context.bot, session, family_id, category_id)
         icon = category.icon if category else "📦"
         cat_name = category.name if category else "Прочее"
@@ -198,6 +206,7 @@ async def _save_and_reply(
             )
 
     # Check if this is the user's first expense
+    feedback_keyboard = None
     if not parsed.is_income:
         expense_count = await crud.get_user_expense_count(session, user_id)
         if expense_count == 1:
@@ -208,10 +217,21 @@ async def _save_and_reply(
                 event_type=EVENT_FIRST_EXPENSE,
                 metadata={"via": "text"},
             )
+        elif expense_count == 10:
+            if await should_show_feedback(session, user_id, FEEDBACK_TRIGGER_10TH_EXPENSE):
+                feedback_keyboard = build_feedback_keyboard(FEEDBACK_TRIGGER_10TH_EXPENSE)
+                msg += MSG_FEEDBACK_10TH_EXPENSE
 
-    await track_event(session, user_id=user_id, event_type=EVENT_TEXT_EXPENSE, metadata={"amount": str(parsed.amount)})
+    await track_event(
+        session,
+        user_id=user_id,
+        event_type=EVENT_TEXT_EXPENSE,
+        metadata={"amount": str(parsed.amount)},
+    )
 
-    await update.message.reply_text(msg, parse_mode=HTML_PARSE_MODE)
+    await update.message.reply_text(
+        msg, parse_mode=HTML_PARSE_MODE, reply_markup=feedback_keyboard
+    )
     kind = "income" if parsed.is_income else "expense"
     logger.info(
         f"Text {kind}: user={user_id}, "
@@ -350,6 +370,7 @@ async def _save_and_reply_callback(
         family_members = await crud.get_family_members(session, family_id)
         await notify_expense_to_family(context.bot, expense, family_members)
         from bot.utils.budget_checker import check_budget_after_expense
+
         await check_budget_after_expense(context.bot, session, family_id, category_id)
         icon = category.icon if category else "📦"
         cat_name = category.name if category else "Прочее"
@@ -365,6 +386,7 @@ async def _save_and_reply_callback(
                 icon=icon, category=cat_name, amount=format_amount(parsed.amount)
             )
     # Check if this is the user's first expense
+    feedback_keyboard = None
     if not parsed.is_income:
         expense_count = await crud.get_user_expense_count(session, user_id)
         if expense_count == 1:
@@ -375,9 +397,20 @@ async def _save_and_reply_callback(
                 event_type=EVENT_FIRST_EXPENSE,
                 metadata={"via": "text"},
             )
+        elif expense_count == 10:
+            if await should_show_feedback(session, user_id, FEEDBACK_TRIGGER_10TH_EXPENSE):
+                feedback_keyboard = build_feedback_keyboard(FEEDBACK_TRIGGER_10TH_EXPENSE)
+                msg += MSG_FEEDBACK_10TH_EXPENSE
 
-    await track_event(session, user_id=user_id, event_type=EVENT_TEXT_EXPENSE, metadata={"amount": str(parsed.amount)})
-    await update.callback_query.edit_message_text(msg, parse_mode=HTML_PARSE_MODE)
+    await track_event(
+        session,
+        user_id=user_id,
+        event_type=EVENT_TEXT_EXPENSE,
+        metadata={"amount": str(parsed.amount)},
+    )
+    await update.callback_query.edit_message_text(
+        msg, parse_mode=HTML_PARSE_MODE, reply_markup=feedback_keyboard
+    )
 
 
 text_expense_handler = MessageHandler(
