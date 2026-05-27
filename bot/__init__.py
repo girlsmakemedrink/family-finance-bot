@@ -156,6 +156,17 @@ class FamilyFinanceBot:
             create_budget_handler,
             edit_budget_handler,
         )
+        from bot.handlers.recurring import (
+            create_recurring_handler,
+            edit_recurring_handler,
+            recurring_command_handler,
+            recurring_confirm_delete_handler,
+            recurring_delete_handler,
+            recurring_detail_handler,
+            recurring_family_select_handler,
+            recurring_list_handler,
+            recurring_toggle_handler,
+        )
         from bot.handlers.settings import (
             currency_selection_handler,
             daily_summary_time_handler_setting,
@@ -235,6 +246,7 @@ class FamilyFinanceBot:
             recent_operations_command_handler,
             goals_command_handler,
             budgets_command_handler,
+            recurring_command_handler,
         )
 
         # Register conversation handlers (must be before callback handlers)
@@ -258,6 +270,8 @@ class FamilyFinanceBot:
             edit_goal_handler,
             create_budget_handler,
             edit_budget_handler,
+            create_recurring_handler,
+            edit_recurring_handler,
         )
 
         # Register family command handlers
@@ -362,11 +376,20 @@ class FamilyFinanceBot:
         app.add_handler(budget_delete_handler)
         app.add_handler(budget_confirm_delete_handler)
 
+        # Register recurring transaction callback handlers
+        app.add_handler(recurring_list_handler)
+        app.add_handler(recurring_family_select_handler)
+        app.add_handler(recurring_detail_handler)
+        app.add_handler(recurring_toggle_handler)
+        app.add_handler(recurring_delete_handler)
+        app.add_handler(recurring_confirm_delete_handler)
+
         # Register start callback handler
         app.add_handler(start_callback_handler)
 
         # More menu handler
         from bot.handlers.navigation import more_menu_callback
+
         register_callback_handler(more_menu_callback, "^more_menu$")
 
         # Navigation handler already registered in group=-1 at the beginning
@@ -410,6 +433,7 @@ class FamilyFinanceBot:
                     BotCommand("start", "Главное меню"),
                     BotCommand("goals", "Цели накоплений"),
                     BotCommand("budgets", "Лимиты расходов"),
+                    BotCommand("recurring", "Автоплатежи"),
                     BotCommand("help", "Помощь и инструкции"),
                     BotCommand("settings", "Настройки"),
                     BotCommand("about", "О боте"),

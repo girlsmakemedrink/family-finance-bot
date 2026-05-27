@@ -32,6 +32,7 @@ NAVIGATION_ROUTES: Dict[str, tuple[str, str]] = {
     "scan_receipt": ("bot.handlers.screenshot", "scan_start"),
     "goals": ("bot.handlers.goals", "goals_list_callback"),
     "budgets": ("bot.handlers.budgets", "budgets_list_callback"),
+    "recurring": ("bot.handlers.recurring", "recurring_list_callback"),
 }
 
 
@@ -143,7 +144,9 @@ navigation_back_callback_handler = CallbackQueryHandler(
 )
 
 
-async def more_menu_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+async def more_menu_callback(
+    update: Update, context: ContextTypes.DEFAULT_TYPE
+) -> None:
     """Show the secondary 'More...' menu."""
     from bot.utils.keyboards import get_more_menu_keyboard
 

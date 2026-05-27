@@ -9,7 +9,12 @@ from telegram import Bot
 from telegram.error import TelegramError
 
 from bot.database import crud, get_db
-from bot.utils.constants import HTML_PARSE_MODE, TELEGRAM_MAX_MESSAGE_LENGTH
+from bot.utils.constants import (
+    HTML_PARSE_MODE,
+    MSG_RECURRING_EXECUTED,
+    MSG_RECURRING_EXECUTED_DESC,
+    TELEGRAM_MAX_MESSAGE_LENGTH,
+)
 from bot.utils.formatters import format_amount, format_month_year
 from bot.utils.helpers import split_text_by_lines
 
@@ -177,7 +182,9 @@ async def check_and_send_monthly_summaries(bot: Bot) -> None:
             from bot.database.models import User
 
             result = await session.execute(
-                select(User).where(User.monthly_summary_enabled == True)
+                select(User).where(
+                    User.monthly_summary_enabled == True  # noqa: E712
+                )
             )
             users = result.scalars().all()
 
@@ -190,7 +197,8 @@ async def check_and_send_monthly_summaries(bot: Bot) -> None:
                     today_date = now.date()
                     if last_sent_date == today_date:
                         logger.debug(
-                            f"Skipping user {user.id}: monthly summary already sent today ({last_sent_date})"
+                            f"Skipping user {user.id}: "
+                            f"already sent today ({last_sent_date})"
                         )
                         continue
 
@@ -306,9 +314,7 @@ async def check_and_send_daily_digests(bot: Bot) -> None:
                     sent_count += 1
                     await asyncio.sleep(SUMMARY_SEND_DELAY_SECONDS)
                 except TelegramError as e:
-                    logger.error(
-                        f"Failed to send daily digest to user {user.id}: {e}"
-                    )
+                    logger.error(f"Failed to send daily digest to user {user.id}: {e}")
                 except Exception as e:
                     logger.error(
                         f"Error processing daily digest for user {user.id}: {e}",
@@ -317,8 +323,121 @@ async def check_and_send_daily_digests(bot: Bot) -> None:
 
             logger.info(f"Daily digest: sent {sent_count} messages")
         except Exception as e:
+            logger.error(f"Error in check_and_send_daily_digests: {e}", exc_info=True)
+
+
+async def execute_single_recurring(
+    session, rt, today, bot: Bot
+) -> bool:
+    if rt.last_run_date == today:
+        return False
+
+    from bot.database.models import CategoryTypeEnum
+
+    if rt.transaction_type == CategoryTypeEnum.EXPENSE:
+        await crud.create_expense(
+            session,
+            user_id=rt.created_by_user_id,
+            family_id=rt.family_id,
+            category_id=rt.category_id,
+            amount=float(rt.amount),
+            description=rt.description,
+        )
+    else:
+        await crud.create_income(
+            session,
+            user_id=rt.created_by_user_id,
+            family_id=rt.family_id,
+            category_id=rt.category_id,
+            amount=float(rt.amount),
+            description=rt.description,
+        )
+
+    from bot.database.crud import _advance_next_run_date
+
+    rt.last_run_date = today
+    rt.next_run_date = _advance_next_run_date(rt.next_run_date, rt.day_of_month)
+    await session.flush()
+
+    icon = rt.category.icon if rt.category else "📦"
+    cat_name = rt.category.name if rt.category else "?"
+    if rt.description:
+        text = MSG_RECURRING_EXECUTED_DESC.format(
+            icon=icon,
+            category=cat_name,
+            amount=format_amount(rt.amount),
+            description=rt.description,
+        )
+    else:
+        text = MSG_RECURRING_EXECUTED.format(
+            icon=icon,
+            category=cat_name,
+            amount=format_amount(rt.amount),
+        )
+
+    try:
+        await bot.send_message(
+            chat_id=rt.created_by.telegram_id,
+            text=text,
+            parse_mode=HTML_PARSE_MODE,
+        )
+    except TelegramError as e:
+        logger.warning(f"Failed to notify user {rt.created_by_user_id}: {e}")
+
+    if rt.transaction_type == CategoryTypeEnum.EXPENSE:
+        try:
+            from bot.utils.budget_checker import check_budget_after_expense
+
+            await check_budget_after_expense(
+                bot, session, rt.family_id, rt.category_id
+            )
+        except Exception as e:
+            logger.warning(f"Budget check failed for recurring {rt.id}: {e}")
+
+    try:
+        from bot.utils.analytics import EVENT_RECURRING_EXECUTED, track_event
+
+        await track_event(
+            session,
+            user_id=rt.created_by_user_id,
+            event_type=EVENT_RECURRING_EXECUTED,
+        )
+    except Exception:
+        pass
+
+    return True
+
+
+async def check_and_execute_recurring_transactions(bot: Bot) -> None:
+    from datetime import date as date_type
+
+    today = date_type.today()
+    logger.info(f"Checking recurring transactions for {today}")
+
+    async for session in get_db():
+        try:
+            due = await crud.get_due_recurring_transactions(session, today)
+            logger.info(f"Found {len(due)} due recurring transactions")
+
+            executed = 0
+            for rt in due:
+                try:
+                    result = await execute_single_recurring(
+                        session, rt, today, bot
+                    )
+                    if result:
+                        executed += 1
+                except Exception as e:
+                    logger.error(f"Error executing recurring {rt.id}: {e}")
+
+            await session.commit()
+            logger.info(
+                f"Recurring transactions: executed {executed}/{len(due)}"
+            )
+        except Exception as e:
             logger.error(
-                f"Error in check_and_send_daily_digests: {e}", exc_info=True
+                f"Error in check_and_execute_recurring_transactions: {e}",
+                exc_info=True,
             )
 
 
@@ -336,6 +455,7 @@ async def run_scheduler(bot: Bot) -> None:
         try:
             await check_and_send_monthly_summaries(bot)
             await check_and_send_daily_digests(bot)
+            await check_and_execute_recurring_transactions(bot)
 
             await asyncio.sleep(SCHEDULER_CHECK_INTERVAL_SECONDS)
 

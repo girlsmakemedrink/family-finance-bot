@@ -265,3 +265,174 @@ class TestRecurringCRUD:
             test_session, test_family.id
         )
         assert count == 3
+
+
+from unittest.mock import AsyncMock
+
+from bot.database.models import Expense, Income
+
+
+class TestRecurringScheduler:
+    async def test_execute_recurring_creates_expense(
+        self, test_session: AsyncSession, test_user: User, test_family: Family,
+        test_category: Category, test_family_member,
+    ):
+        today = date.today()
+        rt = await crud.create_recurring_transaction(
+            test_session,
+            family_id=test_family.id,
+            user_id=test_user.id,
+            category_id=test_category.id,
+            transaction_type=CategoryTypeEnum.EXPENSE,
+            amount=Decimal("1500"),
+            description="Netflix",
+            day_of_month=today.day if today.day <= 28 else 1,
+        )
+        rt.next_run_date = today
+        await test_session.flush()
+        await test_session.commit()
+
+        from bot.scheduler import execute_single_recurring
+
+        mock_bot = AsyncMock()
+        result = await execute_single_recurring(
+            test_session, rt, today, mock_bot
+        )
+        assert result is True
+
+        from sqlalchemy import select as sa_select
+
+        expenses = (
+            await test_session.execute(
+                sa_select(Expense).where(
+                    Expense.family_id == test_family.id,
+                    Expense.description == "Netflix",
+                )
+            )
+        ).scalars().all()
+        assert len(expenses) == 1
+        assert expenses[0].amount == Decimal("1500")
+
+        await test_session.refresh(rt)
+        assert rt.last_run_date == today
+        assert rt.next_run_date > today
+
+    async def test_execute_recurring_creates_income(
+        self, test_session: AsyncSession, test_user: User, test_family: Family,
+        test_category: Category, test_family_member,
+    ):
+        today = date.today()
+        rt = await crud.create_recurring_transaction(
+            test_session,
+            family_id=test_family.id,
+            user_id=test_user.id,
+            category_id=test_category.id,
+            transaction_type=CategoryTypeEnum.INCOME,
+            amount=Decimal("100000"),
+            description="Зарплата",
+            day_of_month=today.day if today.day <= 28 else 1,
+        )
+        rt.next_run_date = today
+        await test_session.flush()
+        await test_session.commit()
+
+        from bot.scheduler import execute_single_recurring
+
+        mock_bot = AsyncMock()
+        result = await execute_single_recurring(
+            test_session, rt, today, mock_bot
+        )
+        assert result is True
+
+        from sqlalchemy import select as sa_select
+
+        incomes = (
+            await test_session.execute(
+                sa_select(Income).where(
+                    Income.family_id == test_family.id,
+                    Income.description == "Зарплата",
+                )
+            )
+        ).scalars().all()
+        assert len(incomes) == 1
+        assert incomes[0].amount == Decimal("100000")
+
+    async def test_deduplication_skips_already_run(
+        self, test_session: AsyncSession, test_user: User, test_family: Family,
+        test_category: Category, test_family_member,
+    ):
+        today = date.today()
+        rt = await crud.create_recurring_transaction(
+            test_session,
+            family_id=test_family.id,
+            user_id=test_user.id,
+            category_id=test_category.id,
+            transaction_type=CategoryTypeEnum.EXPENSE,
+            amount=Decimal("500"),
+            description="Already ran",
+            day_of_month=1,
+        )
+        rt.next_run_date = today
+        rt.last_run_date = today
+        await test_session.flush()
+        await test_session.commit()
+
+        from bot.scheduler import execute_single_recurring
+
+        mock_bot = AsyncMock()
+        result = await execute_single_recurring(
+            test_session, rt, today, mock_bot
+        )
+        assert result is False
+
+
+class TestRecurringHandler:
+    async def test_build_recurring_list_text_empty(self):
+        from bot.handlers.recurring import _build_recurring_list_text
+
+        text = _build_recurring_list_text([], "Test Family")
+        assert "Автоплатежи" in text
+        assert "Автоплатежей пока нет" in text
+
+    async def test_build_recurring_list_text_with_items(
+        self, test_session: AsyncSession, test_user: User, test_family: Family,
+        test_category: Category,
+    ):
+        from bot.handlers.recurring import _build_recurring_list_text
+
+        rt = await crud.create_recurring_transaction(
+            test_session,
+            family_id=test_family.id,
+            user_id=test_user.id,
+            category_id=test_category.id,
+            transaction_type=CategoryTypeEnum.EXPENSE,
+            amount=Decimal("1500"),
+            description="Netflix",
+            day_of_month=15,
+        )
+        fetched = await crud.get_recurring_transaction(test_session, rt.id)
+        text = _build_recurring_list_text([fetched], "Test Family")
+        assert "Netflix" in text
+        assert "15" in text
+
+    async def test_build_recurring_detail_text(
+        self, test_session: AsyncSession, test_user: User, test_family: Family,
+        test_category: Category,
+    ):
+        from bot.handlers.recurring import _build_recurring_detail_text
+
+        rt = await crud.create_recurring_transaction(
+            test_session,
+            family_id=test_family.id,
+            user_id=test_user.id,
+            category_id=test_category.id,
+            transaction_type=CategoryTypeEnum.EXPENSE,
+            amount=Decimal("1500"),
+            description="Netflix",
+            day_of_month=15,
+        )
+        fetched = await crud.get_recurring_transaction(test_session, rt.id)
+        text = _build_recurring_detail_text(fetched)
+        assert "Netflix" in text
+        assert "15" in text
+        assert "Расход" in text
