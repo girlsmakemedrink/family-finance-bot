@@ -234,9 +234,7 @@ async def scan_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
         text = MSG_PREMIUM_REQUIRED + MSG_PREMIUM_UPGRADE.format(
             price=PREMIUM_STARS_PRICE
         )
-        await _send_or_edit(
-            update, text, reply_markup=build_upgrade_keyboard()
-        )
+        await _send_or_edit(update, text, reply_markup=build_upgrade_keyboard())
         return ConversationHandler.END
 
     count = _get_scan_count(context)
@@ -249,17 +247,13 @@ async def scan_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
         return ConversationHandler.END
 
     cancel_kb = InlineKeyboardMarkup(
-        [[InlineKeyboardButton(
-            "❌ Отмена", callback_data=CallbackPattern.CANCEL
-        )]]
+        [[InlineKeyboardButton("❌ Отмена", callback_data=CallbackPattern.CANCEL)]]
     )
     await _send_or_edit(update, MSG_SCAN_SEND_PHOTO, reply_markup=cancel_kb)
     return ConversationState.WAITING_PHOTO
 
 
-async def scan_receive_photo(
-    update: Update, context: ContextTypes.DEFAULT_TYPE
-) -> int:
+async def scan_receive_photo(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     if not update.message or not update.message.photo:
         await update.message.reply_text(
             "📸 Пожалуйста, отправьте фото чека или скриншот."
@@ -277,13 +271,9 @@ async def scan_receive_photo(
     except Exception as e:
         logger.error(f"Error downloading photo: {e}")
         cancel_kb = InlineKeyboardMarkup(
-            [[InlineKeyboardButton(
-                "❌ Отмена", callback_data=CallbackPattern.CANCEL
-            )]]
+            [[InlineKeyboardButton("❌ Отмена", callback_data=CallbackPattern.CANCEL)]]
         )
-        await processing_msg.edit_text(
-            MSG_SCAN_NO_AMOUNTS, reply_markup=cancel_kb
-        )
+        await processing_msg.edit_text(MSG_SCAN_NO_AMOUNTS, reply_markup=cancel_kb)
         return ConversationState.WAITING_PHOTO
 
     from bot.utils.ai_extractor import extract_all_from_image
@@ -292,21 +282,14 @@ async def scan_receive_photo(
 
     if not results:
         cancel_kb = InlineKeyboardMarkup(
-            [[InlineKeyboardButton(
-                "❌ Отмена", callback_data=CallbackPattern.CANCEL
-            )]]
+            [[InlineKeyboardButton("❌ Отмена", callback_data=CallbackPattern.CANCEL)]]
         )
-        await processing_msg.edit_text(
-            MSG_SCAN_NO_AMOUNTS, reply_markup=cancel_kb
-        )
+        await processing_msg.edit_text(MSG_SCAN_NO_AMOUNTS, reply_markup=cancel_kb)
         return ConversationState.WAITING_PHOTO
 
     _increment_scan_count(context)
 
-    transactions = [
-        {"amount": r.amount, "description": r.description}
-        for r in results
-    ]
+    transactions = [{"amount": r.amount, "description": r.description} for r in results]
 
     scan_data = ScanData(
         photo_file_id=photo_file_id,
@@ -336,9 +319,7 @@ async def scan_receive_photo(
     async def get_families(session):
         return await crud.get_user_families(session, user_id)
 
-    families = await handle_db_operation(
-        get_families, "Error fetching families"
-    )
+    families = await handle_db_operation(get_families, "Error fetching families")
 
     if not families:
         await processing_msg.edit_text(
@@ -355,30 +336,21 @@ async def scan_receive_photo(
         scan_data.family_name = families[0].name
         scan_data.save_to_context(context)
 
-        text += (
-            f"\n\n👨‍👩‍👧‍👦 Семья: "
-            f"<b>{safe_html(families[0].name)}</b>"
-        )
-        await processing_msg.edit_text(
-            text, parse_mode=HTML_PARSE_MODE
-        )
+        text += f"\n\n👨‍👩‍👧‍👦 Семья: " f"<b>{safe_html(families[0].name)}</b>"
+        await processing_msg.edit_text(text, parse_mode=HTML_PARSE_MODE)
         return await _show_current_item_msg(processing_msg, context)
 
     keyboard_rows: List[List[InlineKeyboardButton]] = [
         [
             InlineKeyboardButton(
                 f.name,
-                callback_data=(
-                    f"{CallbackPattern.SELECT_FAMILY_PREFIX}{f.id}"
-                ),
+                callback_data=(f"{CallbackPattern.SELECT_FAMILY_PREFIX}{f.id}"),
             )
         ]
         for f in families
     ]
     keyboard_rows.append(
-        [InlineKeyboardButton(
-            "❌ Отмена", callback_data=CallbackPattern.CANCEL
-        )]
+        [InlineKeyboardButton("❌ Отмена", callback_data=CallbackPattern.CANCEL)]
     )
 
     text += "\n\n👨‍👩‍👧‍👦 <b>Выбери семью:</b>"
@@ -390,9 +362,7 @@ async def scan_receive_photo(
     return ConversationState.SELECT_FAMILY
 
 
-async def scan_select_family(
-    update: Update, context: ContextTypes.DEFAULT_TYPE
-) -> int:
+async def scan_select_family(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     query = update.callback_query
     await answer_query_safely(query)
 
@@ -406,9 +376,7 @@ async def scan_select_family(
     )
 
     if not family:
-        await _edit_safely(
-            query, "❌ Семья не найдена.", reply_markup=get_home_button()
-        )
+        await _edit_safely(query, "❌ Семья не найдена.", reply_markup=get_home_button())
         return ConversationHandler.END
 
     scan_data = ScanData.from_context(context)
@@ -462,9 +430,7 @@ async def _build_item_text_and_keyboard(
     return text, keyboard
 
 
-async def _show_current_item_query(
-    query, context: ContextTypes.DEFAULT_TYPE
-) -> int:
+async def _show_current_item_query(query, context: ContextTypes.DEFAULT_TYPE) -> int:
     scan_data = ScanData.from_context(context)
     text, keyboard = await _build_item_text_and_keyboard(scan_data)
     if text is None:
@@ -473,22 +439,16 @@ async def _show_current_item_query(
     return ConversationState.CONFIRM_ITEM
 
 
-async def _show_current_item_msg(
-    message, context: ContextTypes.DEFAULT_TYPE
-) -> int:
+async def _show_current_item_msg(message, context: ContextTypes.DEFAULT_TYPE) -> int:
     scan_data = ScanData.from_context(context)
     text, keyboard = await _build_item_text_and_keyboard(scan_data)
     if text is None:
         return await _show_summary_msg(message, context)
-    await message.edit_text(
-        text, parse_mode=HTML_PARSE_MODE, reply_markup=keyboard
-    )
+    await message.edit_text(text, parse_mode=HTML_PARSE_MODE, reply_markup=keyboard)
     return ConversationState.CONFIRM_ITEM
 
 
-async def scan_add_item(
-    update: Update, context: ContextTypes.DEFAULT_TYPE
-) -> int:
+async def scan_add_item(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     query = update.callback_query
     await answer_query_safely(query)
 
@@ -496,9 +456,7 @@ async def scan_add_item(
     return await _show_category_selection(query, context, scan_data)
 
 
-async def scan_skip_item(
-    update: Update, context: ContextTypes.DEFAULT_TYPE
-) -> int:
+async def scan_skip_item(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     query = update.callback_query
     await answer_query_safely(query)
 
@@ -523,9 +481,7 @@ async def _show_category_selection(
             category_type=CategoryTypeEnum.EXPENSE,
         )
 
-    categories = await handle_db_operation(
-        get_categories, "Error fetching categories"
-    )
+    categories = await handle_db_operation(get_categories, "Error fetching categories")
 
     if not categories:
         await _edit_safely(
@@ -541,9 +497,7 @@ async def _show_category_selection(
     for cat in categories:
         btn = InlineKeyboardButton(
             cat.name,
-            callback_data=(
-                f"{CallbackPattern.SELECT_CATEGORY_PREFIX}{cat.id}"
-            ),
+            callback_data=(f"{CallbackPattern.SELECT_CATEGORY_PREFIX}{cat.id}"),
         )
         row.append(btn)
         if len(row) == 2:
@@ -553,9 +507,7 @@ async def _show_category_selection(
         keyboard_rows.append(row)
 
     keyboard_rows.append(
-        [InlineKeyboardButton(
-            "❌ Отмена", callback_data=CallbackPattern.CANCEL
-        )]
+        [InlineKeyboardButton("❌ Отмена", callback_data=CallbackPattern.CANCEL)]
     )
 
     tx = _current_tx(scan_data)
@@ -570,9 +522,7 @@ async def _show_category_selection(
         text += f"📝 {safe_html(tx['description'])}\n"
     text += "\nВыбери категорию расхода:"
 
-    await _edit_safely(
-        query, text, reply_markup=InlineKeyboardMarkup(keyboard_rows)
-    )
+    await _edit_safely(query, text, reply_markup=InlineKeyboardMarkup(keyboard_rows))
     return ConversationState.SELECT_CATEGORY
 
 
@@ -620,20 +570,14 @@ async def scan_select_category(
         ]
     )
     buttons.append(
-        [InlineKeyboardButton(
-            "❌ Отмена", callback_data=CallbackPattern.CANCEL
-        )]
+        [InlineKeyboardButton("❌ Отмена", callback_data=CallbackPattern.CANCEL)]
     )
 
-    await _edit_safely(
-        query, text, reply_markup=InlineKeyboardMarkup(buttons)
-    )
+    await _edit_safely(query, text, reply_markup=InlineKeyboardMarkup(buttons))
     return ConversationState.ENTER_DESCRIPTION
 
 
-async def scan_use_ocr_desc(
-    update: Update, context: ContextTypes.DEFAULT_TYPE
-) -> int:
+async def scan_use_ocr_desc(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     query = update.callback_query
     await answer_query_safely(query)
 
@@ -641,20 +585,14 @@ async def scan_use_ocr_desc(
     tx = _current_tx(scan_data)
     description = tx.get("description") if tx else None
 
-    return await _save_and_next(
-        query, context, description, is_callback=True
-    )
+    return await _save_and_next(query, context, description, is_callback=True)
 
 
-async def scan_skip_desc(
-    update: Update, context: ContextTypes.DEFAULT_TYPE
-) -> int:
+async def scan_skip_desc(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     query = update.callback_query
     await answer_query_safely(query)
 
-    return await _save_and_next(
-        query, context, None, is_callback=True
-    )
+    return await _save_and_next(query, context, None, is_callback=True)
 
 
 async def scan_enter_description_text(
@@ -663,9 +601,7 @@ async def scan_enter_description_text(
     text = update.message.text
     description = text.strip()[:200] if text else None
 
-    return await _save_and_next(
-        update, context, description, is_callback=False
-    )
+    return await _save_and_next(update, context, description, is_callback=False)
 
 
 async def _save_and_next(
@@ -681,9 +617,7 @@ async def _save_and_next(
     if not user_id or not tx:
         err = "❌ Ошибка: отсутствуют данные."
         if is_callback:
-            await _edit_safely(
-                update_or_query, err, reply_markup=get_home_button()
-            )
+            await _edit_safely(update_or_query, err, reply_markup=get_home_button())
         else:
             await update_or_query.message.reply_text(
                 err, reply_markup=get_home_button()
@@ -701,24 +635,16 @@ async def _save_and_next(
             description=description,
             receipt_photo_id=scan_data.photo_file_id,
         )
-        category = await crud.get_category_by_id(
-            session, scan_data.category_id
-        )
-        family_members = await crud.get_family_members(
-            session, scan_data.family_id
-        )
+        category = await crud.get_category_by_id(session, scan_data.category_id)
+        family_members = await crud.get_family_members(session, scan_data.family_id)
         return expense, category, family_members
 
-    result = await handle_db_operation(
-        create_expense, "Error saving scanned expense"
-    )
+    result = await handle_db_operation(create_expense, "Error saving scanned expense")
 
     if result is None:
         err = "❌ Ошибка сохранения. Попробуй позже."
         if is_callback:
-            await _edit_safely(
-                update_or_query, err, reply_markup=get_home_button()
-            )
+            await _edit_safely(update_or_query, err, reply_markup=get_home_button())
         else:
             await update_or_query.message.reply_text(
                 err, reply_markup=get_home_button()
@@ -730,14 +656,13 @@ async def _save_and_next(
     cat_name = category.name if category else "?"
 
     try:
-        await notify_expense_to_family(
-            context.bot, expense, family_members
-        )
+        await notify_expense_to_family(context.bot, expense, family_members)
     except Exception as e:
         logger.error(f"Error notifying family: {e}")
 
     from bot.utils.budget_checker import check_budget_after_expense
     from bot.database import get_db
+
     async for _budget_session in get_db():
         await check_budget_after_expense(
             context.bot, _budget_session, scan_data.family_id, scan_data.category_id
@@ -759,21 +684,15 @@ async def _save_and_next(
     if is_callback:
         await _edit_safely(update_or_query, saved_text)
         if has_more:
-            return await _show_current_item_query(
-                update_or_query, context
-            )
+            return await _show_current_item_query(update_or_query, context)
         return await _show_summary_query(update_or_query, context)
     else:
-        await update_or_query.message.reply_text(
-            saved_text, parse_mode=HTML_PARSE_MODE
-        )
+        await update_or_query.message.reply_text(saved_text, parse_mode=HTML_PARSE_MODE)
         if has_more:
             return await _show_current_item_from_message(
                 update_or_query.message, context
             )
-        return await _show_summary_from_message(
-            update_or_query.message, context
-        )
+        return await _show_summary_from_message(update_or_query.message, context)
 
 
 async def _show_current_item_from_message(
@@ -783,15 +702,11 @@ async def _show_current_item_from_message(
     text, keyboard = await _build_item_text_and_keyboard(scan_data)
     if text is None:
         return await _show_summary_from_message(message, context)
-    await message.reply_text(
-        text, parse_mode=HTML_PARSE_MODE, reply_markup=keyboard
-    )
+    await message.reply_text(text, parse_mode=HTML_PARSE_MODE, reply_markup=keyboard)
     return ConversationState.CONFIRM_ITEM
 
 
-async def _show_summary_query(
-    query, context: ContextTypes.DEFAULT_TYPE
-) -> int:
+async def _show_summary_query(query, context: ContextTypes.DEFAULT_TYPE) -> int:
     scan_data = ScanData.from_context(context)
     text, keyboard = _build_summary(scan_data)
     await _edit_safely(query, text, reply_markup=keyboard)
@@ -804,21 +719,26 @@ async def _show_summary_from_message(
 ) -> int:
     scan_data = ScanData.from_context(context)
     text, keyboard = _build_summary(scan_data)
-    await message.reply_text(
-        text, parse_mode=HTML_PARSE_MODE, reply_markup=keyboard
-    )
+    await message.reply_text(text, parse_mode=HTML_PARSE_MODE, reply_markup=keyboard)
     scan_data.clear_from_context(context)
     return ConversationHandler.END
 
 
-async def _show_summary_msg(
-    message, context: ContextTypes.DEFAULT_TYPE
-) -> int:
+async def _show_summary_msg(message, context: ContextTypes.DEFAULT_TYPE) -> int:
     scan_data = ScanData.from_context(context)
     text, keyboard = _build_summary(scan_data)
-    await message.edit_text(
-        text, parse_mode=HTML_PARSE_MODE, reply_markup=keyboard
-    )
+
+    user_id = context.user_data.get("user_id")
+    if user_id and scan_data.saved_count > 0:
+        from bot.database import get_db
+        from bot.utils.constants import FEEDBACK_TRIGGER_FIRST_SCAN
+        from bot.utils.feedback import append_feedback_row, should_show_feedback
+
+        async for session in get_db():
+            if await should_show_feedback(session, user_id, FEEDBACK_TRIGGER_FIRST_SCAN):
+                keyboard = append_feedback_row(keyboard, FEEDBACK_TRIGGER_FIRST_SCAN)
+
+    await message.edit_text(text, parse_mode=HTML_PARSE_MODE, reply_markup=keyboard)
     scan_data.clear_from_context(context)
     return ConversationHandler.END
 
@@ -837,19 +757,13 @@ def _build_summary(scan_data: ScanData) -> tuple:
                     callback_data=CallbackPattern.SCAN_START,
                 )
             ],
-            [
-                InlineKeyboardButton(
-                    "🏠 Главное меню", callback_data="start"
-                )
-            ],
+            [InlineKeyboardButton("🏠 Главное меню", callback_data="start")],
         ]
     )
     return text, keyboard
 
 
-async def scan_cancel(
-    update: Update, context: ContextTypes.DEFAULT_TYPE
-) -> int:
+async def scan_cancel(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     query = update.callback_query
     await answer_query_safely(query)
 
@@ -870,9 +784,7 @@ async def scan_cancel(
 
 scan_receipt_handler = ConversationHandler(
     entry_points=[
-        CallbackQueryHandler(
-            scan_start, pattern=f"^{CallbackPattern.SCAN_START}$"
-        ),
+        CallbackQueryHandler(scan_start, pattern=f"^{CallbackPattern.SCAN_START}$"),
         CommandHandler("scan", scan_start),
     ],
     states={
@@ -882,9 +794,7 @@ scan_receipt_handler = ConversationHandler(
         ConversationState.SELECT_FAMILY: [
             CallbackQueryHandler(
                 scan_select_family,
-                pattern=(
-                    f"^{CallbackPattern.SELECT_FAMILY_PREFIX}\\d+$"
-                ),
+                pattern=(f"^{CallbackPattern.SELECT_FAMILY_PREFIX}\\d+$"),
             ),
         ],
         ConversationState.CONFIRM_ITEM: [
@@ -900,9 +810,7 @@ scan_receipt_handler = ConversationHandler(
         ConversationState.SELECT_CATEGORY: [
             CallbackQueryHandler(
                 scan_select_category,
-                pattern=(
-                    f"^{CallbackPattern.SELECT_CATEGORY_PREFIX}\\d+$"
-                ),
+                pattern=(f"^{CallbackPattern.SELECT_CATEGORY_PREFIX}\\d+$"),
             ),
         ],
         ConversationState.ENTER_DESCRIPTION: [
@@ -922,15 +830,9 @@ scan_receipt_handler = ConversationHandler(
     },
     fallbacks=[
         CommandHandler("cancel", scan_cancel),
-        CallbackQueryHandler(
-            scan_cancel, pattern=f"^{CallbackPattern.CANCEL}$"
-        ),
-        CallbackQueryHandler(
-            end_conversation_silently, pattern="^nav_back$"
-        ),
-        CallbackQueryHandler(
-            end_conversation_and_route, pattern=MAIN_NAV_PATTERN
-        ),
+        CallbackQueryHandler(scan_cancel, pattern=f"^{CallbackPattern.CANCEL}$"),
+        CallbackQueryHandler(end_conversation_silently, pattern="^nav_back$"),
+        CallbackQueryHandler(end_conversation_and_route, pattern=MAIN_NAV_PATTERN),
     ],
     allow_reentry=True,
     name="scan_receipt_conversation",
