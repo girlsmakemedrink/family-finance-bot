@@ -1182,6 +1182,135 @@ async def create_income(
         raise
 
 
+async def get_expense_by_id(
+    session: AsyncSession,
+    expense_id: int,
+) -> Optional[Expense]:
+    try:
+        result = await session.execute(
+            select(Expense)
+            .options(selectinload(Expense.category), selectinload(Expense.family))
+            .where(Expense.id == expense_id)
+        )
+        return result.scalar_one_or_none()
+    except Exception as e:
+        logger.error(f"Error getting expense by id {expense_id}: {e}")
+        raise
+
+
+async def get_income_by_id(
+    session: AsyncSession,
+    income_id: int,
+) -> Optional[Income]:
+    try:
+        result = await session.execute(
+            select(Income)
+            .options(selectinload(Income.category), selectinload(Income.family))
+            .where(Income.id == income_id)
+        )
+        return result.scalar_one_or_none()
+    except Exception as e:
+        logger.error(f"Error getting income by id {income_id}: {e}")
+        raise
+
+
+async def update_expense(
+    session: AsyncSession,
+    expense_id: int,
+    amount: Optional[Decimal] = None,
+    description: Optional[str] = None,
+    category_id: Optional[int] = None,
+) -> Optional[Expense]:
+    try:
+        expense = await get_expense_by_id(session, expense_id)
+        if not expense:
+            return None
+
+        if amount is not None:
+            expense.amount = amount
+        if description is not None:
+            expense.description = description
+        if category_id is not None:
+            expense.category_id = category_id
+
+        await session.flush()
+        return expense
+    except Exception as e:
+        logger.error(f"Error updating expense {expense_id}: {e}")
+        raise
+
+
+async def update_income(
+    session: AsyncSession,
+    income_id: int,
+    amount: Optional[Decimal] = None,
+    description: Optional[str] = None,
+    category_id: Optional[int] = None,
+) -> Optional[Income]:
+    try:
+        income = await get_income_by_id(session, income_id)
+        if not income:
+            return None
+
+        if amount is not None:
+            income.amount = amount
+        if description is not None:
+            income.description = description
+        if category_id is not None:
+            income.category_id = category_id
+
+        await session.flush()
+        return income
+    except Exception as e:
+        logger.error(f"Error updating income {income_id}: {e}")
+        raise
+
+
+async def delete_expense(
+    session: AsyncSession,
+    expense_id: int,
+) -> bool:
+    try:
+        expense = await get_expense_by_id(session, expense_id)
+        if not expense:
+            return False
+
+        await session.delete(expense)
+        await session.flush()
+        return True
+    except Exception as e:
+        logger.error(f"Error deleting expense {expense_id}: {e}")
+        raise
+
+
+async def delete_income(
+    session: AsyncSession,
+    income_id: int,
+) -> bool:
+    try:
+        income = await get_income_by_id(session, income_id)
+        if not income:
+            return False
+
+        await session.delete(income)
+        await session.flush()
+        return True
+    except Exception as e:
+        logger.error(f"Error deleting income {income_id}: {e}")
+        raise
+
+
+async def can_modify_operation(
+    session: AsyncSession,
+    user_id: int,
+    op_user_id: int,
+    family_id: int,
+) -> bool:
+    if user_id == op_user_id:
+        return True
+    return await is_family_admin(session, user_id, family_id)
+
+
 async def get_recent_user_operations(
     session: AsyncSession,
     user_id: int,

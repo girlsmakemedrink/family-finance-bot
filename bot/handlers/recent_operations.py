@@ -132,6 +132,8 @@ async def recent_operations_show(
 
             if not operations:
                 lines.append("✨ Операций пока нет.")
+                text = "\n".join(lines).strip()
+                reply_markup = get_home_button()
             else:
                 show_family_name = single_family_id is None and len(family_ids) > 1
                 for i, op in enumerate(operations, start=1):
@@ -162,8 +164,23 @@ async def recent_operations_show(
 
                     lines.append("")
 
-            text = "\n".join(lines).strip()
-            reply_markup = get_home_button()
+                text = "\n".join(lines).strip()
+
+                from bot.utils.keyboards import build_inline_keyboard
+
+                op_buttons: list[list[tuple[str, str]]] = []
+                row: list[tuple[str, str]] = []
+                for i, op in enumerate(operations, start=1):
+                    prefix = "e" if op["op_type"] == "expense" else "i"
+                    row.append((str(i), f"op_{prefix}_{op['id']}"))
+                    if len(row) == 5:
+                        op_buttons.append(row)
+                        row = []
+                if row:
+                    op_buttons.append(row)
+
+                op_buttons.append([("🏠 Главное меню", "start")])
+                reply_markup = build_inline_keyboard(op_buttons)
 
             await _reply_or_edit(
                 update,

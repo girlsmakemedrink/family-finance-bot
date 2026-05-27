@@ -124,6 +124,15 @@ class FamilyFinanceBot:
             recent_operations_callback_handler,
             recent_operations_command_handler,
         )
+        from bot.handlers.edit_delete import (
+            category_picker_handler,
+            category_set_handler,
+            delete_confirm_handler,
+            delete_execute_handler,
+            edit_conversation_handler,
+            expense_detail_handler,
+            income_detail_handler,
+        )
         from bot.handlers.search import search_handler
         from bot.handlers.settings import (
             currency_selection_handler,
@@ -299,6 +308,15 @@ class FamilyFinanceBot:
 
         # Register recent operations callback handler
         app.add_handler(recent_operations_callback_handler)
+
+        # Register edit/delete transaction handlers
+        app.add_handler(edit_conversation_handler)
+        app.add_handler(expense_detail_handler)
+        app.add_handler(income_detail_handler)
+        app.add_handler(delete_confirm_handler)
+        app.add_handler(delete_execute_handler)
+        app.add_handler(category_picker_handler)
+        app.add_handler(category_set_handler)
 
         # Register start callback handler
         app.add_handler(start_callback_handler)
