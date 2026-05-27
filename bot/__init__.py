@@ -175,6 +175,24 @@ class FamilyFinanceBot:
         # This ensures it can end conversations before they process the callback
         app.add_handler(navigation_back_callback_handler, group=-1)
 
+        from telegram.ext import TypeHandler, ApplicationHandlerStop
+        from bot.utils.rate_limiter import get_rate_limiter
+
+        async def _rate_limit_check(update, context):
+            if not update.effective_user:
+                return
+            limiter = get_rate_limiter()
+            is_allowed, wait_time = limiter.is_allowed(update.effective_user.id)
+            if not is_allowed:
+                msg = update.effective_message
+                if msg:
+                    await msg.reply_text(
+                        f"⏳ Слишком много запросов. Подождите {wait_time} сек."
+                    )
+                raise ApplicationHandlerStop()
+
+        app.add_handler(TypeHandler(type=object, callback=_rate_limit_check), group=-2)
+
         # Register command handlers
         register_handlers(
             start_handler,

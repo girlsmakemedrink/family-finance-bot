@@ -112,6 +112,8 @@ class TestFamilyHandlers:
 
         telegram_user = MagicMock(spec=TelegramUser)
         telegram_user.id = test_user.telegram_id
+        telegram_user.full_name = "Test User"
+        telegram_user.username = "testuser"
 
         update.effective_user = telegram_user
         update.message = MagicMock(spec=Message)
@@ -172,6 +174,8 @@ class TestFamilyHandlers:
 
         telegram_user = MagicMock(spec=TelegramUser)
         telegram_user.id = test_user.telegram_id
+        telegram_user.full_name = "Test User"
+        telegram_user.username = "testuser"
 
         update.effective_user = telegram_user
         update.message = MagicMock(spec=Message)

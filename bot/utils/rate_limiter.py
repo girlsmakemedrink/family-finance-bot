@@ -1,5 +1,6 @@
 """Rate limiting for bot commands."""
 
+import functools
 import logging
 import time
 from collections import defaultdict
@@ -103,6 +104,7 @@ def rate_limit_decorator(func):
             pass
     """
 
+    @functools.wraps(func)
     async def wrapper(update, context):
         if not update.effective_user:
             return await func(update, context)
