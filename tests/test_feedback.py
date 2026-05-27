@@ -243,3 +243,133 @@ class TestFeedbackUtils:
             test_session, test_user.id, "goal_completed", entity_id=2
         )
         assert result is True
+
+
+from unittest.mock import AsyncMock, MagicMock, patch
+
+from bot.handlers.feedback import (
+    handle_feedback_positive,
+    handle_feedback_negative,
+    handle_complaint_category,
+    handle_feedback_comment_accept,
+    handle_feedback_comment_decline,
+    handle_feedback_comment_text,
+)
+
+
+class TestFeedbackHandlers:
+    def _make_callback_update(self, callback_data: str):
+        update = MagicMock()
+        update.effective_user.id = 123456789
+        update.callback_query = AsyncMock()
+        update.callback_query.data = callback_data
+        update.callback_query.message = MagicMock()
+        update.callback_query.answer = AsyncMock()
+        update.callback_query.edit_message_text = AsyncMock()
+        return update
+
+    def _make_context(self):
+        context = MagicMock()
+        context.bot = AsyncMock()
+        context.user_data = {}
+        return context
+
+    @patch("bot.handlers.feedback.get_db")
+    async def test_positive_feedback_saves_and_asks_comment(self, mock_get_db):
+        mock_session = AsyncMock()
+        mock_fb = MagicMock()
+        mock_fb.id = 1
+
+        async def _gen():
+            yield mock_session
+
+        mock_get_db.return_value = _gen()
+
+        with patch("bot.handlers.feedback.crud") as mock_crud:
+            mock_crud.get_user_by_telegram_id = AsyncMock(
+                return_value=MagicMock(id=99)
+            )
+            mock_crud.get_feedback_by_user_trigger = AsyncMock(return_value=None)
+            mock_crud.create_feedback = AsyncMock(return_value=mock_fb)
+            with patch("bot.handlers.feedback.track_event", new_callable=AsyncMock):
+                update = self._make_callback_update("feedback_pos_10th_expense_0")
+                context = self._make_context()
+                await handle_feedback_positive(update, context)
+
+                mock_crud.create_feedback.assert_called_once()
+                call_kwargs = mock_crud.create_feedback.call_args[1]
+                assert call_kwargs["is_positive"] is True
+                assert call_kwargs["trigger_type"] == "10th_expense"
+                update.callback_query.edit_message_text.assert_called_once()
+
+    @patch("bot.handlers.feedback.get_db")
+    async def test_negative_feedback_shows_complaints(self, mock_get_db):
+        mock_session = AsyncMock()
+        mock_fb = MagicMock()
+        mock_fb.id = 1
+
+        async def _gen():
+            yield mock_session
+
+        mock_get_db.return_value = _gen()
+
+        with patch("bot.handlers.feedback.crud") as mock_crud:
+            mock_crud.get_user_by_telegram_id = AsyncMock(
+                return_value=MagicMock(id=99)
+            )
+            mock_crud.get_feedback_by_user_trigger = AsyncMock(return_value=None)
+            mock_crud.create_feedback = AsyncMock(return_value=mock_fb)
+            with patch("bot.handlers.feedback.track_event", new_callable=AsyncMock):
+                update = self._make_callback_update("feedback_neg_goal_completed_42")
+                context = self._make_context()
+                await handle_feedback_negative(update, context)
+
+                mock_crud.create_feedback.assert_called_once()
+                call_kwargs = mock_crud.create_feedback.call_args[1]
+                assert call_kwargs["is_positive"] is False
+                update.callback_query.edit_message_text.assert_called_once()
+
+    @patch("bot.handlers.feedback.get_db")
+    async def test_complaint_category_updates_feedback(self, mock_get_db):
+        mock_session = AsyncMock()
+        mock_fb = MagicMock()
+        mock_fb.id = 5
+
+        async def _gen():
+            yield mock_session
+
+        mock_get_db.return_value = _gen()
+
+        with patch("bot.handlers.feedback.crud") as mock_crud:
+            mock_crud.get_feedback_by_id = AsyncMock(return_value=mock_fb)
+            update = self._make_callback_update("feedback_cat_slow_5")
+            context = self._make_context()
+            await handle_complaint_category(update, context)
+
+            assert mock_fb.complaint_category == "slow"
+
+    @patch("bot.handlers.feedback.get_db")
+    async def test_comment_text_saves(self, mock_get_db):
+        mock_session = AsyncMock()
+
+        async def _gen():
+            yield mock_session
+
+        mock_get_db.return_value = _gen()
+
+        update = MagicMock()
+        update.effective_user.id = 123456789
+        update.message = MagicMock()
+        update.message.text = "Хочу Excel экспорт"
+        update.message.reply_text = AsyncMock()
+        context = self._make_context()
+        context.user_data["awaiting_feedback_comment"] = 5
+
+        with patch("bot.handlers.feedback.crud") as mock_crud:
+            mock_crud.update_feedback_comment = AsyncMock(return_value=True)
+            await handle_feedback_comment_text(update, context)
+
+            mock_crud.update_feedback_comment.assert_called_once_with(
+                mock_session, 5, "Хочу Excel экспорт"
+            )
+            assert "awaiting_feedback_comment" not in context.user_data
