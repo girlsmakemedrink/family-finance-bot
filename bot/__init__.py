@@ -9,6 +9,7 @@ import warnings
 from typing import Optional
 
 from telegram.ext import Application
+from telegram.request import HTTPXRequest
 from telegram.warnings import PTBUserWarning
 
 from config.settings import settings
@@ -18,7 +19,7 @@ from config.settings import settings
 warnings.filterwarnings(
     "ignore",
     message=".*'CallbackQueryHandler' will not be tracked for every message.*",
-    category=PTBUserWarning
+    category=PTBUserWarning,
 )
 
 logger = logging.getLogger(__name__)
@@ -31,14 +32,14 @@ class FamilyFinanceBot:
         """Initialize the bot with configuration from settings."""
         self.application: Optional[Application] = None
         self.token: str = settings.BOT_TOKEN
-        
+
         logger.info("Family Finance Bot initialized")
-    
+
     async def setup(self) -> None:
         """Set up the bot application and register handlers."""
         # Initialize database
         from bot.database import init_database
-        
+
         logger.info("Initializing database...")
         try:
             await init_database()
@@ -46,17 +47,23 @@ class FamilyFinanceBot:
         except Exception as e:
             logger.error(f"Failed to initialize database: {e}", exc_info=True)
             raise
-        
-        # Build the application
-        self.application = (
-            Application.builder()
-            .token(self.token)
-            .build()
+
+        # Build the application with explicit timeouts to handle slow connections
+        request = HTTPXRequest(
+            connection_pool_size=8,
+            connect_timeout=30.0,
+            read_timeout=30.0,
+            write_timeout=30.0,
+            pool_timeout=30.0,
         )
-        
+        self.application = (
+            Application.builder().token(self.token).request(request).build()
+        )
+        app = self.application
+
         # Import handlers
         from telegram.ext import CallbackQueryHandler
-        
+
         from bot.handlers.categories import (
             add_category_handler,
             categories_callback_handler,
@@ -70,14 +77,8 @@ class FamilyFinanceBot:
             add_expense_handler,
             view_expenses_handler,
             family_expenses_handler,
-            # family_export_handler,  # Export moved to statistics section
-            # family_export_csv_handler,  # CSV export removed
-            # family_export_gdocs_handler,  # Export moved to statistics section
             family_grouping_handler,
             family_pagination_handler,
-            # my_export_handler,  # Export moved to statistics section
-            # my_export_csv_handler,  # CSV export removed
-            # my_export_gdocs_handler,  # Export moved to statistics section
             pagination_handler,
         )
         from bot.handlers.incomes import add_income_handler
@@ -103,12 +104,16 @@ class FamilyFinanceBot:
             family_settings_callback_handler,
             family_settings_handler_cmd,
             family_settings_select_handler,
+            family_share_invite_handler,
+            share_invite_family_selected_handler,
+            share_invite_menu_handler,
         )
         from bot.handlers.help import (
             help_callback_handler,
             help_expenses_handler,
             help_families_handler,
             help_handler,
+            help_premium_handler,
             help_settings_handler,
             help_stats_handler,
         )
@@ -122,10 +127,12 @@ class FamilyFinanceBot:
         from bot.handlers.search import search_handler
         from bot.handlers.settings import (
             currency_selection_handler,
+            daily_summary_time_handler_setting,
             date_format_selection_handler,
             monthly_summary_time_handler,
             settings_callback_handler,
             settings_currency_handler,
+            settings_daily_summary_handler,
             settings_date_format_handler,
             settings_expense_notifications_handler,
             settings_handler,
@@ -133,182 +140,218 @@ class FamilyFinanceBot:
             settings_timezone_handler,
             timezone_selection_handler,
         )
-        from bot.handlers.start import about_handler, start_callback_handler, start_handler
+        from bot.handlers.start import (
+            about_handler,
+            start_callback_handler,
+            start_handler,
+        )
         from bot.handlers.statistics import stats_handler
-        
+        from bot.handlers.payment import (
+            handle_pre_checkout,
+            handle_successful_payment,
+            premium_buy_callback,
+        )
+        from bot.handlers.screenshot import scan_receipt_handler
+        from bot.handlers.text_expense import (
+            text_category_callback_handler,
+            text_expense_handler,
+            text_family_callback_handler,
+        )
+        from bot.handlers.inline_expense import (
+            chosen_inline_result_handler,
+            inline_query_handler,
+        )
+
+        def register_handlers(*handlers) -> None:
+            """Register multiple handlers preserving input order."""
+            for handler in handlers:
+                app.add_handler(handler)
+
+        def register_callback_handler(callback, pattern: str) -> None:
+            """Register callback query handler by callback and pattern."""
+            app.add_handler(CallbackQueryHandler(callback, pattern=pattern))
+
         # Register navigation handler FIRST with high priority (group=-1)
         # This ensures it can end conversations before they process the callback
-        self.application.add_handler(navigation_back_callback_handler, group=-1)
-        
+        app.add_handler(navigation_back_callback_handler, group=-1)
+
+        from telegram.ext import TypeHandler, ApplicationHandlerStop
+        from bot.utils.rate_limiter import get_rate_limiter
+
+        async def _rate_limit_check(update, context):
+            if not update.effective_user:
+                return
+            limiter = get_rate_limiter()
+            is_allowed, wait_time = limiter.is_allowed(update.effective_user.id)
+            if not is_allowed:
+                msg = update.effective_message
+                if msg:
+                    await msg.reply_text(
+                        f"⏳ Слишком много запросов. Подождите {wait_time} сек."
+                    )
+                raise ApplicationHandlerStop()
+
+        app.add_handler(TypeHandler(type=object, callback=_rate_limit_check), group=-2)
+
         # Register command handlers
-        self.application.add_handler(start_handler)
-        self.application.add_handler(help_handler)
-        self.application.add_handler(settings_handler)
-        self.application.add_handler(family_settings_handler_cmd)
-        self.application.add_handler(about_handler)
-        self.application.add_handler(categories_handler)
-        self.application.add_handler(recent_operations_command_handler)
-        
+        register_handlers(
+            start_handler,
+            help_handler,
+            settings_handler,
+            family_settings_handler_cmd,
+            about_handler,
+            categories_handler,
+            recent_operations_command_handler,
+        )
+
         # Register conversation handlers (must be before callback handlers)
-        self.application.add_handler(create_family_handler)
-        self.application.add_handler(join_family_handler)
-        self.application.add_handler(add_expense_handler)
-        self.application.add_handler(add_income_handler)
-        self.application.add_handler(view_expenses_handler)
-        self.application.add_handler(family_expenses_handler)
-        self.application.add_handler(stats_handler)
-        self.application.add_handler(search_handler)
-        self.application.add_handler(quick_expense_handler)
-        self.application.add_handler(add_category_handler)
-        self.application.add_handler(edit_category_handler)
-        self.application.add_handler(delete_category_handler)
-        self.application.add_handler(family_rename_handler)
-        
+        register_handlers(
+            create_family_handler,
+            join_family_handler,
+            add_expense_handler,
+            add_income_handler,
+            view_expenses_handler,
+            family_expenses_handler,
+            stats_handler,
+            search_handler,
+            quick_expense_handler,
+            add_category_handler,
+            edit_category_handler,
+            delete_category_handler,
+            family_rename_handler,
+            scan_receipt_handler,
+        )
+
         # Register family command handlers
-        self.application.add_handler(my_families_handler_cmd)
-        self.application.add_handler(my_families_handler_callback)
-        self.application.add_handler(view_family_handler)
-        self.application.add_handler(my_families_leave_handler)
-        self.application.add_handler(my_families_confirm_leave_handler)
-        self.application.add_handler(my_families_delete_handler)
-        self.application.add_handler(my_families_confirm_delete_handler)
-        
-        # Register pagination handler
-        pagination_callback_handler = CallbackQueryHandler(
-            pagination_handler,
-            pattern="^page_(prev|next|current)$"
+        register_handlers(
+            my_families_handler_cmd,
+            my_families_handler_callback,
+            view_family_handler,
+            my_families_leave_handler,
+            my_families_confirm_leave_handler,
+            my_families_delete_handler,
+            my_families_confirm_delete_handler,
         )
-        self.application.add_handler(pagination_callback_handler)
-        
-        # Register family expenses handlers
-        family_pagination_callback_handler = CallbackQueryHandler(
-            family_pagination_handler,
-            pattern="^family_page_(prev|next|current)$"
+
+        # Register pagination and family-expenses callback handlers
+        register_callback_handler(pagination_handler, "^page_(prev|next|current)$")
+        register_callback_handler(
+            family_pagination_handler, "^family_page_(prev|next|current)$"
         )
-        self.application.add_handler(family_pagination_callback_handler)
-        
-        family_grouping_callback_handler = CallbackQueryHandler(
-            family_grouping_handler,
-            pattern="^family_group_(user|category|default)$"
+        register_callback_handler(
+            family_grouping_handler, "^family_group_(user|category|default)$"
         )
-        self.application.add_handler(family_grouping_callback_handler)
-        
-        # Export handlers moved to statistics section
-        # my_export_callback_handler = CallbackQueryHandler(
-        #     my_export_handler,
-        #     pattern="^my_export$"
-        # )
-        # self.application.add_handler(my_export_callback_handler)
-        
-        # CSV export removed - only HTML export is supported
-        # my_export_csv_callback_handler = CallbackQueryHandler(
-        #     my_export_csv_handler,
-        #     pattern="^my_export_csv$"
-        # )
-        # self.application.add_handler(my_export_csv_callback_handler)
-        
-        # Export handlers moved to statistics section
-        # my_export_gdocs_callback_handler = CallbackQueryHandler(
-        #     my_export_gdocs_handler,
-        #     pattern="^my_export_gdocs$"
-        # )
-        # self.application.add_handler(my_export_gdocs_callback_handler)
-        
-        # Export handlers moved to statistics section
-        # family_export_callback_handler = CallbackQueryHandler(
-        #     family_export_handler,
-        #     pattern="^family_export$"
-        # )
-        # self.application.add_handler(family_export_callback_handler)
-        
-        # CSV export removed - only HTML export is supported
-        # family_export_csv_callback_handler = CallbackQueryHandler(
-        #     family_export_csv_handler,
-        #     pattern="^family_export_csv$"
-        # )
-        # self.application.add_handler(family_export_csv_callback_handler)
-        
-        # Export handlers moved to statistics section
-        # family_export_gdocs_callback_handler = CallbackQueryHandler(
-        #     family_export_gdocs_handler,
-        #     pattern="^family_export_gdocs$"
-        # )
-        # self.application.add_handler(family_export_gdocs_callback_handler)
-        
+
         # Detailed report handlers are no longer needed as they are integrated into statistics
-        
+
         # Register categories callback handlers
-        self.application.add_handler(show_categories_handler)
-        self.application.add_handler(categories_callback_handler)
-        
+        register_handlers(show_categories_handler, categories_callback_handler)
+
         # Register help callback handlers
-        self.application.add_handler(help_callback_handler)
-        self.application.add_handler(help_families_handler)
-        self.application.add_handler(help_expenses_handler)
-        self.application.add_handler(help_stats_handler)
-        self.application.add_handler(help_settings_handler)
-        
+        register_handlers(
+            help_callback_handler,
+            help_families_handler,
+            help_expenses_handler,
+            help_stats_handler,
+            help_settings_handler,
+            help_premium_handler,
+        )
+
         # Register settings callback handlers
-        self.application.add_handler(settings_callback_handler)
-        self.application.add_handler(settings_currency_handler)
-        self.application.add_handler(currency_selection_handler)
-        self.application.add_handler(settings_timezone_handler)
-        self.application.add_handler(timezone_selection_handler)
-        self.application.add_handler(settings_date_format_handler)
-        self.application.add_handler(date_format_selection_handler)
-        self.application.add_handler(settings_monthly_summary_handler)
-        self.application.add_handler(monthly_summary_time_handler)
-        self.application.add_handler(settings_expense_notifications_handler)
-        
+        register_handlers(
+            settings_callback_handler,
+            settings_currency_handler,
+            currency_selection_handler,
+            settings_timezone_handler,
+            timezone_selection_handler,
+            settings_date_format_handler,
+            date_format_selection_handler,
+            settings_monthly_summary_handler,
+            monthly_summary_time_handler,
+            settings_daily_summary_handler,
+            daily_summary_time_handler_setting,
+            settings_expense_notifications_handler,
+        )
+
         # Register family settings callback handlers
-        self.application.add_handler(family_settings_callback_handler)
-        self.application.add_handler(family_settings_select_handler)
-        self.application.add_handler(family_regenerate_code_handler)
-        self.application.add_handler(family_manage_members_handler)
-        self.application.add_handler(family_leave_handler)
-        self.application.add_handler(confirm_leave_family_handler)
-        self.application.add_handler(family_delete_handler)
-        self.application.add_handler(confirm_delete_family_handler)
+        register_handlers(
+            family_settings_callback_handler,
+            family_settings_select_handler,
+            family_regenerate_code_handler,
+            family_share_invite_handler,
+            share_invite_menu_handler,
+            share_invite_family_selected_handler,
+            family_manage_members_handler,
+            family_leave_handler,
+            confirm_leave_family_handler,
+            family_delete_handler,
+            confirm_delete_family_handler,
+        )
+
+        # Register payment handlers
+        from telegram.ext import MessageHandler, PreCheckoutQueryHandler, filters
+
+        app.add_handler(PreCheckoutQueryHandler(handle_pre_checkout))
+        app.add_handler(
+            MessageHandler(filters.SUCCESSFUL_PAYMENT, handle_successful_payment)
+        )
+        register_callback_handler(premium_buy_callback, "^premium_buy$")
 
         # Register recent operations callback handler
-        self.application.add_handler(recent_operations_callback_handler)
-        
+        app.add_handler(recent_operations_callback_handler)
+
         # Register start callback handler
-        self.application.add_handler(start_callback_handler)
-        
+        app.add_handler(start_callback_handler)
+
         # Navigation handler already registered in group=-1 at the beginning
-        
+
+        # Register text expense handlers (MUST be last — catches all text)
+        register_handlers(
+            text_family_callback_handler,
+            text_category_callback_handler,
+        )
+        app.add_handler(text_expense_handler)
+
+        # Register inline mode handlers
+        app.add_handler(inline_query_handler)
+        app.add_handler(chosen_inline_result_handler)
+
         # Register enhanced error handler
-        self.application.add_error_handler(enhanced_error_handler)
-        self.application.add_error_handler(error_handler)
-        
-        # TODO: Add inline query handlers
-        
+        app.add_error_handler(enhanced_error_handler)
+        app.add_error_handler(error_handler)
+
         logger.info("Bot setup completed")
-    
+
     async def start(self) -> None:
         """Start the bot."""
         if not self.application:
             await self.setup()
-        
+
         logger.info("Starting bot...")
-        
+
         # Initialize the bot
         await self.application.initialize()
         await self.application.start()
-        
+
         # Start scheduler for monthly summaries
         from bot.scheduler import start_scheduler
+
         logger.info("Starting monthly summary scheduler...")
         await start_scheduler(self.application.bot)
-        
+
         # Start polling for updates
         await self.application.updater.start_polling(
-            allowed_updates=["message", "callback_query"]
+            allowed_updates=[
+                "message",
+                "callback_query",
+                "pre_checkout_query",
+                "inline_query",
+                "chosen_inline_result",
+            ]
         )
-        
+
         logger.info("Bot is running. Press Ctrl+C to stop.")
-    
+
     async def stop(self) -> None:
         """Stop the bot gracefully."""
         if self.application:
@@ -329,4 +372,3 @@ class FamilyFinanceBot:
 
 __version__ = "0.1.0"
 __all__ = ["FamilyFinanceBot", "logger"]
-

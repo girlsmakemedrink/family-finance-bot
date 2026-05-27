@@ -33,6 +33,7 @@ from telegram.ext import (
 )
 
 from bot.database import get_db, init_database
+from bot.database import crud
 from bot.database.models import Category, CategoryTypeEnum, Expense, Family, FamilyMember, Income, User
 from bot.handlers.errors import error_handler
 from bot.handlers.middleware import enhanced_error_handler
@@ -45,6 +46,9 @@ setup_logging()
 logger = get_logger(__name__)
 
 PAGE_SIZE = 10
+TOP_FAMILIES_LIMIT = 10
+DETAIL_TRANSACTIONS_LIMIT = 10
+MONTHLY_ACTIVITY_LIMIT = 12
 
 
 def _get_admin_bot_token() -> str:
@@ -288,14 +292,12 @@ async def _family_money_breakdown(
     end: Optional[datetime] = None,
 ) -> tuple[Decimal, list[tuple[str, str, Decimal]]]:
     if kind == "expense":
-        model = Expense
         cat_type = CategoryTypeEnum.EXPENSE
         amount_col = Expense.amount
         date_col = Expense.date
         family_col = Expense.family_id
         join_col = Expense.category_id
     else:
-        model = Income
         cat_type = CategoryTypeEnum.INCOME
         amount_col = Income.amount
         date_col = Income.date
@@ -333,16 +335,16 @@ async def _family_money_breakdown(
     return Decimal(str(total)), breakdown
 
 
-async def _family_members(session, family_id: int) -> list[tuple[str, Optional[str], str]]:
+async def _family_members(session, family_id: int) -> list[tuple[int, str, Optional[str], str, bool]]:
     stmt = (
-        select(User.name, User.username, FamilyMember.role)
+        select(User.id, User.name, User.username, FamilyMember.role, User.is_premium)
         .join(FamilyMember, FamilyMember.user_id == User.id)
         .where(FamilyMember.family_id == family_id)
         .order_by(FamilyMember.role, User.name)
     )
     rows = (await session.execute(stmt)).all()
     # role is enum, render value
-    return [(r.name, r.username, getattr(r.role, "value", str(r.role))) for r in rows]
+    return [(r.id, r.name, r.username, getattr(r.role, "value", str(r.role)), r.is_premium) for r in rows]
 
 
 def _ym_extract(date_col):
@@ -352,7 +354,11 @@ def _ym_extract(date_col):
     return (func.extract("year", date_col), func.extract("month", date_col))
 
 
-async def _family_monthly_activity(session, family_id: int, months: int = 12) -> list[tuple[int, int, int]]:
+async def _family_monthly_activity(
+    session,
+    family_id: int,
+    months: int = MONTHLY_ACTIVITY_LIMIT,
+) -> list[tuple[int, int, int]]:
     now = datetime.utcnow()
     start = _month_start(now) - timedelta(days=31 * (months - 1))
     start = _month_start(start)
@@ -391,7 +397,11 @@ async def _family_monthly_activity(session, family_id: int, months: int = 12) ->
     return result[-months:]
 
 
-async def _family_last_transactions(session, family_id: int, limit: int = 10) -> list[str]:
+async def _family_last_transactions(
+    session,
+    family_id: int,
+    limit: int = DETAIL_TRANSACTIONS_LIMIT,
+) -> list[str]:
     exp_stmt = (
         select(Expense)
         .options(selectinload(Expense.user), selectinload(Expense.category))
@@ -470,31 +480,46 @@ async def family_detail_cb(update: Update, context: ContextTypes.DEFAULT_TYPE) -
         members = await _family_members(session, family_id)
 
         inc_all, inc_all_by_cat = await _family_money_breakdown(session, family_id, "income")
-        inc_this, inc_this_by_cat = await _family_money_breakdown(
+        inc_this, _inc_this_by_cat = await _family_money_breakdown(
             session, family_id, "income", start=this_month_start
         )
-        inc_prev, inc_prev_by_cat = await _family_money_breakdown(
+        inc_prev, _inc_prev_by_cat = await _family_money_breakdown(
             session, family_id, "income", start=prev_month_start, end=prev_month_end
         )
 
         exp_all, exp_all_by_cat = await _family_money_breakdown(session, family_id, "expense")
-        exp_this, exp_this_by_cat = await _family_money_breakdown(
+        exp_this, _exp_this_by_cat = await _family_money_breakdown(
             session, family_id, "expense", start=this_month_start
         )
-        exp_prev, exp_prev_by_cat = await _family_money_breakdown(
+        exp_prev, _exp_prev_by_cat = await _family_money_breakdown(
             session, family_id, "expense", start=prev_month_start, end=prev_month_end
         )
 
-        activity = await _family_monthly_activity(session, family_id, months=12)
-        last_tx = await _family_last_transactions(session, family_id, limit=10)
+        activity = await _family_monthly_activity(session, family_id, months=MONTHLY_ACTIVITY_LIMIT)
+        last_tx = await _family_last_transactions(session, family_id, limit=DETAIL_TRANSACTIONS_LIMIT)
 
     balance = inc_all - exp_all
 
     member_lines: list[str] = []
-    for name, username, role in members:
+    premium_buttons: list[list[InlineKeyboardButton]] = []
+    for uid, name, username, role, is_premium in members:
         uname = f"@{username}" if username else "—"
         role_label = "админ" if role == "admin" else "участник"
-        member_lines.append(f"• {_safe(name)} ({_safe(uname)}) — <i>{role_label}</i>")
+        premium_label = "⭐ Premium" if is_premium else ""
+        member_lines.append(
+            f"• {_safe(name)} ({_safe(uname)}) — <i>{role_label}</i>"
+            + (f" {premium_label}" if premium_label else "")
+        )
+        if is_premium:
+            premium_buttons.append([InlineKeyboardButton(
+                f"❌ Отключить Premium: {_safe(name)}",
+                callback_data=f"premium:revoke:{uid}",
+            )])
+        else:
+            premium_buttons.append([InlineKeyboardButton(
+                f"⭐ Выдать Premium: {_safe(name)}",
+                callback_data=f"premium:grant:{uid}",
+            )])
 
     def _fmt_breakdown(items: Iterable[tuple[str, str, Decimal]], limit: int = 8) -> str:
         rows = list(items)[:limit]
@@ -529,12 +554,11 @@ async def family_detail_cb(update: Update, context: ContextTypes.DEFAULT_TYPE) -
         f"🧾 <b>Последние 10 транзакций:</b>\n{last_lines}"
     )
 
-    kb = InlineKeyboardMarkup(
-        [
-            [InlineKeyboardButton("⬅️ К списку семей", callback_data="menu:families")],
-            [InlineKeyboardButton("⬅️ В меню", callback_data="menu:home")],
-        ]
-    )
+    kb_rows: list[list[InlineKeyboardButton]] = []
+    kb_rows.extend(premium_buttons)
+    kb_rows.append([InlineKeyboardButton("⬅️ К списку семей", callback_data="menu:families")])
+    kb_rows.append([InlineKeyboardButton("⬅️ В меню", callback_data="menu:home")])
+    kb = InlineKeyboardMarkup(kb_rows)
 
     await update.callback_query.edit_message_text(
         text,
@@ -615,7 +639,7 @@ async def search_text_msg(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
         elif mode == "name":
             stmt = (
                 select(Family)
-                .where(Family.name.ilike(f"%{query_text}%"))
+                .where(Family.name.ilike(f"%{query_text.replace('%', '').replace('_', '')}%"))
                 .order_by(Family.created_at.desc())
                 .limit(10)
             )
@@ -629,10 +653,10 @@ async def search_text_msg(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
                 .join(FamilyMember, FamilyMember.family_id == Family.id)
                 .join(User, User.id == FamilyMember.user_id)
                 .where(User.username.is_not(None))
-                .where(User.username.ilike(f"%{uname}%"))
+                .where(User.username.ilike(f"%{uname.replace('%', '').replace('_', '')}%"))
                 .distinct()
                 .order_by(Family.created_at.desc())
-                .limit(10)
+                .limit(TOP_FAMILIES_LIMIT)
             )
             families = list((await session.execute(stmt)).scalars().all())
             total_found = len(families)
@@ -705,7 +729,7 @@ async def tops_cb(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         )
         if start:
             stmt = stmt.where(date_col >= start)
-        stmt = stmt.group_by(Family.id, Family.name).order_by(func.sum(amount_col).desc()).limit(10)
+        stmt = stmt.group_by(Family.id, Family.name).order_by(func.sum(amount_col).desc()).limit(TOP_FAMILIES_LIMIT)
         rows = (await session.execute(stmt)).all()
 
     title = "📈 <b>Топ-10 семей по расходам</b>" if kind == "exp" else "📉 <b>Топ-10 семей по доходам</b>"
@@ -734,6 +758,64 @@ async def tops_cb(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         reply_markup=InlineKeyboardMarkup(kb_rows),
         disable_web_page_preview=True,
     )
+
+
+async def premium_grant_cb(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Grant premium to a user by internal user ID."""
+    if await _deny_if_not_admin(update):
+        return
+    query = update.callback_query
+    await query.answer()
+
+    data = query.data or ""
+    try:
+        uid = int(data.split(":")[-1])
+    except Exception:
+        await query.edit_message_text("❌ Неверный ID.", reply_markup=_back_to_menu_kb())
+        return
+
+    async for session in get_db():
+        try:
+            user = await crud.set_user_premium(session, uid)
+            await query.edit_message_text(
+                f"✅ Premium активирован для <b>{_safe(user.name)}</b> (id={uid}).",
+                parse_mode="HTML",
+                reply_markup=_back_to_menu_kb(),
+            )
+        except ValueError:
+            await query.edit_message_text(
+                f"❌ Пользователь {uid} не найден.",
+                reply_markup=_back_to_menu_kb(),
+            )
+
+
+async def premium_revoke_cb(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Revoke premium from a user by internal user ID."""
+    if await _deny_if_not_admin(update):
+        return
+    query = update.callback_query
+    await query.answer()
+
+    data = query.data or ""
+    try:
+        uid = int(data.split(":")[-1])
+    except Exception:
+        await query.edit_message_text("❌ Неверный ID.", reply_markup=_back_to_menu_kb())
+        return
+
+    async for session in get_db():
+        try:
+            user = await crud.revoke_user_premium(session, uid)
+            await query.edit_message_text(
+                f"✅ Premium отключён для <b>{_safe(user.name)}</b> (id={uid}).",
+                parse_mode="HTML",
+                reply_markup=_back_to_menu_kb(),
+            )
+        except ValueError:
+            await query.edit_message_text(
+                f"❌ Пользователь {uid} не найден.",
+                reply_markup=_back_to_menu_kb(),
+            )
 
 
 class AdminBotRunner:
@@ -767,6 +849,10 @@ class AdminBotRunner:
 
         # Tops
         self.application.add_handler(CallbackQueryHandler(tops_cb, pattern=r"^tops:(exp|inc):(month|all)$"))
+
+        # Premium admin
+        self.application.add_handler(CallbackQueryHandler(premium_grant_cb, pattern=r"^premium:grant:\d+$"))
+        self.application.add_handler(CallbackQueryHandler(premium_revoke_cb, pattern=r"^premium:revoke:\d+$"))
 
         # Error handling
         self.application.add_error_handler(enhanced_error_handler)
