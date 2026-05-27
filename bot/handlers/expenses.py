@@ -19,13 +19,14 @@ from telegram.ext import (
 )
 
 from bot.database import CategoryTypeEnum, crud, get_db
-from bot.utils.analytics import track_event, EVENT_EXPENSE_ADDED
+from bot.utils.analytics import track_event, EVENT_EXPENSE_ADDED, EVENT_FIRST_EXPENSE
 from bot.utils.constants import (
     AMOUNT_CONFIRM_THRESHOLD,
     ERROR_USER_NOT_REGISTERED,
     HTML_PARSE_MODE,
     MAX_AMOUNT_DECIMAL,
     MSG_CONFIRM_LARGE_AMOUNT,
+    MSG_FIRST_EXPENSE_CELEBRATION,
     MSG_TEXT_EXPENSE_DISCOVERY,
     MSG_TEXT_EXPENSE_TIP,
     TELEGRAM_MESSAGE_NOT_MODIFIED_ERROR_TEXT,
@@ -53,6 +54,7 @@ from bot.utils.keyboards import (
     add_navigation_buttons,
     get_add_another_keyboard,
     get_confirmation_keyboard,
+    get_first_expense_celebration_keyboard,
     get_home_button,
 )
 from bot.utils.premium import check_transaction_limit, build_upgrade_keyboard
@@ -1392,14 +1394,36 @@ async def _save_expense_and_reply(
     # Update expense_data with category info
     expense_data.category_name = category.name
 
-    message = MessageBuilder.build_expense_created_message(expense_data, expense, user)
-    if not context.user_data.get("text_expense_tip_shown"):
-        message += MSG_TEXT_EXPENSE_DISCOVERY
-        context.user_data["text_expense_tip_shown"] = True
-    elif should_show_text_expense_tip(context):
-        message += MSG_TEXT_EXPENSE_TIP
-        increment_tip_counter(context)
-    reply_markup = get_add_another_keyboard()
+    # Check if this is the user's first expense
+    is_first_expense = False
+    async for session in get_db():
+        expense_count = await crud.get_user_expense_count(session, user.id)
+        is_first_expense = expense_count == 1
+        if is_first_expense:
+            await track_event(
+                session,
+                user_id=user.id,
+                event_type=EVENT_FIRST_EXPENSE,
+                metadata={"via": "button"},
+            )
+
+    if is_first_expense:
+        expense_details = MessageBuilder.build_expense_created_message(
+            expense_data, expense, user
+        )
+        message = MSG_FIRST_EXPENSE_CELEBRATION.format(expense_details=expense_details)
+        reply_markup = get_first_expense_celebration_keyboard()
+    else:
+        message = MessageBuilder.build_expense_created_message(
+            expense_data, expense, user
+        )
+        if not context.user_data.get("text_expense_tip_shown"):
+            message += MSG_TEXT_EXPENSE_DISCOVERY
+            context.user_data["text_expense_tip_shown"] = True
+        elif should_show_text_expense_tip(context):
+            message += MSG_TEXT_EXPENSE_TIP
+            increment_tip_counter(context)
+        reply_markup = get_add_another_keyboard()
 
     if is_callback:
         sent_message = await edit_message_text_safely(

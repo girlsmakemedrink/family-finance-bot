@@ -4,8 +4,8 @@
 - **Roadmap position:** Sprint 1 complete & deployed. Moving to Month 1–2 roadmap.
 - **User growth:** Analytics: 7/12 event types instrumented. GitHub SEO + v2.6.1 release live. Referral deep links active. 10 users with daily digest. Needs: bot directory submissions (package ready).
 - **UX health:** Menu 11→6. Error CTAs. Amount confirmation. Text expense discovery tip. Post-join notification. "ты" form everywhere. History-based category matching (zero-config, adapts per user).
-- **Tests:** 227 passing.
-- **Next action:** Month 1–2 roadmap — (1) Guided onboarding, (2) Savings goals, (3) Budget limits, (4) Recurring transactions
+- **Tests:** 240 passing.
+- **Next action:** Month 1–2 roadmap — (1) ~~Guided onboarding~~ DONE, (2) Savings goals, (3) Budget limits, (4) Recurring transactions
 - **Open questions:** Bot directory submissions need manual action by user.
 
 ---
@@ -101,8 +101,8 @@
 
 ### Month 1–2
 
-- [ ] [HIGH] [Designer+Backend] [KPI: UX] Rebuild onboarding with guided first-expense flow and "wow moment"
-      Status: not started
+- [x] [HIGH] [Designer+Backend] [KPI: UX] Rebuild onboarding with guided first-expense flow and "wow moment"
+      Status: DONE (2026-05-27)
       Target impact: Time-to-first-value <30 sec, activation rate >80%
 
 - [ ] [HIGH] [Backend] [KPI: growth] Implement savings goals with progress sharing

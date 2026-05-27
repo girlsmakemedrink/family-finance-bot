@@ -17,6 +17,30 @@ from bot.database.models import (
 from bot.database import crud
 
 
+class TestGetUserExpenseCount:
+    async def test_zero_when_no_expenses(self, test_session, test_user):
+        count = await crud.get_user_expense_count(test_session, test_user.id)
+        assert count == 0
+
+    async def test_counts_expenses(self, test_session, test_user, test_family, test_category):
+        await crud.create_expense(
+            test_session, test_user.id, test_family.id, test_category.id, Decimal("100")
+        )
+        await crud.create_expense(
+            test_session, test_user.id, test_family.id, test_category.id, Decimal("200")
+        )
+        count = await crud.get_user_expense_count(test_session, test_user.id)
+        assert count == 2
+
+    async def test_does_not_count_other_users(self, test_session, test_user, test_family, test_category):
+        await crud.create_expense(
+            test_session, test_user.id, test_family.id, test_category.id, Decimal("100")
+        )
+        other_user = await crud.create_user(test_session, telegram_id=99999, name="Other")
+        count = await crud.get_user_expense_count(test_session, other_user.id)
+        assert count == 0
+
+
 class TestModels:
     """Test database models."""
 

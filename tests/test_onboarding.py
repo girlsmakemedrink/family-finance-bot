@@ -1,6 +1,12 @@
 """Tests for frictionless onboarding — auto-family creation on /start."""
-from unittest.mock import MagicMock
+from decimal import Decimal
+from unittest.mock import AsyncMock, MagicMock, patch
+
 from bot.database import crud
+from bot.utils.constants import (
+    MSG_FIRST_EXPENSE_CELEBRATION,
+    MSG_FIRST_EXPENSE_CELEBRATION_TEXT,
+)
 
 
 class TestAutoFamilyCreation:
@@ -80,3 +86,87 @@ class TestTextExpenseTip:
         context.user_data = {"tips_shown": 2}
         increment_tip_counter(context)
         assert context.user_data["tips_shown"] == 3
+
+
+class TestNewUserOnboardingBalance:
+    @patch(
+        "bot.handlers.start.crud.get_user_expense_count",
+        new_callable=AsyncMock,
+        return_value=0,
+    )
+    async def test_new_user_no_balance_block(self, mock_count):
+        from bot.handlers.start import _should_show_balance_block
+
+        assert await _should_show_balance_block(AsyncMock(), 1) is False
+
+    @patch(
+        "bot.handlers.start.crud.get_user_expense_count",
+        new_callable=AsyncMock,
+        return_value=1,
+    )
+    async def test_returning_user_sees_balance_block(self, mock_count):
+        from bot.handlers.start import _should_show_balance_block
+
+        assert await _should_show_balance_block(AsyncMock(), 1) is True
+
+
+class TestFirstExpenseCelebration:
+    def test_celebration_message_contains_celebration(self):
+        result = MSG_FIRST_EXPENSE_CELEBRATION.format(
+            expense_details="📝 кофе\n💰 500 ₽\n🏷 Продукты"
+        )
+        assert "🎉" in result
+        assert "Первый расход" in result
+        assert "+50000 зарплата" in result
+        assert "кофе" in result
+
+
+class TestFirstExpenseCelebrationText:
+    def test_text_celebration_message_format(self):
+        result = MSG_FIRST_EXPENSE_CELEBRATION_TEXT.format(
+            expense_line="✅ ☕ Продукты: 500 ₽ — кофе"
+        )
+        assert "🎉" in result
+        assert "Первый расход" in result
+        assert "+50000 зарплата" in result
+        assert "Продукты" in result
+
+
+class TestOnboardingFlow:
+    async def test_new_user_has_zero_expenses(self, test_session, test_user):
+        count = await crud.get_user_expense_count(test_session, test_user.id)
+        assert count == 0
+
+    async def test_after_first_expense_count_is_one(
+        self, test_session, test_user, test_family, test_category
+    ):
+        await crud.create_expense(
+            test_session,
+            test_user.id,
+            test_family.id,
+            test_category.id,
+            Decimal("500"),
+            description="кофе",
+        )
+        count = await crud.get_user_expense_count(test_session, test_user.id)
+        assert count == 1
+
+    async def test_after_second_expense_count_is_two(
+        self, test_session, test_user, test_family, test_category
+    ):
+        await crud.create_expense(
+            test_session,
+            test_user.id,
+            test_family.id,
+            test_category.id,
+            Decimal("500"),
+        )
+        await crud.create_expense(
+            test_session,
+            test_user.id,
+            test_family.id,
+            test_category.id,
+            Decimal("300"),
+        )
+        count = await crud.get_user_expense_count(test_session, test_user.id)
+        assert count == 2

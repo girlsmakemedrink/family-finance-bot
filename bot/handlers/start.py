@@ -29,7 +29,7 @@ from bot.utils.constants import (
     WELCOME_RETURNING_USER,
 )
 from bot.utils.helpers import notify_member_joined_family
-from bot.utils.keyboards import get_main_menu_keyboard
+from bot.utils.keyboards import get_first_launch_keyboard, get_main_menu_keyboard
 from bot.utils.message_utils import UserDataExtractor, format_families_list
 from bot.utils.navigation import NavigationManager
 from bot.utils.formatters import format_amount
@@ -183,6 +183,11 @@ def _save_user_to_context(
     """
     context.user_data["user_id"] = user_id
     context.user_data["telegram_id"] = telegram_id
+
+
+async def _should_show_balance_block(session, user_id: int) -> bool:
+    count = await crud.get_user_expense_count(session, user_id)
+    return count > 0
 
 
 def _pick_family_scope_for_main_menu(
@@ -370,23 +375,30 @@ async def _process_start_command(
         # Get user's families
         families = await crud.get_user_families(session, user.id)
 
+        # Check if user has any expenses (for onboarding state)
+        show_balance = await _should_show_balance_block(session, user.id)
+
         # Build welcome message
         welcome_message = _build_welcome_message(
             user, families, is_new_user and not is_callback
         )
 
-        # Add family balance block (if any family exists)
-        welcome_message += await _build_family_balance_block(session, context, families)
+        # Add family balance block only if user has expenses
+        if show_balance:
+            welcome_message += await _build_family_balance_block(session, context, families)
 
         # Move "quick actions" hint to the very end (right above the buttons)
-        if families:
+        if families and show_balance:
             welcome_message += "\n\n" + MSG_QUICK_ACTIONS_FOOTER
 
         if deep_link_message:
             welcome_message = deep_link_message + "\n\n" + welcome_message
 
-        # Get appropriate keyboard
-        reply_markup = get_main_menu_keyboard(has_families=bool(families))
+        # CTA keyboard for new users with a family, standard for returning
+        if not show_balance and bool(families):
+            reply_markup = get_first_launch_keyboard()
+        else:
+            reply_markup = get_main_menu_keyboard(has_families=bool(families))
 
         # Send or edit message
         if is_callback and update.callback_query:

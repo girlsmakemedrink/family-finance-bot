@@ -8,6 +8,7 @@ from typing import List, Optional, Tuple
 
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup
 
+from bot.utils.constants import MSG_FIRST_EXPENSE_CTA
 from bot.utils.navigation import NavigationManager
 
 MAIN_MENU_CALLBACK = "start"
@@ -352,6 +353,25 @@ def get_add_another_keyboard() -> InlineKeyboardMarkup:
         InlineKeyboardMarkup with add another button
     """
     buttons = [[("➕ Добавить еще расход", "add_expense")], [HOME_BUTTON]]
+    return build_inline_keyboard(buttons)
+
+
+def get_first_launch_keyboard() -> InlineKeyboardMarkup:
+    buttons = [
+        [(MSG_FIRST_EXPENSE_CTA, "add_expense")],
+        [("➕ Добавить расход", "add_expense"), ("➕ Добавить доход", "add_income")],
+        [("📊 Статистика", "stats_start"), ("🕘 Последние", "recent_ops")],
+        [("📸 Сканировать чек", "scan_receipt")],
+        [("📋 Ещё...", "more_menu")],
+    ]
+    return build_inline_keyboard(buttons)
+
+
+def get_first_expense_celebration_keyboard() -> InlineKeyboardMarkup:
+    buttons = [
+        [("➕ Добавить доход", "add_income")],
+        [HOME_BUTTON, ("➕ Ещё расход", "add_expense")],
+    ]
     return build_inline_keyboard(buttons)
 
 

@@ -15,6 +15,7 @@ from bot.database import crud, get_db
 from bot.database.models import CategoryTypeEnum
 from bot.utils.constants import (
     HTML_PARSE_MODE,
+    MSG_FIRST_EXPENSE_CELEBRATION_TEXT,
     MSG_TEXT_EXPENSE_SAVED,
     MSG_TEXT_EXPENSE_SAVED_NO_DESC,
     MSG_TEXT_EXPENSE_SELECT_CATEGORY,
@@ -30,7 +31,7 @@ from bot.utils.text_parser import (
     resolve_category_id,
 )
 
-from bot.utils.analytics import track_event, EVENT_TEXT_EXPENSE
+from bot.utils.analytics import track_event, EVENT_FIRST_EXPENSE, EVENT_TEXT_EXPENSE
 
 logger = logging.getLogger(__name__)
 
@@ -194,6 +195,18 @@ async def _save_and_reply(
                 icon=icon, category=cat_name, amount=format_amount(parsed.amount)
             )
 
+    # Check if this is the user's first expense
+    if not parsed.is_income:
+        expense_count = await crud.get_user_expense_count(session, user_id)
+        if expense_count == 1:
+            msg = MSG_FIRST_EXPENSE_CELEBRATION_TEXT.format(expense_line=msg)
+            await track_event(
+                session,
+                user_id=user_id,
+                event_type=EVENT_FIRST_EXPENSE,
+                metadata={"via": "text"},
+            )
+
     await track_event(session, user_id=user_id, event_type=EVENT_TEXT_EXPENSE, metadata={"amount": str(parsed.amount)})
 
     await update.message.reply_text(msg, parse_mode=HTML_PARSE_MODE)
@@ -347,6 +360,18 @@ async def _save_and_reply_callback(
             msg = MSG_TEXT_EXPENSE_SAVED_NO_DESC.format(
                 icon=icon, category=cat_name, amount=format_amount(parsed.amount)
             )
+    # Check if this is the user's first expense
+    if not parsed.is_income:
+        expense_count = await crud.get_user_expense_count(session, user_id)
+        if expense_count == 1:
+            msg = MSG_FIRST_EXPENSE_CELEBRATION_TEXT.format(expense_line=msg)
+            await track_event(
+                session,
+                user_id=user_id,
+                event_type=EVENT_FIRST_EXPENSE,
+                metadata={"via": "text"},
+            )
+
     await track_event(session, user_id=user_id, event_type=EVENT_TEXT_EXPENSE, metadata={"amount": str(parsed.amount)})
     await update.callback_query.edit_message_text(msg, parse_mode=HTML_PARSE_MODE)
 

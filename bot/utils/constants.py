@@ -96,6 +96,22 @@ WELCOME_NEW_USER_WITH_FAMILY = (
     "Или нажми кнопку ниже 👇"
 )
 
+MSG_FIRST_EXPENSE_CTA = "✨ Записать первый расход"
+
+MSG_FIRST_EXPENSE_CELEBRATION = (
+    "🎉 <b>Отлично! Первый расход записан!</b>\n\n"
+    "{expense_details}\n\n"
+    "💡 <b>Совет:</b> Добавь доход, чтобы увидеть баланс!\n"
+    "Напиши: <code>+50000 зарплата</code>"
+)
+
+MSG_FIRST_EXPENSE_CELEBRATION_TEXT = (
+    "🎉 <b>Первый расход записан!</b>\n\n"
+    "{expense_line}\n\n"
+    "💡 <b>Совет:</b> Добавь доход, чтобы увидеть баланс!\n"
+    "Напиши: <code>+50000 зарплата</code>"
+)
+
 MSG_TEXT_EXPENSE_TIP = "\n\n💡 <b>Совет:</b> можно просто написать «500 кофе» в чат, без кнопок!"
 
 MSG_TEXT_EXPENSE_DISCOVERY = (

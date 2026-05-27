@@ -3661,3 +3661,12 @@ async def get_user_daily_summary_data(
         "expenses_by_category": expenses_by_category,
         "month_balance": month_inc - month_exp,
     }
+
+
+async def get_user_expense_count(session: AsyncSession, user_id: int) -> int:
+    from sqlalchemy import func
+
+    result = await session.execute(
+        select(func.count(Expense.id)).where(Expense.user_id == user_id)
+    )
+    return result.scalar() or 0
