@@ -527,15 +527,11 @@ MAX_RECURRING_PER_FAMILY = 20
 MAX_DAY_OF_MONTH = 28
 
 MSG_RECURRING_TITLE = "🔄 <b>Автоплатежи</b>"
-MSG_RECURRING_EMPTY = (
-    "Автоплатежей пока нет.\nДобавь подписки и регулярные платежи! 🔄"
-)
+MSG_RECURRING_EMPTY = "Автоплатежей пока нет.\nДобавь подписки и регулярные платежи! 🔄"
 MSG_RECURRING_NO_FAMILY = (
     "Для автоплатежей нужна семья. Создай или присоединись к семье."
 )
-MSG_RECURRING_CREATED = (
-    "✅ Автоплатёж создан: {amount} → {category} (каждый {day}-й)"
-)
+MSG_RECURRING_CREATED = "✅ Автоплатёж создан: {amount} → {category} (каждый {day}-й)"
 MSG_RECURRING_DELETED = "🗑 Автоплатёж «{description}» удалён."
 MSG_RECURRING_PAUSED = "⏸ Автоплатёж «{description}» приостановлен."
 MSG_RECURRING_RESUMED = "▶️ Автоплатёж «{description}» возобновлён."
@@ -546,9 +542,7 @@ MSG_RECURRING_EXECUTED_DESC = (
 MSG_RECURRING_SELECT_TYPE = "Что записывать автоматически?"
 MSG_RECURRING_SELECT_CATEGORY = "Выбери категорию:"
 MSG_RECURRING_ENTER_AMOUNT = "Введи сумму:"
-MSG_RECURRING_ENTER_DESCRIPTION = (
-    "Введи описание (или нажми «Пропустить»):"
-)
+MSG_RECURRING_ENTER_DESCRIPTION = "Введи описание (или нажми «Пропустить»):"
 MSG_RECURRING_SELECT_DAY = "В какой день месяца записывать? (1–28)"
 MSG_RECURRING_CONFIRM_DELETE = "Удалить автоплатёж «{description}»?"
 MSG_RECURRING_LIMIT_REACHED = "Максимум {limit} автоплатежей на семью."
@@ -579,7 +573,9 @@ FEEDBACK_COMPLAINT_LABELS = {
 }
 
 MSG_FEEDBACK_THANKS_POSITIVE = "Спасибо! 😊"
-MSG_FEEDBACK_POSITIVE_ASK_COMMENT = "Спасибо! 😊 Что мы могли бы улучшить, добавить или изменить?"
+MSG_FEEDBACK_POSITIVE_ASK_COMMENT = (
+    "Спасибо! 😊 Что мы могли бы улучшить, добавить или изменить?"
+)
 MSG_FEEDBACK_SELECT_COMPLAINT = "Что именно не понравилось?"
 MSG_FEEDBACK_WANT_COMMENT = "Спасибо за отзыв! Хочешь написать подробнее?"
 MSG_FEEDBACK_ASK_COMMENT = "Напиши, что можно улучшить, добавить или изменить:"
@@ -589,3 +585,20 @@ MSG_FEEDBACK_WRITE_BUTTON = "✏️ Написать"
 MSG_FEEDBACK_NO_THANKS = "Нет, спасибо"
 MSG_FEEDBACK_10TH_EXPENSE = "\n\n💬 Тебе нравится бот? Оцени!"
 MSG_FEEDBACK_BUDGET_ALERT = "💬 Полезно ли оповещение о лимите? Оцени!"
+
+# --- Shareable summary cards ---
+MSG_SHARE_CARD_BUTTON = "📤 Поделиться карточкой"
+MSG_SHARE_CARD_LOADING = "⏳ Готовлю карточку..."
+MSG_SHARE_CARD_CAPTION = (
+    "📤 <b>Твоя карточка готова!</b>\n\n"
+    "Сохрани картинку и поделись ей в историях — "
+    "друзья смогут отсканировать QR и тоже начать вести бюджет."
+)
+MSG_SHARE_CARD_NO_DATA = (
+    "❌ Нет данных для карточки за выбранный период.\n\n" "Возвращаюсь к статистике..."
+)
+MSG_SHARE_CARD_ERROR = (
+    "❌ <b>Не получилось создать карточку</b>\n\n"
+    "Попробуй позже. Возвращаюсь к статистике..."
+)
+MSG_MONTHLY_CARD_CAPTION = "📤 Карточка месяца — поделись ей в историях!"

@@ -20,6 +20,11 @@ from bot.utils.constants import (
     ERROR_USER_NOT_REGISTERED,
     HTML_PARSE_MODE,
     MSG_PREMIUM_UPGRADE,
+    MSG_SHARE_CARD_BUTTON,
+    MSG_SHARE_CARD_CAPTION,
+    MSG_SHARE_CARD_ERROR,
+    MSG_SHARE_CARD_LOADING,
+    MSG_SHARE_CARD_NO_DATA,
     MSG_STATS_PREMIUM_ONLY,
     PREMIUM_STARS_PRICE,
     TELEGRAM_MAX_MESSAGE_LENGTH,
@@ -72,6 +77,7 @@ class CallbackPattern:
     STATS_YEAR_PREFIX = "stats_year_"
     STATS_DETAILED_REPORT = "stats_detailed_report"
     STATS_EXPORT_HTML = "stats_export_html"
+    STATS_SHARE_CARD = "stats_share_card"
     STATS_BACK_TO_PERIOD_TYPE = "stats_back_to_period_type"
     STATS_BACK_TO_PERIOD = "stats_back_to_period"
     STATS_BACK = "stats_back"
@@ -593,6 +599,12 @@ class KeyboardBuilder:
         keyboard = [
             [
                 InlineKeyboardButton(
+                    MSG_SHARE_CARD_BUTTON,
+                    callback_data=CallbackPattern.STATS_SHARE_CARD,
+                ),
+            ],
+            [
+                InlineKeyboardButton(
                     f"{Emoji.EXPORT} HTML отчет",
                     callback_data=CallbackPattern.STATS_EXPORT_HTML,
                 ),
@@ -600,7 +612,7 @@ class KeyboardBuilder:
                     f"{Emoji.DOCUMENT} Детализация",
                     callback_data=CallbackPattern.STATS_DETAILED_REPORT,
                 ),
-            ]
+            ],
         ]
         return KeyboardBuilder._with_navigation(
             keyboard, context, current_state="stats_view"
@@ -663,9 +675,7 @@ async def stats_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int
             await update.message.reply_text(message_text)
         return ConversationHandler.END
 
-    message_text = (
-        f"{Emoji.STATS} <b>Статистика финансов</b>\n\nВыбери тип статистики:"
-    )
+    message_text = f"{Emoji.STATS} <b>Статистика финансов</b>\n\nВыбери тип статистики:"
     keyboard = KeyboardBuilder.build_type_selection_keyboard(context)
 
     if query:
@@ -1190,6 +1200,77 @@ async def stats_export_html_handler(
         return await show_basic_statistics(query, context)
 
 
+async def stats_share_card_handler(
+    update: Update, context: ContextTypes.DEFAULT_TYPE
+) -> int:
+    """Render the current period as a shareable image and send it as a photo."""
+    import asyncio
+
+    from bot.utils.summary_card import generate_summary_card
+
+    query = update.callback_query
+    await query.answer()
+    await query.edit_message_text(MSG_SHARE_CARD_LOADING)
+
+    stats_data = StatsData.from_context(context)
+    user_id = context.user_data.get("user_id")
+    if not user_id:
+        await query.edit_message_text(ErrorMessage.STATS_ERROR)
+        return ConversationState.VIEW_STATS
+
+    is_family = stats_data.stats_type == StatsType.FAMILY
+    entity_id = stats_data.family_id if is_family else user_id
+
+    async def get_statistics(session):
+        return await crud.get_period_financial_statistics(
+            session,
+            entity_id,
+            stats_data.start_date,
+            stats_data.end_date,
+            is_family=is_family,
+        )
+
+    stats = await handle_db_operation(
+        get_statistics, "Error getting statistics for share card"
+    )
+
+    income_total = stats.get("income_total", 0) if stats else 0
+    expense_total = stats.get("expense_total", 0) if stats else 0
+    if not stats or (income_total == 0 and expense_total == 0):
+        await query.edit_message_text(MSG_SHARE_CARD_NO_DATA)
+        return await show_basic_statistics(query, context)
+
+    period_name = format_period_name(stats_data.year, stats_data.month)
+    title = stats_data.family_name if is_family else "Личные финансы"
+
+    bot_username = context.bot_data.get("bot_username")
+    if not bot_username:
+        bot_username = (await context.bot.get_me()).username
+        context.bot_data["bot_username"] = bot_username
+
+    try:
+        card = await asyncio.to_thread(
+            generate_summary_card,
+            title,
+            period_name,
+            stats,
+            bot_username,
+        )
+        await context.bot.send_photo(
+            chat_id=query.message.chat_id,
+            photo=card,
+            caption=MSG_SHARE_CARD_CAPTION,
+            parse_mode=HTML_PARSE_MODE,
+            reply_markup=get_back_button("stats_start"),
+        )
+        return await show_basic_statistics(query, context)
+
+    except Exception as e:
+        logger.error(f"Error creating summary card: {e}", exc_info=True)
+        await query.edit_message_text(MSG_SHARE_CARD_ERROR, parse_mode=HTML_PARSE_MODE)
+        return await show_basic_statistics(query, context)
+
+
 async def stats_cancel(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     """Cancel the statistics viewing process.
 
@@ -1265,6 +1346,10 @@ stats_handler = ConversationHandler(
             ),
         ],
         ConversationState.VIEW_STATS: [
+            CallbackQueryHandler(
+                stats_share_card_handler,
+                pattern=f"^{CallbackPattern.STATS_SHARE_CARD}$",
+            ),
             CallbackQueryHandler(
                 stats_export_html_handler,
                 pattern=f"^{CallbackPattern.STATS_EXPORT_HTML}$",
