@@ -1,8 +1,8 @@
 """Tests for the in-memory per-user rate limiter."""
 
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
-from bot.utils.rate_limiter import RateLimiter, get_rate_limiter
+from bot.utils.rate_limiter import RateLimiter, get_rate_limiter, should_rate_limit
 
 
 class TestRateLimiter:
@@ -57,3 +57,15 @@ class TestRateLimiter:
         limiter = get_rate_limiter()
         assert limiter.max_requests == 20
         assert limiter.time_window == 60
+
+
+class TestShouldRateLimit:
+    def test_button_tap_callback_is_exempt(self):
+        update = MagicMock()
+        update.callback_query = MagicMock()
+        assert should_rate_limit(update) is False
+
+    def test_text_message_is_limited(self):
+        update = MagicMock()
+        update.callback_query = None
+        assert should_rate_limit(update) is True
