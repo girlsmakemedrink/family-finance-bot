@@ -139,17 +139,20 @@ class TemplateData:
     @classmethod
     def from_context(cls, context: ContextTypes.DEFAULT_TYPE) -> "TemplateData":
         """Create TemplateData from context user_data."""
+        user_data = context.user_data or {}
         return cls(
-            family_id=context.user_data.get("qe_family_id"),
-            family_name=context.user_data.get("qe_family_name", "Unknown"),
-            category_id=context.user_data.get("qe_category_id"),
-            amount=context.user_data.get("qe_amount"),
-            name=context.user_data.get("qe_name"),
-            description=context.user_data.get("qe_description"),
+            family_id=user_data.get("qe_family_id", 0),
+            family_name=user_data.get("qe_family_name", "Unknown"),
+            category_id=user_data.get("qe_category_id"),
+            amount=user_data.get("qe_amount"),
+            name=user_data.get("qe_name"),
+            description=user_data.get("qe_description"),
         )
 
     def save_to_context(self, context: ContextTypes.DEFAULT_TYPE) -> None:
         """Save template data to context."""
+        if context.user_data is None:
+            return
         context.user_data["qe_family_id"] = self.family_id
         context.user_data["qe_family_name"] = self.family_name
         if self.category_id is not None:
@@ -632,8 +635,12 @@ async def qe_family_selected(update: Update, context: ContextTypes.DEFAULT_TYPE)
         Next conversation state
     """
     query = update.callback_query
+    if not query:
+        return ConversationHandler.END
     await answer_query_safely(query)
 
+    if query.data is None:
+        return ConversationHandler.END
     family_id = extract_id_from_callback(query.data)
 
     async def get_family(session):
@@ -702,8 +709,12 @@ async def qe_use_template(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
         End conversation state
     """
     query = update.callback_query
+    if not query:
+        return ConversationHandler.END
     await query.answer(f"{Emoji.MONEY} Добавляю расход...")
 
+    if query.data is None:
+        return ConversationHandler.END
     template_id = extract_id_from_callback(query.data)
     user_id = await get_user_id(update, context)
 
@@ -757,6 +768,8 @@ async def qe_create_start(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
         Next conversation state
     """
     query = update.callback_query
+    if not query:
+        return ConversationHandler.END
     await answer_query_safely(query)
 
     template_data = TemplateData.from_context(context)
@@ -795,8 +808,12 @@ async def qe_category_selected(
         Next conversation state
     """
     query = update.callback_query
+    if not query:
+        return ConversationHandler.END
     await answer_query_safely(query)
 
+    if query.data is None:
+        return ConversationHandler.END
     category_id = extract_id_from_callback(query.data)
     template_data = TemplateData.from_context(context)
     template_data.category_id = category_id
@@ -822,10 +839,13 @@ async def qe_amount_received(update: Update, context: ContextTypes.DEFAULT_TYPE)
     Returns:
         Next conversation state
     """
-    amount, error_message = validate_amount(update.message.text)
+    if not update.message:
+        return ConversationState.CREATE_ENTER_AMOUNT
+    message_text = update.message.text or ""
+    amount, error_message = validate_amount(message_text)
 
-    if error_message:
-        await update.message.reply_text(error_message)
+    if error_message or amount is None:
+        await update.message.reply_text(error_message or ErrorMessage.INVALID_AMOUNT)
         return ConversationState.CREATE_ENTER_AMOUNT
 
     template_data = TemplateData.from_context(context)
@@ -852,18 +872,24 @@ async def qe_name_received(update: Update, context: ContextTypes.DEFAULT_TYPE) -
     Returns:
         Next conversation state
     """
-    name, error_message = validate_name(update.message.text)
+    if not update.message:
+        return ConversationState.CREATE_ENTER_NAME
+    message_text = update.message.text or ""
+    name, error_message = validate_name(message_text)
 
-    if error_message:
-        await update.message.reply_text(error_message)
+    if error_message or name is None:
+        await update.message.reply_text(
+            error_message or ErrorMessage.INVALID_NAME_LENGTH
+        )
         return ConversationState.CREATE_ENTER_NAME
 
     template_data = TemplateData.from_context(context)
     template_data.name = name
     template_data.save_to_context(context)
 
+    amount = template_data.amount or Decimal("0")
     message = MessageBuilder.build_description_input_message(
-        template_data.family_name, name, template_data.amount
+        template_data.family_name, name, amount
     )
     keyboard = KeyboardBuilder.build_description_input_keyboard()
     await update.message.reply_text(
@@ -889,7 +915,7 @@ async def qe_description_received(
     description = None
 
     if update.message:
-        description, error_message = validate_description(update.message.text)
+        description, error_message = validate_description(update.message.text or "")
         if error_message:
             await update.message.reply_text(error_message)
             return ConversationState.CREATE_ENTER_DESCRIPTION
@@ -919,7 +945,7 @@ async def qe_description_received(
         error_msg = ErrorMessage.CREATE_TEMPLATE_FAILED
         if update.message:
             await update.message.reply_text(error_msg)
-        else:
+        elif update.callback_query:
             await update.callback_query.edit_message_text(error_msg)
         return ConversationHandler.END
 
@@ -930,7 +956,7 @@ async def qe_description_received(
         await update.message.reply_text(
             message, parse_mode=HTML_PARSE_MODE, reply_markup=keyboard
         )
-    else:
+    elif update.callback_query:
         await update.callback_query.edit_message_text(
             message, parse_mode=HTML_PARSE_MODE, reply_markup=keyboard
         )
@@ -952,6 +978,8 @@ async def qe_delete_menu(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
         State to select template for deletion
     """
     query = update.callback_query
+    if not query:
+        return ConversationHandler.END
     await answer_query_safely(query)
 
     template_data = TemplateData.from_context(context)
@@ -989,8 +1017,12 @@ async def qe_delete_template(update: Update, context: ContextTypes.DEFAULT_TYPE)
         End conversation state
     """
     query = update.callback_query
+    if not query:
+        return ConversationHandler.END
     await answer_query_safely(query)
 
+    if query.data is None:
+        return ConversationHandler.END
     template_id = extract_id_from_callback(query.data)
 
     async def delete_template(session):

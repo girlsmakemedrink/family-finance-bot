@@ -42,13 +42,15 @@ logger = logging.getLogger(__name__)
 async def _resolve_user_id(
     update: Update, context: ContextTypes.DEFAULT_TYPE
 ) -> Optional[int]:
-    user_id = context.user_data.get("user_id")
+    user_id = (context.user_data or {}).get("user_id")
     if user_id:
         return user_id
+    if not update.effective_user:
+        return None
     telegram_id = update.effective_user.id
     async for session in get_db():
         user = await crud.get_user_by_telegram_id(session, telegram_id)
-        if user:
+        if user and context.user_data is not None:
             context.user_data["user_id"] = user.id
             context.user_data["telegram_id"] = telegram_id
             return user.id
@@ -59,6 +61,8 @@ async def handle_text_message(
     update: Update, context: ContextTypes.DEFAULT_TYPE
 ) -> None:
     if not update.message or not update.message.text or not update.effective_user:
+        return
+    if context.user_data is None:
         return
 
     if context.user_data.get("awaiting_feedback_comment"):
@@ -218,8 +222,12 @@ async def _save_and_reply(
                 metadata={"via": "text"},
             )
         elif expense_count == 10:
-            if await should_show_feedback(session, user_id, FEEDBACK_TRIGGER_10TH_EXPENSE):
-                feedback_keyboard = build_feedback_keyboard(FEEDBACK_TRIGGER_10TH_EXPENSE)
+            if await should_show_feedback(
+                session, user_id, FEEDBACK_TRIGGER_10TH_EXPENSE
+            ):
+                feedback_keyboard = build_feedback_keyboard(
+                    FEEDBACK_TRIGGER_10TH_EXPENSE
+                )
                 msg += MSG_FEEDBACK_10TH_EXPENSE
 
     await track_event(
@@ -244,15 +252,20 @@ async def text_family_selected(
 ) -> None:
     if not update.callback_query or not update.effective_user:
         return
-    await update.callback_query.answer()
+    if context.user_data is None:
+        return
+    query = update.callback_query
+    await query.answer()
     data = context.user_data.get("text_expense_parsed")
     if not data:
-        await update.callback_query.edit_message_text(
-            "❌ Данные устарели, попробуйте снова."
-        )
+        await query.edit_message_text("❌ Данные устарели, попробуйте снова.")
         return
-    family_id = int(update.callback_query.data.replace("text_family_", ""))
+    if query.data is None:
+        return
+    family_id = int(query.data.replace("text_family_", ""))
     user_id = context.user_data.get("user_id")
+    if user_id is None:
+        return
     parsed = ParsedTransaction(
         amount=Decimal(data["amount"]),
         description=data["description"],
@@ -277,7 +290,7 @@ async def text_family_selected(
                 for c in categories
             ]
             keyboard = InlineKeyboardMarkup(buttons)
-            await update.callback_query.edit_message_text(
+            await query.edit_message_text(
                 MSG_TEXT_EXPENSE_SELECT_CATEGORY.format(
                     amount=format_amount(parsed.amount),
                     description=parsed.description or "—",
@@ -304,14 +317,17 @@ async def text_category_selected(
 ) -> None:
     if not update.callback_query or not update.effective_user:
         return
-    await update.callback_query.answer()
+    if context.user_data is None:
+        return
+    query = update.callback_query
+    await query.answer()
     data = context.user_data.get("text_expense_parsed")
     if not data:
-        await update.callback_query.edit_message_text(
-            "❌ Данные устарели, попробуйте снова."
-        )
+        await query.edit_message_text("❌ Данные устарели, попробуйте снова.")
         return
-    category_id = int(update.callback_query.data.replace("text_cat_", ""))
+    if query.data is None:
+        return
+    category_id = int(query.data.replace("text_cat_", ""))
     family_id = data.get("family_id")
     user_id = context.user_data.get("user_id")
     parsed = ParsedTransaction(
@@ -398,8 +414,12 @@ async def _save_and_reply_callback(
                 metadata={"via": "text"},
             )
         elif expense_count == 10:
-            if await should_show_feedback(session, user_id, FEEDBACK_TRIGGER_10TH_EXPENSE):
-                feedback_keyboard = build_feedback_keyboard(FEEDBACK_TRIGGER_10TH_EXPENSE)
+            if await should_show_feedback(
+                session, user_id, FEEDBACK_TRIGGER_10TH_EXPENSE
+            ):
+                feedback_keyboard = build_feedback_keyboard(
+                    FEEDBACK_TRIGGER_10TH_EXPENSE
+                )
                 msg += MSG_FEEDBACK_10TH_EXPENSE
 
     await track_event(

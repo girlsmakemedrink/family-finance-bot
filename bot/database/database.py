@@ -49,6 +49,7 @@ class DatabaseManager:
         """Create all database tables."""
         if not self.engine:
             self.init_engine()
+        assert self.engine is not None
 
         async with self.engine.begin() as conn:
             await conn.run_sync(Base.metadata.create_all)
@@ -57,6 +58,7 @@ class DatabaseManager:
         """Drop all database tables (use with caution)."""
         if not self.engine:
             self.init_engine()
+        assert self.engine is not None
 
         async with self.engine.begin() as conn:
             await conn.run_sync(Base.metadata.drop_all)
@@ -69,6 +71,7 @@ class DatabaseManager:
         """
         if not self.session_factory:
             self.init_engine()
+        assert self.session_factory is not None
 
         async with self.session_factory() as session:
             try:

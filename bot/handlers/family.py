@@ -216,7 +216,7 @@ async def _create_family_in_db(session, family_name: str, user_id: int) -> Famil
 
 async def _join_family_in_db(
     session, invite_code: str, user_id: int
-) -> Optional[Family]:
+) -> Optional[tuple[Family, bool]]:
     """Join user to family by invite code.
 
     Args:
@@ -225,7 +225,7 @@ async def _join_family_in_db(
         user_id: ID of the user joining
 
     Returns:
-        Family object or None if not found/already member
+        Tuple of (family, already_member) or None if family not found
     """
     # Find family by invite code
     family = await crud.get_family_by_invite_code(session, invite_code)
@@ -327,9 +327,9 @@ async def create_family_name_received(
         family_name, FAMILY_NAME_MIN_LENGTH, FAMILY_NAME_MAX_LENGTH
     )
 
-    if not is_valid:
+    if not is_valid or family_name is None:
         keyboard = get_home_button()
-        await update.message.reply_text(error_msg, reply_markup=keyboard)
+        await update.message.reply_text(error_msg or "", reply_markup=keyboard)
         return FAMILY_NAME
 
     user_id = await get_user_id(update, context)
@@ -351,7 +351,7 @@ async def create_family_name_received(
             # Build success response
             success_message = _create_family_success_message(family)
 
-            keyboard = [
+            buttons = [
                 [_create_share_button(family)],
                 [
                     InlineKeyboardButton(
@@ -364,7 +364,7 @@ async def create_family_name_received(
                     )
                 ],
             ]
-            reply_markup = _markup(keyboard)
+            reply_markup = _markup(buttons)
 
             await update.message.reply_text(
                 success_message, parse_mode=HTML_PARSE_MODE, reply_markup=reply_markup
@@ -478,7 +478,7 @@ async def join_family_code_received(
             # Build success response
             success_message = _create_join_success_message(family)
 
-            keyboard = [
+            buttons = [
                 [
                     InlineKeyboardButton(
                         "💰 Добавить расход", callback_data="add_expense"
@@ -498,7 +498,7 @@ async def join_family_code_received(
                     )
                 ],
             ]
-            reply_markup = _markup(keyboard)
+            reply_markup = _markup(buttons)
 
             await update.message.reply_text(
                 success_message, parse_mode=HTML_PARSE_MODE, reply_markup=reply_markup
@@ -570,7 +570,7 @@ async def cancel_conversation(
             end_of_month = next_month - timedelta(microseconds=1)
 
             family_ids = [f.id for f in families]
-            selected_id = context.user_data.get("selected_family_id")
+            selected_id = (context.user_data or {}).get("selected_family_id")
 
             if selected_id in family_ids:
                 selected_family = next(
@@ -639,6 +639,8 @@ async def cancel_conversation(
 
         logger.info(f"User {user_id} returned to main menu from conversation")
         return ConversationHandler.END
+
+    return ConversationHandler.END
 
 
 # ============================================================================
@@ -787,11 +789,11 @@ async def my_families_command(
 
         except Exception as e:
             logger.error(f"Error showing families: {e}", exc_info=True)
-            keyboard = get_home_button()
+            home_keyboard = get_home_button()
             await MsgHandler.send_or_edit(
                 update,
                 "❌ Произошла ошибка при получении списка семей.",
-                reply_markup=keyboard,
+                reply_markup=home_keyboard,
             )
 
 
@@ -811,7 +813,10 @@ async def view_family_details(
     await query.answer()
 
     # Extract family_id from callback_data
-    family_id = extract_id_from_callback(query.data)
+    callback_data = query.data
+    if callback_data is None:
+        return
+    family_id = extract_id_from_callback(callback_data)
 
     user_id = await get_user_id(update, context)
     if not user_id:
@@ -822,7 +827,8 @@ async def view_family_details(
         return
 
     # Store family_id in context for later use
-    context.user_data["selected_family_id"] = family_id
+    if context.user_data is not None:
+        context.user_data["selected_family_id"] = family_id
 
     async for session in get_db():
         try:
@@ -854,9 +860,9 @@ async def view_family_details(
             message = await _create_family_detail_message(session, family, user_id)
 
             # Create action buttons
-            keyboard = []
-            keyboard.append([_create_share_button(family)])
-            keyboard.append(
+            buttons: list[list[InlineKeyboardButton]] = []
+            buttons.append([_create_share_button(family)])
+            buttons.append(
                 [
                     InlineKeyboardButton(
                         "🚪 Покинуть семью", callback_data=f"leave_family_{family_id}"
@@ -865,7 +871,7 @@ async def view_family_details(
             )
 
             if is_admin:
-                keyboard.append(
+                buttons.append(
                     [
                         InlineKeyboardButton(
                             "🗑 Удалить семью",
@@ -874,11 +880,11 @@ async def view_family_details(
                     ]
                 )
 
-            keyboard.append(
+            buttons.append(
                 [InlineKeyboardButton("◀️ Назад к списку", callback_data="my_families")]
             )
 
-            reply_markup = _markup(keyboard)
+            reply_markup = _markup(buttons)
 
             await MsgHandler.send_or_edit(update, message, reply_markup=reply_markup)
 
@@ -910,7 +916,10 @@ async def leave_family_confirm(
     await query.answer()
 
     # Extract family_id from callback_data
-    family_id = extract_id_from_callback(query.data)
+    callback_data = query.data
+    if callback_data is None:
+        return
+    family_id = extract_id_from_callback(callback_data)
 
     user_id = await get_user_id(update, context)
     if not user_id:
@@ -937,7 +946,7 @@ async def leave_family_confirm(
                 "Твои расходы останутся в истории семьи, но ты потеряешь доступ к ней."
             )
 
-            keyboard = [
+            buttons = [
                 [
                     InlineKeyboardButton(
                         "✅ Да, покинуть", callback_data=f"confirm_leave_{family_id}"
@@ -948,7 +957,7 @@ async def leave_family_confirm(
                 ]
             ]
 
-            reply_markup = _markup(keyboard)
+            reply_markup = _markup(buttons)
 
             await MsgHandler.send_or_edit(update, message, reply_markup=reply_markup)
 
@@ -976,7 +985,10 @@ async def leave_family_execute(
     await query.answer()
 
     # Extract family_id from callback_data
-    family_id = extract_id_from_callback(query.data)
+    callback_data = query.data
+    if callback_data is None:
+        return
+    family_id = extract_id_from_callback(callback_data)
 
     user_id = await get_user_id(update, context)
     if not user_id:
@@ -1039,7 +1051,10 @@ async def delete_family_confirm(
     await query.answer()
 
     # Extract family_id from callback_data
-    family_id = extract_id_from_callback(query.data)
+    callback_data = query.data
+    if callback_data is None:
+        return
+    family_id = extract_id_from_callback(callback_data)
 
     user_id = await get_user_id(update, context)
     if not user_id:
@@ -1080,7 +1095,7 @@ async def delete_family_confirm(
                 "Ты точно уверен?"
             )
 
-            keyboard = [
+            buttons = [
                 [
                     InlineKeyboardButton(
                         "✅ Да, удалить", callback_data=f"confirm_delete_{family_id}"
@@ -1091,7 +1106,7 @@ async def delete_family_confirm(
                 ]
             ]
 
-            reply_markup = _markup(keyboard)
+            reply_markup = _markup(buttons)
 
             await MsgHandler.send_or_edit(update, message, reply_markup=reply_markup)
 
@@ -1119,7 +1134,10 @@ async def delete_family_execute(
     await query.answer()
 
     # Extract family_id from callback_data
-    family_id = extract_id_from_callback(query.data)
+    callback_data = query.data
+    if callback_data is None:
+        return
+    family_id = extract_id_from_callback(callback_data)
 
     user_id = await get_user_id(update, context)
     if not user_id:

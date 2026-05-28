@@ -12,7 +12,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Optional
 
-from telegram import Update
+from telegram import Message, Update
 from telegram.ext import (
     CallbackQueryHandler,
     CommandHandler,
@@ -209,7 +209,8 @@ async def goals_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
             return
 
         if len(families) == 1:
-            context.user_data["goals_family_id"] = families[0].id
+            if context.user_data is not None:
+                context.user_data["goals_family_id"] = families[0].id
             await _show_goals(update, context, families[0].id)
         else:
             # Multiple families — ask which one
@@ -233,7 +234,7 @@ async def goals_list_callback(
     if query:
         await query.answer()
 
-    family_id = context.user_data.get("goals_family_id")
+    family_id = (context.user_data or {}).get("goals_family_id")
     if not family_id:
         await goals_command(update, context)
         return
@@ -246,7 +247,8 @@ async def _show_goals(
 ) -> None:
     """Render the goals list for the given family."""
     NavigationManager.push_state(context, STATE_GOALS)
-    context.user_data["goals_family_id"] = family_id
+    if context.user_data is not None:
+        context.user_data["goals_family_id"] = family_id
 
     async for session in get_db():
         family = await crud.get_family_by_id(session, family_id)
@@ -279,10 +281,11 @@ async def goals_family_select(
 ) -> None:
     """Handle family selection for goals (`goals_fam_<id>` callback)."""
     query = update.callback_query
-    if query:
+    if query and query.data is not None:
         await query.answer()
         family_id = int(query.data.replace("goals_fam_", ""))
-        context.user_data["goals_family_id"] = family_id
+        if context.user_data is not None:
+            context.user_data["goals_family_id"] = family_id
         await _show_goals(update, context, family_id)
 
 
@@ -294,7 +297,7 @@ async def goals_family_select(
 async def goal_detail(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """Handle `goal_<id>` callback — show goal detail."""
     query = update.callback_query
-    if query:
+    if query and query.data is not None:
         await query.answer()
         goal_id = int(query.data.replace("goal_", ""))
 
@@ -322,7 +325,7 @@ async def goal_detail(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
 async def goal_share(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """Handle `goal_share_<id>` callback — send shareable goal card."""
     query = update.callback_query
-    if query:
+    if query and query.data is not None:
         await query.answer()
         goal_id = int(query.data.replace("goal_share_", ""))
 
@@ -350,7 +353,9 @@ async def goal_share(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
             )
 
             # Send as a new message so it can be easily forwarded
-            await query.message.reply_text(card, parse_mode=HTML_PARSE_MODE)
+            msg = query.message
+            if isinstance(msg, Message):
+                await msg.reply_text(card, parse_mode=HTML_PARSE_MODE)
 
 
 # ===========================================================================
@@ -361,7 +366,7 @@ async def goal_share(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
 async def goal_delete(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """Handle `goal_delete_<id>` callback — ask for confirmation."""
     query = update.callback_query
-    if query:
+    if query and query.data is not None:
         await query.answer()
         goal_id = int(query.data.replace("goal_delete_", ""))
 
@@ -371,7 +376,8 @@ async def goal_delete(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
                 await query.edit_message_text("❌ Цель не найдена.")
                 return
 
-            context.user_data["delete_goal_id"] = goal_id
+            if context.user_data is not None:
+                context.user_data["delete_goal_id"] = goal_id
             text = MSG_GOAL_CONFIRM_DELETE.format(name=safe_html(goal.name))
             buttons = [
                 [
@@ -388,7 +394,7 @@ async def goal_confirm_delete(
 ) -> None:
     """Handle `goal_confirm_delete_<id>` callback — perform deletion."""
     query = update.callback_query
-    if query:
+    if query and query.data is not None:
         await query.answer()
         goal_id = int(query.data.replace("goal_confirm_delete_", ""))
 
@@ -410,7 +416,7 @@ async def _show_goals_after_action(
     update: Update, context: ContextTypes.DEFAULT_TYPE, notice: str
 ) -> None:
     """Send notice then re-render the goals list."""
-    family_id = context.user_data.get("goals_family_id")
+    family_id = (context.user_data or {}).get("goals_family_id")
 
     if update.callback_query:
         try:
@@ -432,14 +438,15 @@ async def _show_goals_after_action(
 async def create_goal_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     """Entry point for create-goal flow, triggered by `create_goal_<family_id>`."""
     query = update.callback_query
-    if query:
+    if query and query.data is not None:
         await query.answer()
         # Extract family_id from callback
         match = re.search(r"create_goal_(\d+)", query.data)
         if match:
             family_id = int(match.group(1))
-            context.user_data["new_goal_family_id"] = family_id
-            context.user_data["goals_family_id"] = family_id
+            if context.user_data is not None:
+                context.user_data["new_goal_family_id"] = family_id
+                context.user_data["goals_family_id"] = family_id
             await MsgHandler.send_or_edit(update, MSG_GOAL_ENTER_NAME)
             return GOAL_ENTER_NAME
 
@@ -457,8 +464,9 @@ async def create_goal_start(update: Update, context: ContextTypes.DEFAULT_TYPE) 
         return ConversationHandler.END
 
     if len(families) == 1:
-        context.user_data["new_goal_family_id"] = families[0].id
-        context.user_data["goals_family_id"] = families[0].id
+        if context.user_data is not None:
+            context.user_data["new_goal_family_id"] = families[0].id
+            context.user_data["goals_family_id"] = families[0].id
         await MsgHandler.send_or_edit(update, MSG_GOAL_ENTER_NAME)
         return GOAL_ENTER_NAME
 
@@ -474,11 +482,12 @@ async def create_goal_family_selected(
 ) -> int:
     """Handle family selection during goal creation flow."""
     query = update.callback_query
-    if query:
+    if query and query.data is not None:
         await query.answer()
         family_id = int(query.data.replace("new_goal_fam_", ""))
-        context.user_data["new_goal_family_id"] = family_id
-        context.user_data["goals_family_id"] = family_id
+        if context.user_data is not None:
+            context.user_data["new_goal_family_id"] = family_id
+            context.user_data["goals_family_id"] = family_id
         await MsgHandler.send_or_edit(update, MSG_GOAL_ENTER_NAME)
         return GOAL_ENTER_NAME
 
@@ -489,7 +498,9 @@ async def create_goal_name_received(
     update: Update, context: ContextTypes.DEFAULT_TYPE
 ) -> int:
     """Receive the goal name text."""
-    name = update.message.text.strip() if update.message else None
+    if not update.message:
+        return GOAL_ENTER_NAME
+    name = (update.message.text or "").strip()
 
     if not name:
         await update.message.reply_text(
@@ -504,7 +515,8 @@ async def create_goal_name_received(
         )
         return GOAL_ENTER_NAME
 
-    context.user_data["new_goal_name"] = name
+    if context.user_data is not None:
+        context.user_data["new_goal_name"] = name
     await update.message.reply_text(MSG_GOAL_ENTER_AMOUNT, parse_mode=HTML_PARSE_MODE)
     return GOAL_ENTER_AMOUNT
 
@@ -513,14 +525,17 @@ async def create_goal_amount_received(
     update: Update, context: ContextTypes.DEFAULT_TYPE
 ) -> int:
     """Receive the target amount text."""
-    text = update.message.text.strip() if update.message else ""
+    if not update.message:
+        return GOAL_ENTER_AMOUNT
+    text = (update.message.text or "").strip()
     is_valid, error_msg, amount = ValidationHelper.validate_amount(text)
 
     if not is_valid:
-        await update.message.reply_text(error_msg, parse_mode=HTML_PARSE_MODE)
+        await update.message.reply_text(error_msg or "", parse_mode=HTML_PARSE_MODE)
         return GOAL_ENTER_AMOUNT
 
-    context.user_data["new_goal_amount"] = amount
+    if context.user_data is not None:
+        context.user_data["new_goal_amount"] = amount
     buttons = [[("⏭ Пропустить", "goal_skip_deadline")], [HOME_BUTTON]]
     keyboard = build_inline_keyboard(buttons)
     await update.message.reply_text(
@@ -533,7 +548,9 @@ async def create_goal_deadline_received(
     update: Update, context: ContextTypes.DEFAULT_TYPE
 ) -> int:
     """Receive the deadline date text (DD.MM.YYYY)."""
-    text = update.message.text.strip() if update.message else ""
+    if not update.message:
+        return GOAL_ENTER_DEADLINE
+    text = (update.message.text or "").strip()
 
     try:
         deadline = datetime.strptime(text, "%d.%m.%Y")
@@ -549,7 +566,8 @@ async def create_goal_deadline_received(
         )
         return GOAL_ENTER_DEADLINE
 
-    context.user_data["new_goal_deadline"] = deadline
+    if context.user_data is not None:
+        context.user_data["new_goal_deadline"] = deadline
     return await _create_goal_finalize(update, context)
 
 
@@ -560,7 +578,8 @@ async def create_goal_skip_deadline(
     query = update.callback_query
     if query:
         await query.answer()
-    context.user_data["new_goal_deadline"] = None
+    if context.user_data is not None:
+        context.user_data["new_goal_deadline"] = None
     return await _create_goal_finalize(update, context)
 
 
@@ -569,10 +588,11 @@ async def _create_goal_finalize(
 ) -> int:
     """Create the goal in the database and send confirmation."""
     user_id = await _get_user_id_from_context(update, context)
-    family_id = context.user_data.get("new_goal_family_id")
-    name = context.user_data.get("new_goal_name", "")
-    amount: Decimal = context.user_data.get("new_goal_amount", Decimal("0"))
-    deadline: Optional[datetime] = context.user_data.get("new_goal_deadline")
+    ud = context.user_data or {}
+    family_id = ud.get("new_goal_family_id")
+    name = ud.get("new_goal_name", "")
+    amount: Decimal = ud.get("new_goal_amount", Decimal("0"))
+    deadline: Optional[datetime] = ud.get("new_goal_deadline")
 
     if not user_id or not family_id:
         await MsgHandler.send_or_edit(update, "❌ Произошла ошибка. Попробуй снова.")
@@ -610,26 +630,28 @@ async def _create_goal_finalize(
         await MsgHandler.send_or_edit(update, text, reply_markup=keyboard)
 
     # Clean up temp data
-    for key in (
-        "new_goal_name",
-        "new_goal_amount",
-        "new_goal_deadline",
-        "new_goal_family_id",
-    ):
-        context.user_data.pop(key, None)
+    if context.user_data is not None:
+        for key in (
+            "new_goal_name",
+            "new_goal_amount",
+            "new_goal_deadline",
+            "new_goal_family_id",
+        ):
+            context.user_data.pop(key, None)
 
     return ConversationHandler.END
 
 
 async def cancel_create_goal(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     """Cancel goal creation via /cancel command."""
-    for key in (
-        "new_goal_name",
-        "new_goal_amount",
-        "new_goal_deadline",
-        "new_goal_family_id",
-    ):
-        context.user_data.pop(key, None)
+    if context.user_data is not None:
+        for key in (
+            "new_goal_name",
+            "new_goal_amount",
+            "new_goal_deadline",
+            "new_goal_family_id",
+        ):
+            context.user_data.pop(key, None)
 
     if update.message:
         keyboard = build_inline_keyboard([[("◀️ К целям", "goals_list"), HOME_BUTTON]])
@@ -649,10 +671,11 @@ async def cancel_create_goal(update: Update, context: ContextTypes.DEFAULT_TYPE)
 async def deposit_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     """Entry point for deposit flow, triggered by `deposit_<goal_id>`."""
     query = update.callback_query
-    if query:
+    if query and query.data is not None:
         await query.answer()
         goal_id = int(query.data.replace("deposit_", ""))
-        context.user_data["deposit_goal_id"] = goal_id
+        if context.user_data is not None:
+            context.user_data["deposit_goal_id"] = goal_id
 
         async for session in get_db():
             goal = await crud.get_goal_by_id(session, goal_id)
@@ -673,15 +696,17 @@ async def deposit_amount_received(
     update: Update, context: ContextTypes.DEFAULT_TYPE
 ) -> int:
     """Receive the deposit amount and save it."""
-    text = update.message.text.strip() if update.message else ""
+    if not update.message:
+        return DEPOSIT_ENTER_AMOUNT
+    text = (update.message.text or "").strip()
     is_valid, error_msg, amount = ValidationHelper.validate_amount(text)
 
-    if not is_valid:
-        await update.message.reply_text(error_msg, parse_mode=HTML_PARSE_MODE)
+    if not is_valid or amount is None:
+        await update.message.reply_text(error_msg or "", parse_mode=HTML_PARSE_MODE)
         return DEPOSIT_ENTER_AMOUNT
 
     user_id = await _get_user_id_from_context(update, context)
-    goal_id = context.user_data.get("deposit_goal_id")
+    goal_id = (context.user_data or {}).get("deposit_goal_id")
 
     if not user_id or not goal_id:
         await update.message.reply_text(
@@ -704,7 +729,7 @@ async def deposit_amount_received(
 
         # Re-fetch to see if goal was completed
         updated_goal = await crud.get_goal_by_id(session, goal_id)
-        completed = updated_goal and not updated_goal.is_active
+        completed = updated_goal is not None and not updated_goal.is_active
 
         await track_event(session, user_id=user_id, event_type=EVENT_GOAL_DEPOSIT)
         if completed:
@@ -712,7 +737,7 @@ async def deposit_amount_received(
 
         await session.commit()
 
-        if completed:
+        if completed and updated_goal is not None:
             bar = format_progress_bar(
                 updated_goal.current_amount, updated_goal.target_amount
             )
@@ -742,7 +767,8 @@ async def deposit_amount_received(
             text, parse_mode=HTML_PARSE_MODE, reply_markup=keyboard
         )
 
-    context.user_data.pop("deposit_goal_id", None)
+    if context.user_data is not None:
+        context.user_data.pop("deposit_goal_id", None)
     return ConversationHandler.END
 
 
@@ -754,10 +780,11 @@ async def deposit_amount_received(
 async def edit_goal_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     """Entry point for edit-goal flow, triggered by `edit_goal_<id>`."""
     query = update.callback_query
-    if query:
+    if query and query.data is not None:
         await query.answer()
         goal_id = int(query.data.replace("edit_goal_", ""))
-        context.user_data["edit_goal_id"] = goal_id
+        if context.user_data is not None:
+            context.user_data["edit_goal_id"] = goal_id
 
         async for session in get_db():
             goal = await crud.get_goal_by_id(session, goal_id)
@@ -792,17 +819,20 @@ async def edit_field_selected(
     data = query.data
 
     if data == "edit_goal_field_name":
-        context.user_data["edit_goal_field"] = "name"
+        if context.user_data is not None:
+            context.user_data["edit_goal_field"] = "name"
         await MsgHandler.send_or_edit(update, "✏️ Введи новое название:")
         return EDIT_WAITING_VALUE
 
     elif data == "edit_goal_field_amount":
-        context.user_data["edit_goal_field"] = "target_amount"
+        if context.user_data is not None:
+            context.user_data["edit_goal_field"] = "target_amount"
         await MsgHandler.send_or_edit(update, "💰 Введи новую целевую сумму:")
         return EDIT_WAITING_VALUE
 
     elif data == "edit_goal_field_deadline":
-        context.user_data["edit_goal_field"] = "deadline"
+        if context.user_data is not None:
+            context.user_data["edit_goal_field"] = "deadline"
         await MsgHandler.send_or_edit(
             update, "📅 Введи новую дату дедлайна (ДД.ММ.ГГГГ):"
         )
@@ -818,9 +848,12 @@ async def edit_value_received(
     update: Update, context: ContextTypes.DEFAULT_TYPE
 ) -> int:
     """Receive the new value text for the field being edited."""
-    text = update.message.text.strip() if update.message else ""
-    goal_id = context.user_data.get("edit_goal_id")
-    field = context.user_data.get("edit_goal_field")
+    if not update.message:
+        return EDIT_WAITING_VALUE
+    text = (update.message.text or "").strip()
+    ud = context.user_data or {}
+    goal_id = ud.get("edit_goal_id")
+    field = ud.get("edit_goal_field")
 
     if not goal_id or not field:
         await update.message.reply_text(
@@ -828,7 +861,7 @@ async def edit_value_received(
         )
         return ConversationHandler.END
 
-    update_kwargs = {}
+    update_kwargs: dict[str, object] = {}
 
     if field == "name":
         if len(text) > MAX_GOAL_NAME_LENGTH:
@@ -842,7 +875,7 @@ async def edit_value_received(
     elif field == "target_amount":
         is_valid, error_msg, amount = ValidationHelper.validate_amount(text)
         if not is_valid:
-            await update.message.reply_text(error_msg, parse_mode=HTML_PARSE_MODE)
+            await update.message.reply_text(error_msg or "", parse_mode=HTML_PARSE_MODE)
             return EDIT_WAITING_VALUE
         update_kwargs["target_amount"] = amount
 
@@ -880,8 +913,9 @@ async def edit_value_received(
                 "❌ Не удалось обновить цель.", parse_mode=HTML_PARSE_MODE
             )
 
-    context.user_data.pop("edit_goal_id", None)
-    context.user_data.pop("edit_goal_field", None)
+    if context.user_data is not None:
+        context.user_data.pop("edit_goal_id", None)
+        context.user_data.pop("edit_goal_field", None)
     return ConversationHandler.END
 
 
@@ -893,7 +927,7 @@ async def edit_remove_deadline(
     if query:
         await query.answer()
 
-    goal_id = context.user_data.get("edit_goal_id")
+    goal_id = (context.user_data or {}).get("edit_goal_id")
     if not goal_id:
         return ConversationHandler.END
 
@@ -910,8 +944,9 @@ async def edit_remove_deadline(
             reply_markup=keyboard,
         )
 
-    context.user_data.pop("edit_goal_id", None)
-    context.user_data.pop("edit_goal_field", None)
+    if context.user_data is not None:
+        context.user_data.pop("edit_goal_id", None)
+        context.user_data.pop("edit_goal_field", None)
     return ConversationHandler.END
 
 

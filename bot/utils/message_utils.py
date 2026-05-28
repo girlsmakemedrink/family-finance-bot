@@ -41,12 +41,14 @@ class MessageHandler:
                 )
             if update.callback_query:
                 await update.callback_query.answer()
-                return await update.callback_query.edit_message_text(
+                result = await update.callback_query.edit_message_text(
                     text, parse_mode=parse_mode, reply_markup=reply_markup
                 )
+                return result if isinstance(result, Message) else None
         except Exception as e:
             logger.error(f"Error sending/editing message: {e}")
             return None
+        return None
 
     @staticmethod
     def is_callback_query(update: Update) -> bool:

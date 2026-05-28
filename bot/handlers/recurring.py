@@ -8,6 +8,7 @@ and deleting.
 import logging
 import re
 from decimal import Decimal
+from typing import Any
 
 from telegram import Update
 from telegram.ext import (
@@ -166,6 +167,8 @@ async def recurring_command(update: Update, context: ContextTypes.DEFAULT_TYPE) 
     if not user_id:
         await MsgHandler.send_or_edit(update, MSG_RECURRING_NO_FAMILY)
         return
+    if context.user_data is None:
+        return
 
     async for session in get_db():
         families = await crud.get_user_families(session, user_id)
@@ -195,7 +198,7 @@ async def recurring_list_callback(
     if query:
         await query.answer()
 
-    family_id = context.user_data.get("recurring_family_id")
+    family_id = (context.user_data or {}).get("recurring_family_id")
     if not family_id:
         await recurring_command(update, context)
         return
@@ -207,7 +210,8 @@ async def _show_recurring(
     update: Update, context: ContextTypes.DEFAULT_TYPE, family_id: int
 ) -> None:
     NavigationManager.push_state(context, STATE_RECURRING)
-    context.user_data["recurring_family_id"] = family_id
+    if context.user_data is not None:
+        context.user_data["recurring_family_id"] = family_id
 
     async for session in get_db():
         family = await crud.get_family_by_id(session, family_id)
@@ -234,10 +238,11 @@ async def recurring_family_select(
     update: Update, context: ContextTypes.DEFAULT_TYPE
 ) -> None:
     query = update.callback_query
-    if query:
+    if query and query.data is not None:
         await query.answer()
         family_id = int(query.data.replace("recurring_fam_", ""))
-        context.user_data["recurring_family_id"] = family_id
+        if context.user_data is not None:
+            context.user_data["recurring_family_id"] = family_id
         await _show_recurring(update, context, family_id)
 
 
@@ -248,7 +253,7 @@ async def recurring_family_select(
 
 async def recurring_detail(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     query = update.callback_query
-    if query:
+    if query and query.data is not None:
         await query.answer()
         recurring_id = int(query.data.replace("recurring_", ""))
 
@@ -270,7 +275,7 @@ async def recurring_detail(update: Update, context: ContextTypes.DEFAULT_TYPE) -
 
 async def recurring_toggle(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     query = update.callback_query
-    if query:
+    if query and query.data is not None:
         await query.answer()
         recurring_id = int(query.data.replace("recurring_toggle_", ""))
 
@@ -294,7 +299,7 @@ async def recurring_toggle(update: Update, context: ContextTypes.DEFAULT_TYPE) -
 
 async def recurring_delete(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     query = update.callback_query
-    if query:
+    if query and query.data is not None:
         await query.answer()
         recurring_id = int(query.data.replace("recurring_delete_", ""))
 
@@ -320,7 +325,7 @@ async def recurring_confirm_delete(
     update: Update, context: ContextTypes.DEFAULT_TYPE
 ) -> None:
     query = update.callback_query
-    if query:
+    if query and query.data is not None:
         await query.answer()
         recurring_id = int(query.data.replace("recurring_confirm_delete_", ""))
 
@@ -329,7 +334,7 @@ async def recurring_confirm_delete(
             await session.commit()
 
             if deleted:
-                family_id = context.user_data.get("recurring_family_id")
+                family_id = (context.user_data or {}).get("recurring_family_id")
                 if family_id:
                     await _show_recurring(update, context, family_id)
             else:
@@ -345,10 +350,10 @@ async def create_recurring_start(
     update: Update, context: ContextTypes.DEFAULT_TYPE
 ) -> int:
     query = update.callback_query
-    if query:
+    if query and query.data is not None:
         await query.answer()
         match = re.search(r"recurring_create_(\d+)", query.data)
-        if match:
+        if match and context.user_data is not None:
             family_id = int(match.group(1))
             context.user_data["new_recurring_family_id"] = family_id
             context.user_data["recurring_family_id"] = family_id
@@ -382,7 +387,7 @@ async def create_type_selected(
     update: Update, context: ContextTypes.DEFAULT_TYPE
 ) -> int:
     query = update.callback_query
-    if query:
+    if query and context.user_data is not None:
         await query.answer()
         if query.data == "recurring_type_expense":
             context.user_data["new_recurring_type"] = CategoryTypeEnum.EXPENSE
@@ -431,7 +436,7 @@ async def create_category_selected(
     update: Update, context: ContextTypes.DEFAULT_TYPE
 ) -> int:
     query = update.callback_query
-    if query:
+    if query and query.data is not None and context.user_data is not None:
         await query.answer()
         category_id = int(query.data.replace("recurring_cat_", ""))
         context.user_data["new_recurring_category_id"] = category_id
@@ -444,17 +449,21 @@ async def create_category_selected(
 async def create_amount_received(
     update: Update, context: ContextTypes.DEFAULT_TYPE
 ) -> int:
-    text = update.message.text.strip() if update.message else ""
+    if not update.message:
+        return RC_ENTER_AMOUNT
+    message = update.message
+    text = (message.text or "").strip()
     is_valid, error_msg, amount = ValidationHelper.validate_amount(text)
 
     if not is_valid:
-        await update.message.reply_text(error_msg, parse_mode=HTML_PARSE_MODE)
+        await message.reply_text(error_msg or "", parse_mode=HTML_PARSE_MODE)
         return RC_ENTER_AMOUNT
 
-    context.user_data["new_recurring_amount"] = amount
+    if context.user_data is not None:
+        context.user_data["new_recurring_amount"] = amount
     buttons = [[("⏭ Пропустить", "recurring_skip_desc")]]
     keyboard = build_inline_keyboard(buttons)
-    await update.message.reply_text(
+    await message.reply_text(
         MSG_RECURRING_ENTER_DESCRIPTION,
         parse_mode=HTML_PARSE_MODE,
         reply_markup=keyboard,
@@ -465,11 +474,13 @@ async def create_amount_received(
 async def create_description_received(
     update: Update, context: ContextTypes.DEFAULT_TYPE
 ) -> int:
-    text = update.message.text.strip() if update.message else ""
-    context.user_data["new_recurring_description"] = text
-    await update.message.reply_text(
-        MSG_RECURRING_SELECT_DAY, parse_mode=HTML_PARSE_MODE
-    )
+    if not update.message:
+        return RC_ENTER_DESCRIPTION
+    message = update.message
+    text = (message.text or "").strip()
+    if context.user_data is not None:
+        context.user_data["new_recurring_description"] = text
+    await message.reply_text(MSG_RECURRING_SELECT_DAY, parse_mode=HTML_PARSE_MODE)
     return RC_SELECT_DAY
 
 
@@ -479,7 +490,8 @@ async def create_skip_description(
     query = update.callback_query
     if query:
         await query.answer()
-    context.user_data["new_recurring_description"] = None
+    if context.user_data is not None:
+        context.user_data["new_recurring_description"] = None
     await MsgHandler.send_or_edit(update, MSG_RECURRING_SELECT_DAY)
     return RC_SELECT_DAY
 
@@ -487,30 +499,30 @@ async def create_skip_description(
 async def create_day_received(
     update: Update, context: ContextTypes.DEFAULT_TYPE
 ) -> int:
-    text = update.message.text.strip() if update.message else ""
+    if not update.message:
+        return RC_SELECT_DAY
+    message = update.message
+    text = (message.text or "").strip()
     try:
         day = int(text)
     except ValueError:
-        await update.message.reply_text(
-            MSG_RECURRING_INVALID_DAY, parse_mode=HTML_PARSE_MODE
-        )
+        await message.reply_text(MSG_RECURRING_INVALID_DAY, parse_mode=HTML_PARSE_MODE)
         return RC_SELECT_DAY
 
     if day < 1 or day > MAX_DAY_OF_MONTH:
-        await update.message.reply_text(
-            MSG_RECURRING_INVALID_DAY, parse_mode=HTML_PARSE_MODE
-        )
+        await message.reply_text(MSG_RECURRING_INVALID_DAY, parse_mode=HTML_PARSE_MODE)
         return RC_SELECT_DAY
 
     user_id = await get_user_id(update, context)
-    family_id = context.user_data.get("new_recurring_family_id")
-    category_id = context.user_data.get("new_recurring_category_id")
-    amount = context.user_data.get("new_recurring_amount", Decimal("0"))
-    description = context.user_data.get("new_recurring_description")
-    txn_type = context.user_data.get("new_recurring_type", CategoryTypeEnum.EXPENSE)
+    user_data = context.user_data or {}
+    family_id = user_data.get("new_recurring_family_id")
+    category_id = user_data.get("new_recurring_category_id")
+    amount = user_data.get("new_recurring_amount", Decimal("0"))
+    description = user_data.get("new_recurring_description")
+    txn_type = user_data.get("new_recurring_type", CategoryTypeEnum.EXPENSE)
 
     if not user_id or not family_id or not category_id:
-        await update.message.reply_text(
+        await message.reply_text(
             "❌ Произошла ошибка. Попробуй снова.",
             parse_mode=HTML_PARSE_MODE,
         )
@@ -540,18 +552,17 @@ async def create_day_received(
             [("◀️ К автоплатежам", "recurring_list"), HOME_BUTTON],
         ]
         keyboard = build_inline_keyboard(buttons)
-        await update.message.reply_text(
-            msg, parse_mode=HTML_PARSE_MODE, reply_markup=keyboard
-        )
+        await message.reply_text(msg, parse_mode=HTML_PARSE_MODE, reply_markup=keyboard)
 
-    for key in (
-        "new_recurring_family_id",
-        "new_recurring_type",
-        "new_recurring_category_id",
-        "new_recurring_amount",
-        "new_recurring_description",
-    ):
-        context.user_data.pop(key, None)
+    if context.user_data is not None:
+        for key in (
+            "new_recurring_family_id",
+            "new_recurring_type",
+            "new_recurring_category_id",
+            "new_recurring_amount",
+            "new_recurring_description",
+        ):
+            context.user_data.pop(key, None)
 
     return ConversationHandler.END
 
@@ -559,14 +570,15 @@ async def create_day_received(
 async def cancel_create_recurring(
     update: Update, context: ContextTypes.DEFAULT_TYPE
 ) -> int:
-    for key in (
-        "new_recurring_family_id",
-        "new_recurring_type",
-        "new_recurring_category_id",
-        "new_recurring_amount",
-        "new_recurring_description",
-    ):
-        context.user_data.pop(key, None)
+    if context.user_data is not None:
+        for key in (
+            "new_recurring_family_id",
+            "new_recurring_type",
+            "new_recurring_category_id",
+            "new_recurring_amount",
+            "new_recurring_description",
+        ):
+            context.user_data.pop(key, None)
 
     if update.message:
         keyboard = build_inline_keyboard(
@@ -589,7 +601,7 @@ async def edit_recurring_start(
     update: Update, context: ContextTypes.DEFAULT_TYPE
 ) -> int:
     query = update.callback_query
-    if query:
+    if query and query.data is not None and context.user_data is not None:
         await query.answer()
         recurring_id = int(query.data.replace("recurring_edit_", ""))
         context.user_data["edit_recurring_id"] = recurring_id
@@ -624,6 +636,8 @@ async def edit_field_selected(
     query = update.callback_query
     if not query:
         return EDIT_WAITING_VALUE
+    if context.user_data is None:
+        return EDIT_WAITING_VALUE
 
     await query.answer()
     data = query.data
@@ -647,23 +661,27 @@ async def edit_field_selected(
 async def edit_value_received(
     update: Update, context: ContextTypes.DEFAULT_TYPE
 ) -> int:
-    text = update.message.text.strip() if update.message else ""
-    recurring_id = context.user_data.get("edit_recurring_id")
-    field = context.user_data.get("edit_recurring_field")
+    if not update.message:
+        return EDIT_WAITING_VALUE
+    message = update.message
+    text = (message.text or "").strip()
+    user_data = context.user_data or {}
+    recurring_id = user_data.get("edit_recurring_id")
+    field = user_data.get("edit_recurring_field")
 
     if not recurring_id or not field:
-        await update.message.reply_text(
+        await message.reply_text(
             "❌ Произошла ошибка. Начни заново.",
             parse_mode=HTML_PARSE_MODE,
         )
         return ConversationHandler.END
 
-    update_kwargs = {}
+    update_kwargs: dict[str, Any] = {}
 
     if field == "amount":
         is_valid, error_msg, amount = ValidationHelper.validate_amount(text)
         if not is_valid:
-            await update.message.reply_text(error_msg, parse_mode=HTML_PARSE_MODE)
+            await message.reply_text(error_msg or "", parse_mode=HTML_PARSE_MODE)
             return EDIT_WAITING_VALUE
         update_kwargs["amount"] = amount
     elif field == "description":
@@ -672,12 +690,12 @@ async def edit_value_received(
         try:
             day = int(text)
         except ValueError:
-            await update.message.reply_text(
+            await message.reply_text(
                 MSG_RECURRING_INVALID_DAY, parse_mode=HTML_PARSE_MODE
             )
             return EDIT_WAITING_VALUE
         if day < 1 or day > MAX_DAY_OF_MONTH:
-            await update.message.reply_text(
+            await message.reply_text(
                 MSG_RECURRING_INVALID_DAY, parse_mode=HTML_PARSE_MODE
             )
             return EDIT_WAITING_VALUE
@@ -697,18 +715,19 @@ async def edit_value_received(
                 ],
             ]
             keyboard = build_inline_keyboard(buttons)
-            await update.message.reply_text(
+            await message.reply_text(
                 MSG_RECURRING_UPDATED,
                 parse_mode=HTML_PARSE_MODE,
                 reply_markup=keyboard,
             )
         else:
-            await update.message.reply_text(
+            await message.reply_text(
                 "❌ Не удалось обновить.", parse_mode=HTML_PARSE_MODE
             )
 
-    context.user_data.pop("edit_recurring_id", None)
-    context.user_data.pop("edit_recurring_field", None)
+    if context.user_data is not None:
+        context.user_data.pop("edit_recurring_id", None)
+        context.user_data.pop("edit_recurring_field", None)
     return ConversationHandler.END
 
 

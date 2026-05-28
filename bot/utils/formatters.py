@@ -334,7 +334,7 @@ def format_family_summary(summary_data: dict) -> str:
             cat_name = cat_data["category_name"]
             cat_icon = cat_data["category_icon"]
             amount = cat_data["amount"]
-            lines.append(format_category_summary(cat_name, cat_icon, amount))
+            lines.append(format_category_summary(f"{cat_icon} {cat_name}", amount))
 
     return "\n".join(lines)
 

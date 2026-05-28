@@ -33,10 +33,10 @@ logger = logging.getLogger(__name__)
 def _parse_feedback_callback(data: str) -> tuple:
     # feedback_pos_trigger_entity or feedback_neg_trigger_entity
     prefix = "feedback_pos_" if data.startswith("feedback_pos_") else "feedback_neg_"
-    rest = data[len(prefix):]
+    rest = data[len(prefix) :]
     last_underscore = rest.rfind("_")
     trigger_type = rest[:last_underscore]
-    entity_id = int(rest[last_underscore + 1:])
+    entity_id = int(rest[last_underscore + 1 :])
     return prefix.rstrip("_").split("_")[-1], trigger_type, entity_id
 
 
@@ -44,6 +44,8 @@ async def handle_feedback_positive(
     update: Update, context: ContextTypes.DEFAULT_TYPE
 ) -> None:
     query = update.callback_query
+    if not query or query.data is None or not update.effective_user:
+        return
     await answer_query_safely(query)
 
     _, trigger_type, entity_id = _parse_feedback_callback(query.data)
@@ -108,6 +110,8 @@ async def handle_feedback_negative(
     update: Update, context: ContextTypes.DEFAULT_TYPE
 ) -> None:
     query = update.callback_query
+    if not query or query.data is None or not update.effective_user:
+        return
     await answer_query_safely(query)
 
     _, trigger_type, entity_id = _parse_feedback_callback(query.data)
@@ -144,11 +148,7 @@ async def handle_feedback_negative(
         return
 
     buttons = [
-        [
-            InlineKeyboardButton(
-                label, callback_data=f"feedback_cat_{key}_{feedback_id}"
-            )
-        ]
+        [InlineKeyboardButton(label, callback_data=f"feedback_cat_{key}_{feedback_id}")]
         for key, label in FEEDBACK_COMPLAINT_LABELS.items()
     ]
     keyboard = InlineKeyboardMarkup(buttons)
@@ -167,6 +167,8 @@ async def handle_complaint_category(
     update: Update, context: ContextTypes.DEFAULT_TYPE
 ) -> None:
     query = update.callback_query
+    if not query or query.data is None:
+        return
     await answer_query_safely(query)
 
     match = re.match(r"^feedback_cat_(\w+)_(\d+)$", query.data)
@@ -211,6 +213,8 @@ async def handle_feedback_comment_accept(
     update: Update, context: ContextTypes.DEFAULT_TYPE
 ) -> None:
     query = update.callback_query
+    if not query or query.data is None:
+        return
     await answer_query_safely(query)
 
     match = re.match(r"^feedback_comment_(\d+)$", query.data)
@@ -218,7 +222,8 @@ async def handle_feedback_comment_accept(
         return
     feedback_id = int(match.group(1))
 
-    context.user_data["awaiting_feedback_comment"] = feedback_id
+    if context.user_data is not None:
+        context.user_data["awaiting_feedback_comment"] = feedback_id
 
     try:
         await query.edit_message_text(
@@ -232,10 +237,14 @@ async def handle_feedback_comment_decline(
     update: Update, context: ContextTypes.DEFAULT_TYPE
 ) -> None:
     query = update.callback_query
+    if not query or query.data is None:
+        return
     await answer_query_safely(query)
 
     is_positive = "feedback_done_pos_" in query.data
-    thanks_msg = MSG_FEEDBACK_THANKS_POSITIVE if is_positive else MSG_FEEDBACK_THANKS_NEGATIVE
+    thanks_msg = (
+        MSG_FEEDBACK_THANKS_POSITIVE if is_positive else MSG_FEEDBACK_THANKS_NEGATIVE
+    )
 
     try:
         await query.edit_message_text(thanks_msg, parse_mode=HTML_PARSE_MODE)
@@ -246,11 +255,14 @@ async def handle_feedback_comment_decline(
 async def handle_feedback_comment_text(
     update: Update, context: ContextTypes.DEFAULT_TYPE
 ) -> None:
-    feedback_id = context.user_data.get("awaiting_feedback_comment")
+    feedback_id = (context.user_data or {}).get("awaiting_feedback_comment")
     if not feedback_id:
         return
-    context.user_data.pop("awaiting_feedback_comment", None)
+    if context.user_data is not None:
+        context.user_data.pop("awaiting_feedback_comment", None)
 
+    if not update.message or update.message.text is None:
+        return
     comment = update.message.text.strip()[:500]
 
     async for session in get_db():

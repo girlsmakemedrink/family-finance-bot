@@ -110,7 +110,9 @@ class ErrorMessage:
         f"{Emoji.ERROR} Неверный формат суммы. Используй формат: <code>100-500</code>"
     )
     INVALID_AMOUNT = f"{Emoji.ERROR} Неверный формат суммы."
-    INVALID_DATE_FORMAT = f"{Emoji.ERROR} Неверный формат даты. Используй формат: <code>ДД.ММ.ГГГГ</code>"
+    INVALID_DATE_FORMAT = (
+        f"{Emoji.ERROR} Неверный формат даты. Используй формат: <code>ДД.ММ.ГГГГ</code>"
+    )
     SEARCH_ERROR = f"{Emoji.ERROR} Произошла ошибка при поиске."
 
 
@@ -131,15 +133,18 @@ class SearchData:
     @classmethod
     def from_context(cls, context: ContextTypes.DEFAULT_TYPE) -> "SearchData":
         """Create SearchData from context user_data."""
+        ud = context.user_data or {}
         return cls(
-            family_id=context.user_data.get("search_family_id"),
-            family_name=context.user_data.get("search_family_name"),
-            search_type=context.user_data.get("search_type"),
-            category_id=context.user_data.get("search_category_id"),
+            family_id=ud.get("search_family_id"),
+            family_name=ud.get("search_family_name"),
+            search_type=ud.get("search_type"),
+            category_id=ud.get("search_category_id"),
         )
 
     def save_to_context(self, context: ContextTypes.DEFAULT_TYPE) -> None:
         """Save search data to context."""
+        if context.user_data is None:
+            return
         if self.family_id is not None:
             context.user_data["search_family_id"] = self.family_id
         if self.family_name is not None:
@@ -151,6 +156,8 @@ class SearchData:
 
     def clear_from_context(self, context: ContextTypes.DEFAULT_TYPE) -> None:
         """Clear search data from context."""
+        if context.user_data is None:
+            return
         context.user_data.pop("search_family_id", None)
         context.user_data.pop("search_family_name", None)
         context.user_data.pop("search_type", None)
@@ -488,8 +495,12 @@ async def search_family_selected(
 ) -> int:
     """Handle family selection for search."""
     query = update.callback_query
+    if not query:
+        return ConversationHandler.END
     await query.answer()
 
+    if query.data is None:
+        return ConversationHandler.END
     family_id = extract_id_from_callback(query.data)
 
     async def get_family(session):
@@ -516,7 +527,7 @@ async def show_search_type_selection(
     """Show search type selection."""
     search_data = SearchData.from_context(context)
 
-    message = MessageBuilder.build_type_selection_message(search_data.family_name)
+    message = MessageBuilder.build_type_selection_message(search_data.family_name or "")
     keyboard = KeyboardBuilder.build_type_selection_keyboard()
     await send_or_edit_message(update, message, reply_markup=keyboard)
 
@@ -528,19 +539,23 @@ async def search_type_selected(
 ) -> int:
     """Handle search type selection."""
     query = update.callback_query
+    if not query:
+        return ConversationHandler.END
     await query.answer()
 
+    if query.data is None:
+        return ConversationHandler.END
     search_type = query.data.split("_")[-1]
     search_data = SearchData.from_context(context)
     search_data.search_type = search_type
     search_data.save_to_context(context)
 
     if search_type == SearchType.DESCRIPTION:
-        message = MessageBuilder.build_description_prompt(search_data.family_name)
+        message = MessageBuilder.build_description_prompt(search_data.family_name or "")
     elif search_type == SearchType.AMOUNT:
-        message = MessageBuilder.build_amount_prompt(search_data.family_name)
+        message = MessageBuilder.build_amount_prompt(search_data.family_name or "")
     elif search_type == SearchType.DATE:
-        message = MessageBuilder.build_date_prompt(search_data.family_name)
+        message = MessageBuilder.build_date_prompt(search_data.family_name or "")
     elif search_type == SearchType.CATEGORY:
         return await show_category_selection_for_search(update, context)
     else:
@@ -563,6 +578,8 @@ async def show_category_selection_for_search(
 ) -> int:
     """Show category selection for search."""
     query = update.callback_query
+    if not query:
+        return ConversationHandler.END
     search_data = SearchData.from_context(context)
 
     async def get_categories(session):
@@ -577,7 +594,7 @@ async def show_category_selection_for_search(
         await query.edit_message_text(ErrorMessage.NO_CATEGORIES, reply_markup=keyboard)
         return ConversationHandler.END
 
-    message = MessageBuilder.build_category_prompt(search_data.family_name)
+    message = MessageBuilder.build_category_prompt(search_data.family_name or "")
     keyboard = KeyboardBuilder.build_category_selection_keyboard(categories)
     await query.edit_message_text(
         message, parse_mode=HTML_PARSE_MODE, reply_markup=keyboard
@@ -636,13 +653,15 @@ async def _send_search_response(
 ) -> None:
     """Send search response while preserving callback/message behavior."""
     if is_callback:
-        await update.callback_query.edit_message_text(
+        if update.callback_query:
+            await update.callback_query.edit_message_text(
+                text, parse_mode=HTML_PARSE_MODE, reply_markup=reply_markup
+            )
+        return
+    if update.message:
+        await update.message.reply_text(
             text, parse_mode=HTML_PARSE_MODE, reply_markup=reply_markup
         )
-        return
-    await update.message.reply_text(
-        text, parse_mode=HTML_PARSE_MODE, reply_markup=reply_markup
-    )
 
 
 async def search_query_received(
@@ -656,12 +675,12 @@ async def search_query_received(
         query = update.callback_query
         await query.answer()
         is_callback = True
-        if query.data.startswith(CallbackPattern.SEARCH_CAT_PREFIX):
+        if query.data and query.data.startswith(CallbackPattern.SEARCH_CAT_PREFIX):
             category_id = extract_id_from_callback(query.data)
             search_data = SearchData.from_context(context)
             search_data.category_id = category_id
             search_data.save_to_context(context)
-    else:
+    elif update.message and update.message.text:
         query_text = update.message.text.strip()
 
     search_data = SearchData.from_context(context)
@@ -710,7 +729,9 @@ async def search_query_received(
         await _send_search_response(update, is_callback, error_msg, keyboard)
         return ConversationHandler.END
 
-    message = MessageBuilder.build_results_message(search_data.family_name, expenses)
+    message = MessageBuilder.build_results_message(
+        search_data.family_name or "", expenses
+    )
     keyboard = KeyboardBuilder.build_results_keyboard()
 
     await _send_search_response(update, is_callback, message, keyboard)

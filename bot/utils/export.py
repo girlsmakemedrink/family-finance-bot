@@ -4,7 +4,7 @@ import csv
 import logging
 from datetime import datetime
 from io import BytesIO, StringIO
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 logger = logging.getLogger(__name__)
 
@@ -77,7 +77,9 @@ def generate_csv(expenses: List, include_user: bool = False) -> BytesIO:
         raise
 
 
-def generate_csv_filename(family_name: str = None, is_personal: bool = False) -> str:
+def generate_csv_filename(
+    family_name: Optional[str] = None, is_personal: bool = False
+) -> str:
     """Generate filename for CSV export.
 
     Args:

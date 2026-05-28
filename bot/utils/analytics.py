@@ -71,7 +71,7 @@ async def get_event_counts(
         .where(AnalyticsEvent.created_at >= since)
         .group_by(AnalyticsEvent.event_type)
     )
-    return dict(result.all())
+    return dict(result.tuples().all())
 
 
 async def get_active_users_count(

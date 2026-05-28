@@ -132,16 +132,19 @@ class FamilySettingsData:
     @classmethod
     def from_context(cls, context: ContextTypes.DEFAULT_TYPE) -> "FamilySettingsData":
         """Create FamilySettingsData from context user_data."""
-        return cls(selected_family_id=context.user_data.get("selected_family_id"))
+        return cls(
+            selected_family_id=(context.user_data or {}).get("selected_family_id")
+        )
 
     def save_to_context(self, context: ContextTypes.DEFAULT_TYPE) -> None:
         """Save family settings data to context."""
-        if self.selected_family_id is not None:
+        if self.selected_family_id is not None and context.user_data is not None:
             context.user_data["selected_family_id"] = self.selected_family_id
 
     def clear_from_context(self, context: ContextTypes.DEFAULT_TYPE) -> None:
         """Clear family settings data from context."""
-        context.user_data.pop("selected_family_id", None)
+        if context.user_data is not None:
+            context.user_data.pop("selected_family_id", None)
 
 
 # ============================================================================
@@ -292,7 +295,7 @@ async def family_settings_command(
     if not update.effective_user:
         return
 
-    message = update.message or update.callback_query.message
+    message = update.effective_message
     if not message:
         return
 
@@ -355,7 +358,7 @@ async def show_family_settings(
     family_id: int,
 ) -> None:
     """Show settings for a specific family."""
-    message = update.callback_query.message if update.callback_query else update.message
+    message = update.effective_message
     if not message:
         return
 
@@ -405,7 +408,11 @@ async def family_settings_select_callback(
     if not update.callback_query or not update.effective_user:
         return
 
-    family_id = extract_id_from_callback(update.callback_query.data)
+    callback_data = update.callback_query.data
+    if callback_data is None:
+        return
+
+    family_id = extract_id_from_callback(callback_data)
     telegram_id = update.effective_user.id
 
     async def get_user(session):
@@ -430,7 +437,7 @@ async def family_rename_start(
     await update.callback_query.answer()
 
     text = MessageBuilder.build_rename_prompt()
-    await update.callback_query.message.edit_text(text, parse_mode=HTML_PARSE_MODE)
+    await update.callback_query.edit_message_text(text, parse_mode=HTML_PARSE_MODE)
 
     return ConversationState.RENAME_FAMILY
 
@@ -442,11 +449,16 @@ async def family_rename_process(
     if not update.message or not update.effective_user:
         return ConversationHandler.END
 
+    if update.message.text is None:
+        return ConversationState.RENAME_FAMILY
+
     new_name, error_message = validate_family_name(update.message.text)
 
-    if error_message:
+    if error_message or new_name is None:
         keyboard = get_home_button()
-        await update.message.reply_text(error_message, reply_markup=keyboard)
+        await update.message.reply_text(
+            error_message or ErrorMessage.NAME_TOO_SHORT, reply_markup=keyboard
+        )
         return ConversationState.RENAME_FAMILY
 
     settings_data = FamilySettingsData.from_context(context)
@@ -583,7 +595,7 @@ async def family_manage_members_callback(
 
     text = MessageBuilder.build_members_list_message(members)
     keyboard = get_back_button(CallbackPattern.FAMILY_SETTINGS)
-    await update.callback_query.message.edit_text(
+    await update.callback_query.edit_message_text(
         text, parse_mode=HTML_PARSE_MODE, reply_markup=keyboard
     )
 
@@ -601,7 +613,7 @@ async def family_leave_callback(
     keyboard = get_confirmation_keyboard(
         CallbackPattern.CONFIRM_LEAVE_FAMILY, CallbackPattern.FAMILY_SETTINGS
     )
-    await update.callback_query.message.edit_text(
+    await update.callback_query.edit_message_text(
         text, parse_mode=HTML_PARSE_MODE, reply_markup=keyboard
     )
 
@@ -642,7 +654,7 @@ async def confirm_leave_family_callback(
             f"{Emoji.SUCCESS} Ты успешно покинул семью.\n\n"
             "Используй /start для возврата в главное меню."
         )
-        await update.callback_query.message.edit_text(text, reply_markup=keyboard)
+        await update.callback_query.edit_message_text(text, reply_markup=keyboard)
     else:
         await update.callback_query.answer(ErrorMessage.LEAVE_ERROR)
 
@@ -660,7 +672,7 @@ async def family_delete_callback(
     keyboard = get_confirmation_keyboard(
         CallbackPattern.CONFIRM_DELETE_FAMILY, CallbackPattern.FAMILY_SETTINGS
     )
-    await update.callback_query.message.edit_text(
+    await update.callback_query.edit_message_text(
         text, parse_mode=HTML_PARSE_MODE, reply_markup=keyboard
     )
 
@@ -713,14 +725,16 @@ async def confirm_delete_family_callback(
             f"{Emoji.SUCCESS} Семья успешно удалена.\n\n"
             "Используй /start для возврата в главное меню."
         )
-        await update.callback_query.message.edit_text(text, reply_markup=keyboard)
+        await update.callback_query.edit_message_text(text, reply_markup=keyboard)
     else:
         await update.callback_query.answer(error)
 
 
-async def family_share_invite_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+async def family_share_invite_callback(
+    update: Update, context: ContextTypes.DEFAULT_TYPE
+) -> None:
     """Handle share invite button — send deep link for family invitation."""
-    if not update.callback_query or not update.callback_query.message:
+    if not update.callback_query or not update.effective_user:
         return
     settings_data = FamilySettingsData.from_context(context)
     if not settings_data.selected_family_id:
@@ -742,7 +756,9 @@ async def family_share_invite_callback(update: Update, context: ContextTypes.DEF
 
     info_text = MSG_SHARE_INVITE_SENT.format(deep_link=deep_link)
     keyboard = get_back_button(CallbackPattern.FAMILY_SETTINGS)
-    await update.callback_query.message.edit_text(info_text, parse_mode=HTML_PARSE_MODE, reply_markup=keyboard)
+    await update.callback_query.edit_message_text(
+        info_text, parse_mode=HTML_PARSE_MODE, reply_markup=keyboard
+    )
 
 
 async def share_invite_from_menu_callback(
@@ -764,7 +780,7 @@ async def share_invite_from_menu_callback(
     result = await handle_db_operation(get_user_families, "Error in share_invite")
     if result is None or result[0] is None:
         keyboard = get_home_button()
-        await update.callback_query.message.edit_text(
+        await update.callback_query.edit_message_text(
             ErrorMessage.USER_NOT_FOUND, reply_markup=keyboard
         )
         return
@@ -772,7 +788,7 @@ async def share_invite_from_menu_callback(
     user, families = result
     if not families:
         keyboard = get_home_button()
-        await update.callback_query.message.edit_text(
+        await update.callback_query.edit_message_text(
             MSG_SHARE_INVITE_NO_FAMILIES, reply_markup=keyboard
         )
         return
@@ -789,7 +805,7 @@ async def share_invite_from_menu_callback(
         )
         info_text = MSG_SHARE_INVITE_SENT.format(deep_link=deep_link)
         keyboard = get_home_button()
-        await update.callback_query.message.edit_text(
+        await update.callback_query.edit_message_text(
             info_text, parse_mode=HTML_PARSE_MODE, reply_markup=keyboard
         )
     else:
@@ -797,7 +813,7 @@ async def share_invite_from_menu_callback(
 
         family_list = [(f.id, f.name) for f in families]
         keyboard = get_family_selection_keyboard(family_list, "share_family")
-        await update.callback_query.message.edit_text(
+        await update.callback_query.edit_message_text(
             MSG_SHARE_INVITE_SELECT_FAMILY,
             parse_mode=HTML_PARSE_MODE,
             reply_markup=keyboard,
@@ -811,7 +827,10 @@ async def share_invite_family_selected_callback(
     if not update.callback_query or not update.effective_user:
         return
     await update.callback_query.answer()
-    family_id = extract_id_from_callback(update.callback_query.data)
+    callback_data = update.callback_query.data
+    if callback_data is None:
+        return
+    family_id = extract_id_from_callback(callback_data)
 
     async def get_family(session):
         return await crud.get_family_by_id(session, family_id)
@@ -822,15 +841,11 @@ async def share_invite_family_selected_callback(
 
     bot_info = await context.bot.get_me()
     deep_link = f"https://t.me/{bot_info.username}?start=join_{family.invite_code}"
-    share_text = MSG_SHARE_INVITE.format(
-        family_name=family.name, deep_link=deep_link
-    )
-    await context.bot.send_message(
-        chat_id=update.effective_user.id, text=share_text
-    )
+    share_text = MSG_SHARE_INVITE.format(family_name=family.name, deep_link=deep_link)
+    await context.bot.send_message(chat_id=update.effective_user.id, text=share_text)
     info_text = MSG_SHARE_INVITE_SENT.format(deep_link=deep_link)
     keyboard = get_home_button()
-    await update.callback_query.message.edit_text(
+    await update.callback_query.edit_message_text(
         info_text, parse_mode=HTML_PARSE_MODE, reply_markup=keyboard
     )
 

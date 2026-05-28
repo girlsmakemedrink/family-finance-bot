@@ -45,7 +45,9 @@ def _format_error_info(context: ContextTypes.DEFAULT_TYPE) -> tuple[str, str, st
     error_text = str(error)
 
     # Generate traceback
-    tb_list = traceback.format_exception(None, error, error.__traceback__)
+    tb_list = traceback.format_exception(
+        None, error, error.__traceback__ if error else None
+    )
     tb_string = "".join(tb_list)
 
     return error_type, error_text, tb_string
@@ -142,9 +144,7 @@ async def _notify_user(
 # ============================================================================
 
 
-async def error_handler(
-    update: Optional[Update], context: ContextTypes.DEFAULT_TYPE
-) -> None:
+async def error_handler(update: object, context: ContextTypes.DEFAULT_TYPE) -> None:
     """Handle errors in the telegram bot.
 
     This handler:
@@ -167,16 +167,19 @@ async def error_handler(
     # Log the error with full traceback
     logger.error("Exception while handling an update:", exc_info=context.error)
 
+    # PTB may pass a non-Update object; narrow for downstream helpers
+    update_obj = update if isinstance(update, Update) else None
+
     # Extract error information
     error_type, error_text, tb_string = _format_error_info(context)
 
     # Build admin notification message
     admin_message = _build_admin_error_message(
-        error_type, error_text, tb_string, update
+        error_type, error_text, tb_string, update_obj
     )
 
     # Notify administrators
     await _notify_admins(context, admin_message)
 
     # Notify user with friendly message
-    await _notify_user(update, context)
+    await _notify_user(update_obj, context)

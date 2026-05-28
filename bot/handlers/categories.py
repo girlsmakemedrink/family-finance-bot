@@ -221,17 +221,20 @@ class CategoryData:
         cls, context: ContextTypes.DEFAULT_TYPE, prefix: str
     ) -> "CategoryData":
         """Create CategoryData from context user_data."""
+        user_data = context.user_data or {}
         return cls(
-            family_id=context.user_data.get(f"{prefix}_family_id"),
-            category_id=context.user_data.get(f"{prefix}_id"),
-            name=context.user_data.get(f"{prefix}_name"),
-            icon=context.user_data.get(f"{prefix}_icon"),
-            target_category_id=context.user_data.get(f"{prefix}_target_cat_id"),
-            category_type=context.user_data.get(f"{prefix}_category_type"),
+            family_id=user_data.get(f"{prefix}_family_id"),
+            category_id=user_data.get(f"{prefix}_id"),
+            name=user_data.get(f"{prefix}_name"),
+            icon=user_data.get(f"{prefix}_icon"),
+            target_category_id=user_data.get(f"{prefix}_target_cat_id"),
+            category_type=user_data.get(f"{prefix}_category_type"),
         )
 
     def save_to_context(self, context: ContextTypes.DEFAULT_TYPE, prefix: str) -> None:
         """Save category data to context."""
+        if context.user_data is None:
+            return
         if self.family_id is not None:
             context.user_data[f"{prefix}_family_id"] = self.family_id
         if self.category_id is not None:
@@ -249,6 +252,8 @@ class CategoryData:
         self, context: ContextTypes.DEFAULT_TYPE, prefix: str
     ) -> None:
         """Clear category data from context."""
+        if context.user_data is None:
+            return
         context.user_data.pop(f"{prefix}_family_id", None)
         context.user_data.pop(f"{prefix}_id", None)
         context.user_data.pop(f"{prefix}_name", None)
@@ -814,8 +819,12 @@ async def show_categories_callback(
 ) -> None:
     """Callback handler for showing family categories."""
     query = update.callback_query
+    if not query:
+        return
     await query.answer()
 
+    if query.data is None:
+        return
     family_id = extract_id_from_callback(query.data, index=2)
     await show_family_categories_by_id(update, context, family_id)
 
@@ -828,8 +837,12 @@ async def show_categories_callback(
 async def add_category_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     """Start add category conversation."""
     query = update.callback_query
+    if not query:
+        return ConversationHandler.END
     await query.answer()
 
+    if query.data is None:
+        return ConversationHandler.END
     family_id = extract_id_from_callback(query.data, index=2)
     cat_data = CategoryData(family_id=family_id)
     cat_data.save_to_context(context, "add_cat")
@@ -850,6 +863,8 @@ async def add_category_select_type(
 ) -> int:
     """Handle category type selection for add flow."""
     query = update.callback_query
+    if not query:
+        return ConversationHandler.END
     await query.answer()
 
     selected_type = (
@@ -875,11 +890,14 @@ async def add_category_select_type(
 
 async def add_category_name(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     """Handle category name input."""
-    name, error_message = validate_category_name(update.message.text)
+    message_obj = update.message
+    if not message_obj:
+        return ConversationHandler.END
+    name, error_message = validate_category_name(message_obj.text or "")
 
-    if error_message:
+    if error_message or name is None:
         keyboard = get_home_button()
-        await update.message.reply_text(error_message, reply_markup=keyboard)
+        await message_obj.reply_text(error_message or "", reply_markup=keyboard)
         return ConversationState.ADD_ENTER_NAME
 
     cat_data = CategoryData.from_context(context, "add_cat")
@@ -896,7 +914,7 @@ async def add_category_name(update: Update, context: ContextTypes.DEFAULT_TYPE) 
 
     if exists:
         keyboard = get_home_button()
-        await update.message.reply_text(
+        await message_obj.reply_text(
             ErrorMessage.NAME_EXISTS.format(name=name), reply_markup=keyboard
         )
         return ConversationState.ADD_ENTER_NAME
@@ -905,11 +923,13 @@ async def add_category_name(update: Update, context: ContextTypes.DEFAULT_TYPE) 
     cat_data.icon = extract_icon_from_name(name)
     cat_data.save_to_context(context, "add_cat")
 
+    if cat_data.category_type is None:
+        return ConversationHandler.END
     message = MessageBuilder.build_add_category_confirmation(
         name, cat_data.category_type
     )
     keyboard = KeyboardBuilder.build_confirmation_keyboard(context)
-    await update.message.reply_text(
+    await message_obj.reply_text(
         message, reply_markup=keyboard, parse_mode=HTML_PARSE_MODE
     )
 
@@ -921,6 +941,8 @@ async def add_category_confirm(
 ) -> int:
     """Confirm and create the category."""
     query = update.callback_query
+    if not query:
+        return ConversationHandler.END
     await query.answer()
 
     cat_data = CategoryData.from_context(context, "add_cat")
@@ -959,7 +981,7 @@ async def add_category_confirm(
     category = await handle_db_operation(create_category, "Error creating category")
 
     keyboard = get_home_button()
-    if category is None:
+    if category is None or cat_data.name is None or cat_data.category_type is None:
         await safe_edit_message(query, ErrorMessage.CREATE_ERROR, reply_markup=keyboard)
     else:
         message = MessageBuilder.build_category_created_message(
@@ -979,6 +1001,8 @@ async def add_category_cancel(
 ) -> int:
     """Cancel add category conversation."""
     query = update.callback_query
+    if not query:
+        return ConversationHandler.END
     await query.answer()
 
     keyboard = get_home_button()
@@ -1002,8 +1026,12 @@ async def edit_category_start(
 ) -> int:
     """Start edit category conversation - show category selection."""
     query = update.callback_query
+    if not query:
+        return ConversationHandler.END
     await query.answer()
 
+    if query.data is None:
+        return ConversationHandler.END
     family_id = extract_id_from_callback(query.data, index=2)
     cat_data = CategoryData(family_id=family_id)
     cat_data.save_to_context(context, "edit_cat")
@@ -1024,6 +1052,8 @@ async def edit_category_select_type(
 ) -> int:
     """Handle category type selection for editing."""
     query = update.callback_query
+    if not query:
+        return ConversationHandler.END
     await query.answer()
 
     selected_type = (
@@ -1068,8 +1098,12 @@ async def edit_category_select(
 ) -> int:
     """Handle category selection for editing - go directly to name input."""
     query = update.callback_query
+    if not query:
+        return ConversationHandler.END
     await query.answer()
 
+    if query.data is None:
+        return ConversationHandler.END
     category_id = extract_id_from_callback(query.data, index=1)
     cat_data = CategoryData.from_context(context, "edit_cat")
     cat_data.category_id = category_id
@@ -1102,11 +1136,14 @@ async def edit_category_select(
 
 async def edit_category_name(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     """Handle new category name input."""
-    name, error_message = validate_category_name(update.message.text)
+    message_obj = update.message
+    if not message_obj:
+        return ConversationHandler.END
+    name, error_message = validate_category_name(message_obj.text or "")
 
     if error_message:
         keyboard = get_home_button()
-        await update.message.reply_text(error_message, reply_markup=keyboard)
+        await message_obj.reply_text(error_message, reply_markup=keyboard)
         return ConversationState.EDIT_ENTER_NAME
 
     cat_data = CategoryData.from_context(context, "edit_cat")
@@ -1130,19 +1167,17 @@ async def edit_category_name(update: Update, context: ContextTypes.DEFAULT_TYPE)
 
     keyboard = get_home_button()
     if result is None:
-        await update.message.reply_text(
-            ErrorMessage.UPDATE_ERROR, reply_markup=keyboard
-        )
+        await message_obj.reply_text(ErrorMessage.UPDATE_ERROR, reply_markup=keyboard)
     else:
         category, error = result
         if error == "exists":
-            await update.message.reply_text(
+            await message_obj.reply_text(
                 ErrorMessage.NAME_EXISTS.format(name=name), reply_markup=keyboard
             )
             return ConversationState.EDIT_ENTER_NAME
 
         message = MessageBuilder.build_category_updated_message(category.name)
-        await update.message.reply_text(
+        await message_obj.reply_text(
             message, parse_mode=HTML_PARSE_MODE, reply_markup=keyboard
         )
         logger.info(f"Updated category {cat_data.category_id} name to '{name}'")
@@ -1156,6 +1191,8 @@ async def edit_category_cancel(
 ) -> int:
     """Cancel edit category conversation."""
     query = update.callback_query
+    if not query:
+        return ConversationHandler.END
     await query.answer()
 
     keyboard = get_home_button()
@@ -1181,8 +1218,12 @@ async def delete_category_start(
 ) -> int:
     """Start delete category conversation - show category selection."""
     query = update.callback_query
+    if not query:
+        return ConversationHandler.END
     await query.answer()
 
+    if query.data is None:
+        return ConversationHandler.END
     family_id = extract_id_from_callback(query.data, index=2)
     cat_data = CategoryData(family_id=family_id)
     cat_data.save_to_context(context, "delete_cat")
@@ -1203,6 +1244,8 @@ async def delete_category_select_type(
 ) -> int:
     """Handle category type selection for deletion."""
     query = update.callback_query
+    if not query:
+        return ConversationHandler.END
     await query.answer()
 
     selected_type = (
@@ -1247,8 +1290,12 @@ async def delete_category_select(
 ) -> int:
     """Handle category selection for deletion."""
     query = update.callback_query
+    if not query:
+        return ConversationHandler.END
     await query.answer()
 
+    if query.data is None:
+        return ConversationHandler.END
     category_id = extract_id_from_callback(query.data, index=1)
     cat_data = CategoryData.from_context(context, "delete_cat")
     cat_data.category_id = category_id
@@ -1280,8 +1327,9 @@ async def delete_category_select(
         return ConversationHandler.END
 
     # Save counts to context
-    context.user_data[DELETE_CATEGORY_EXPENSE_COUNT_KEY] = expense_count
-    context.user_data[DELETE_CATEGORY_INCOME_COUNT_KEY] = income_count
+    if context.user_data is not None:
+        context.user_data[DELETE_CATEGORY_EXPENSE_COUNT_KEY] = expense_count
+        context.user_data[DELETE_CATEGORY_INCOME_COUNT_KEY] = income_count
 
     if expense_count + income_count > 0:
         # Show options: move or delete with expenses
@@ -1308,6 +1356,8 @@ async def delete_category_choose_move(
 ) -> int:
     """Show category list for moving expenses."""
     query = update.callback_query
+    if not query:
+        return ConversationHandler.END
     await query.answer()
 
     cat_data = CategoryData.from_context(context, "delete_cat")
@@ -1334,8 +1384,9 @@ async def delete_category_choose_move(
         return await crud.get_category_by_id(session, cat_data.category_id)
 
     category = await handle_db_operation(get_category, "Error getting category")
-    expense_count = context.user_data.get(DELETE_CATEGORY_EXPENSE_COUNT_KEY, 0)
-    income_count = context.user_data.get(DELETE_CATEGORY_INCOME_COUNT_KEY, 0)
+    user_data = context.user_data or {}
+    expense_count = user_data.get(DELETE_CATEGORY_EXPENSE_COUNT_KEY, 0)
+    income_count = user_data.get(DELETE_CATEGORY_INCOME_COUNT_KEY, 0)
     total_count = expense_count + income_count
 
     message = (
@@ -1358,8 +1409,12 @@ async def delete_category_select_target(
 ) -> int:
     """Handle target category selection for moving expenses."""
     query = update.callback_query
+    if not query:
+        return ConversationHandler.END
     await query.answer()
 
+    if query.data is None:
+        return ConversationHandler.END
     target_category_id = extract_id_from_callback(query.data, index=1)
     cat_data = CategoryData.from_context(context, "delete_cat")
     cat_data.target_category_id = target_category_id
@@ -1403,6 +1458,8 @@ async def delete_category_with_expenses(
 ) -> int:
     """Handle deletion of category with all its expenses."""
     query = update.callback_query
+    if not query:
+        return ConversationHandler.END
     await query.answer()
 
     cat_data = CategoryData.from_context(context, "delete_cat")
@@ -1442,6 +1499,8 @@ async def delete_category_confirm(
 ) -> int:
     """Confirm and delete the category."""
     query = update.callback_query
+    if not query:
+        return ConversationHandler.END
     await query.answer()
 
     cat_data = CategoryData.from_context(context, "delete_cat")
@@ -1520,8 +1579,9 @@ async def delete_category_confirm(
         )
 
     cat_data.clear_from_context(context, "delete_cat")
-    context.user_data.pop(DELETE_CATEGORY_EXPENSE_COUNT_KEY, None)
-    context.user_data.pop(DELETE_CATEGORY_INCOME_COUNT_KEY, None)
+    if context.user_data is not None:
+        context.user_data.pop(DELETE_CATEGORY_EXPENSE_COUNT_KEY, None)
+        context.user_data.pop(DELETE_CATEGORY_INCOME_COUNT_KEY, None)
     return ConversationHandler.END
 
 
@@ -1530,6 +1590,8 @@ async def delete_category_cancel(
 ) -> int:
     """Cancel delete category conversation."""
     query = update.callback_query
+    if not query:
+        return ConversationHandler.END
     await query.answer()
 
     keyboard = get_home_button()

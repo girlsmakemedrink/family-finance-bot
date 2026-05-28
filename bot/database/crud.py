@@ -7,9 +7,9 @@ on database models.
 import logging
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple, cast
 
-from sqlalchemy import select
+from sqlalchemy import CursorResult, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -550,7 +550,7 @@ async def get_family_members(
             .where(FamilyMember.family_id == family_id)
             .order_by(FamilyMember.role.desc(), User.name)
         )
-        members = result.all()
+        members = result.tuples().all()
 
         logger.info(f"Found {len(members)} members for family_id={family_id}")
 
@@ -893,7 +893,7 @@ async def move_expenses_to_category(
             .values(category_id=new_category_id)
         )
 
-        count = result.rowcount
+        count = cast(CursorResult, result).rowcount
         await session.flush()
 
         logger.info(
@@ -924,13 +924,15 @@ async def move_incomes_to_category(
         Number of incomes moved
     """
     try:
+        from sqlalchemy import update as sql_update
+
         # Update all incomes with old category to new category
         result = await session.execute(
-            Income.__table__.update()
+            sql_update(Income)
             .where(Income.category_id == old_category_id)
             .values(category_id=new_category_id)
         )
-        count = result.rowcount if result.rowcount is not None else 0
+        count = cast(CursorResult, result).rowcount
 
         logger.info(
             f"Moved {count} incomes from category {old_category_id} "
@@ -1016,7 +1018,7 @@ async def delete_category_expenses(session: AsyncSession, category_id: int) -> i
             sql_delete(Expense).where(Expense.category_id == category_id)
         )
 
-        count = result.rowcount
+        count = cast(CursorResult, result).rowcount
         await session.flush()
 
         logger.info(f"Deleted {count} expenses from category {category_id}")
@@ -1044,7 +1046,7 @@ async def delete_category_incomes(session: AsyncSession, category_id: int) -> in
         result = await session.execute(
             delete(Income).where(Income.category_id == category_id)
         )
-        count = result.rowcount if result.rowcount is not None else 0
+        count = cast(CursorResult, result).rowcount
 
         logger.info(f"Deleted {count} incomes from category {category_id}")
 
@@ -1111,19 +1113,30 @@ async def get_category_id_from_history(
     if not description:
         return None
 
-    model = Income if is_income else Expense
     desc_lower = description.lower().strip()
 
-    stmt = (
-        select(model.category_id)
-        .where(
-            model.user_id == user_id,
-            model.family_id == family_id,
-            func.lower(model.description) == desc_lower,
+    if is_income:
+        stmt = (
+            select(Income.category_id)
+            .where(
+                Income.user_id == user_id,
+                Income.family_id == family_id,
+                func.lower(Income.description) == desc_lower,
+            )
+            .order_by(Income.date.desc())
+            .limit(1)
         )
-        .order_by(model.date.desc())
-        .limit(1)
-    )
+    else:
+        stmt = (
+            select(Expense.category_id)
+            .where(
+                Expense.user_id == user_id,
+                Expense.family_id == family_id,
+                func.lower(Expense.description) == desc_lower,
+            )
+            .order_by(Expense.date.desc())
+            .limit(1)
+        )
     result = await session.execute(stmt)
     return result.scalar_one_or_none()
 
@@ -2194,7 +2207,7 @@ async def get_family_expenses_by_user(
         expenses = result.scalars().all()
 
         # Group by user
-        by_user = {}
+        by_user: Dict[int, Dict[str, Any]] = {}
         for expense in expenses:
             user_id = expense.user_id
             if user_id not in by_user:
@@ -2267,7 +2280,7 @@ async def get_family_expenses_by_category(
         expenses = result.scalars().all()
 
         # Group by category
-        by_category = {}
+        by_category: Dict[int, Dict[str, Any]] = {}
         for expense in expenses:
             category_id = expense.category_id
             if category_id not in by_category:
@@ -3372,7 +3385,8 @@ async def get_available_periods(
         expense_months = (await session.execute(query_expense_months)).all()
         income_months = (await session.execute(query_income_months)).all()
         months_set = {
-            (int(row.year), int(row.month)) for row in expense_months + income_months
+            (int(row.year), int(row.month))
+            for row in list(expense_months) + list(income_months)
         }
         months = sorted(months_set)
 
@@ -3389,7 +3403,7 @@ async def get_available_periods(
 
         expense_years = (await session.execute(query_expense_years)).scalars().all()
         income_years = (await session.execute(query_income_years)).scalars().all()
-        years = sorted({int(year) for year in expense_years + income_years})
+        years = sorted({int(year) for year in list(expense_years) + list(income_years)})
 
         entity_type = "family" if is_family else "user"
         logger.info(
@@ -3397,7 +3411,8 @@ async def get_available_periods(
             f"for {entity_type} {entity_id}"
         )
 
-        return {"months": months, "years": years}
+        periods: Dict[str, list] = {"months": months, "years": years}
+        return periods
 
     except Exception as e:
         entity_type = "family" if is_family else "user"
@@ -4291,7 +4306,7 @@ async def get_feedback_stats(session: AsyncSession, days: int = 30) -> dict:
     return {
         "positive": pos.scalar() or 0,
         "negative": neg.scalar() or 0,
-        "complaints": dict(complaints_result.all()),
+        "complaints": dict(complaints_result.tuples().all()),
     }
 
 
