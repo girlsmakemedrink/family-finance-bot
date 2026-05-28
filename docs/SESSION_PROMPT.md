@@ -14,14 +14,16 @@ You are working on **Family Finance Bot** — a Telegram bot (Russian UI) for fa
 - **Bot:** @family_finance_calculator_bot
 - **Landing:** https://girlsmakemedrink.github.io/family-finance-bot/
 
-## What's been done (Sprint 1, fully shipped & deployed 2026-05-27)
+## What's been done (Sprint 1 + Month 1–2 backend, shipped & deployed through 2026-05-28)
 
 - **Analytics:** AnalyticsEvent model, 12 event types, 7/12 instrumented (start, text_expense, inline_expense, expense_added, income_added, family_joined, referral_join), /analytics admin command
 - **UX:** Main menu 11→6 + "More...", error CTAs with Home button, amount confirmation ≥10K, text expense discovery tip, post-join notification to family members
 - **Growth:** Referral deep links (t.me/bot?start=ref_{id}), BotFather API setup on startup, GitHub SEO + v2.6.1 release, SEO landing page on GitHub Pages
 - **"ты" form:** All 22 files standardized to informal "ты" (admin_bot.py intentionally left formal)
 - **History-based categorization:** When user types "500 кофе", system checks what category they used for "кофе" before (per user, per family), falls back to CATEGORY_KEYWORDS only when no history. Zero-config, adapts through usage. (crud.get_category_id_from_history + text_parser.resolve_category_id)
-- **Tests:** 227 passing, edge cases for text parsing covered
+- **Month 1–2 backend (all shipped):** guided onboarding, savings goals (+ shareable progress), budget limits (80%/100% push notifications), recurring transactions (auto-log monthly bills), in-bot feedback (thumbs-up/down), shareable summary cards (PR #49)
+- **Rate limiter:** 20 req/60s; button-tap callback queries are now EXEMPT (PR #54) — only messages/commands count toward the budget, since a real user was tripping the limit during normal menu navigation. See `should_rate_limit(update)` in bot/utils/rate_limiter.py.
+- **Tests:** 364 passing
 - **Deployed to production**, bot running, 10 users with daily digest
 
 ## Tracking
@@ -29,19 +31,21 @@ You are working on **Family Finance Bot** — a Telegram bot (Russian UI) for fa
 Master plan: docs/PROJECT_PLAN.md (checkboxes, KPI dashboard, session log)
 Sprint plans: docs/superpowers/plans/2026-05-27-stream-{a,b,c}-*.md
 
-## What to do next (Month 1–2 roadmap)
+## What to do next
 
-Pick up the next task in priority order:
+All Sprint 1 + Month 1–2 backend features are DONE. Remaining work:
 
-1. **[HIGH] Guided onboarding** — rebuild first-launch flow with guided first-expense and "wow moment". Target: time-to-first-value < 30 sec, activation rate > 80%
-2. **[HIGH] Savings goals** — implement savings goals with progress tracking and shareable progress cards. Target: retention loop + shareable content
-3. **[MEDIUM] Budget limits** — per-category budget limits with push notifications at 80%/100%. Target: behavior change tool, retention driver
-4. **[MEDIUM] Recurring transactions** — auto-log monthly bills (rent, subscriptions). Target: −30% manual entry
-5. **[MEDIUM] In-bot feedback** — thumbs-up/down after key actions, monthly NPS micro-survey
+**Codeable backend (optional, pick by KPI):**
+1. **[MEDIUM] English translation + i18n infrastructure** — 3x addressable market (KPI: growth)
+2. **[MEDIUM] AI-assisted categorization** — beyond keyword/history matching (KPI: UX)
 
-Also remaining from Sprint 1 (low priority):
+**Manual (needs you — can't be done in-session):**
+- Bot directory submissions (StoreBot, tgstat, tlgrm.ru) — package prepared
+- SEO landing page polish; Habr article; Product Hunt / Reddit launch
+- Read live KPIs via the `/analytics` admin command on prod — WAU, D7, and K-factor stay *unmeasured* until then (don't invent numbers)
+
+**Low priority:**
 - Instrument remaining 5/12 analytics event types (first_expense, premium_hit, premium_buy, scan_receipt, family_created)
-- Bot directory submissions (StoreBot, tgstat, tlgrm.ru) — package prepared, needs manual submission
 
 ## Technical notes
 
