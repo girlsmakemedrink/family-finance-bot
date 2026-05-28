@@ -225,10 +225,12 @@ class FamilyFinanceBot:
         app.add_handler(navigation_back_callback_handler, group=-1)
 
         from telegram.ext import TypeHandler, ApplicationHandlerStop
-        from bot.utils.rate_limiter import get_rate_limiter
+        from bot.utils.rate_limiter import get_rate_limiter, should_rate_limit
 
         async def _rate_limit_check(update, context):
             if not update.effective_user:
+                return
+            if not should_rate_limit(update):
                 return
             limiter = get_rate_limiter()
             is_allowed, wait_time = limiter.is_allowed(update.effective_user.id)

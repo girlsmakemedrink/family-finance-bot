@@ -94,6 +94,16 @@ def get_rate_limiter() -> RateLimiter:
     return _rate_limiter
 
 
+def should_rate_limit(update) -> bool:
+    """Whether an update counts toward the per-user rate limit.
+
+    Button-tap callback queries are exempt: menu navigation is not an abuse
+    vector and Telegram throttles callbacks server-side. Only messages and
+    commands — the real spam vector — are limited.
+    """
+    return update.callback_query is None
+
+
 def rate_limit_decorator(func):
     """
     Decorator to add rate limiting to command handlers.
