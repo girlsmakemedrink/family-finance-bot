@@ -4,7 +4,7 @@ import html
 import logging
 import re
 from decimal import Decimal, InvalidOperation
-from typing import Optional
+from typing import Optional, Union
 
 from telegram import InlineKeyboardMarkup, Update
 from telegram.ext import (
@@ -16,7 +16,7 @@ from telegram.ext import (
 )
 
 from bot.database import crud, get_db
-from bot.database.models import CategoryTypeEnum
+from bot.database.models import CategoryTypeEnum, Expense, Income
 from bot.utils.formatters import format_amount, format_datetime
 from bot.utils.helpers import get_user_id
 from bot.utils.keyboards import build_inline_keyboard, get_home_button
@@ -47,6 +47,7 @@ async def _show_detail(
         return
 
     async for session in get_db():
+        op: Optional[Union[Expense, Income]]
         if op_type == "expense":
             op = await crud.get_expense_by_id(session, op_id)
         else:
@@ -79,14 +80,18 @@ async def _show_detail(
 
         buttons = []
         if can_modify:
-            buttons.append([
-                ("✏️ Сумма", f"edit_{prefix}_amt_{op_id}"),
-                ("✏️ Описание", f"edit_{prefix}_desc_{op_id}"),
-            ])
-            buttons.append([
-                ("✏️ Категория", f"edit_{prefix}_cat_{op_id}"),
-                ("🗑️ Удалить", f"del_{prefix}_{op_id}"),
-            ])
+            buttons.append(
+                [
+                    ("✏️ Сумма", f"edit_{prefix}_amt_{op_id}"),
+                    ("✏️ Описание", f"edit_{prefix}_desc_{op_id}"),
+                ]
+            )
+            buttons.append(
+                [
+                    ("✏️ Категория", f"edit_{prefix}_cat_{op_id}"),
+                    ("🗑️ Удалить", f"del_{prefix}_{op_id}"),
+                ]
+            )
         buttons.append([("◀️ К операциям", "recent_ops")])
         buttons.append([("🏠 Главное меню", "start")])
 
@@ -104,6 +109,8 @@ async def show_expense_detail(
     update: Update, context: ContextTypes.DEFAULT_TYPE
 ) -> None:
     """Show expense detail view."""
+    if not update.callback_query or update.callback_query.data is None:
+        return
     match = re.search(r"op_e_(\d+)", update.callback_query.data)
     if match:
         await _show_detail(update, context, "expense", int(match.group(1)))
@@ -113,6 +120,8 @@ async def show_income_detail(
     update: Update, context: ContextTypes.DEFAULT_TYPE
 ) -> None:
     """Show income detail view."""
+    if not update.callback_query or update.callback_query.data is None:
+        return
     match = re.search(r"op_i_(\d+)", update.callback_query.data)
     if match:
         await _show_detail(update, context, "income", int(match.group(1)))
@@ -126,6 +135,8 @@ async def show_delete_confirm(
 ) -> None:
     """Show delete confirmation dialog."""
     query = update.callback_query
+    if not query or query.data is None:
+        return
     await query.answer()
 
     match = re.search(r"del_(e|i)_(\d+)", query.data)
@@ -137,8 +148,10 @@ async def show_delete_confirm(
     kind = "расход" if prefix == "e" else "доход"
 
     buttons = [
-        [("✅ Да, удалить", f"cdel_{prefix}_{op_id}"),
-         ("❌ Нет", f"op_{prefix}_{op_id}")],
+        [
+            ("✅ Да, удалить", f"cdel_{prefix}_{op_id}"),
+            ("❌ Нет", f"op_{prefix}_{op_id}"),
+        ],
     ]
     await query.edit_message_text(
         f"⚠️ Ты уверен, что хочешь удалить этот {kind}?\n\n"
@@ -147,11 +160,11 @@ async def show_delete_confirm(
     )
 
 
-async def confirm_delete(
-    update: Update, context: ContextTypes.DEFAULT_TYPE
-) -> None:
+async def confirm_delete(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """Execute deletion after confirmation."""
     query = update.callback_query
+    if not query or query.data is None:
+        return
     await query.answer()
 
     match = re.search(r"cdel_(e|i)_(\d+)", query.data)
@@ -170,6 +183,7 @@ async def confirm_delete(
         return
 
     async for session in get_db():
+        op: Optional[Union[Expense, Income]]
         if prefix == "e":
             op = await crud.get_expense_by_id(session, op_id)
         else:
@@ -212,11 +226,11 @@ async def confirm_delete(
 # --- Edit flow ---
 
 
-async def start_edit_amount(
-    update: Update, context: ContextTypes.DEFAULT_TYPE
-) -> int:
+async def start_edit_amount(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     """Start editing amount — prompt for new value."""
     query = update.callback_query
+    if not query or query.data is None or context.user_data is None:
+        return ConversationHandler.END
     await query.answer()
 
     match = re.search(r"edit_(e|i)_amt_(\d+)", query.data)
@@ -246,6 +260,8 @@ async def start_edit_description(
 ) -> int:
     """Start editing description — prompt for new value."""
     query = update.callback_query
+    if not query or query.data is None or context.user_data is None:
+        return ConversationHandler.END
     await query.answer()
 
     match = re.search(r"edit_(e|i)_desc_(\d+)", query.data)
@@ -270,13 +286,15 @@ async def start_edit_description(
     return WAITING_NEW_VALUE
 
 
-async def receive_new_value(
-    update: Update, context: ContextTypes.DEFAULT_TYPE
-) -> int:
+async def receive_new_value(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     """Receive new value for amount or description and update."""
+    message = update.message
+    if not message or context.user_data is None:
+        return ConversationHandler.END
+
     pending = context.user_data.get("pending_edit")
     if not pending:
-        await update.message.reply_text(
+        await message.reply_text(
             "❌ Нет активной операции редактирования.",
             reply_markup=get_home_button(),
         )
@@ -286,11 +304,11 @@ async def receive_new_value(
     op_id = pending["id"]
     field = pending["field"]
     prefix = "e" if op_type == "expense" else "i"
-    text = update.message.text.strip()
+    text = (message.text or "").strip()
 
     user_id = await get_user_id(update, context)
     if not user_id:
-        await update.message.reply_text(
+        await message.reply_text(
             "❌ Ты не зарегистрирован.",
             reply_markup=get_home_button(),
         )
@@ -303,19 +321,20 @@ async def receive_new_value(
             if new_amount <= 0:
                 raise ValueError
         except (InvalidOperation, ValueError):
-            await update.message.reply_text(
+            await message.reply_text(
                 "❌ Неверная сумма. Введи положительное число (например: 150.50):"
             )
             return WAITING_NEW_VALUE
 
     async for session in get_db():
+        op: Optional[Union[Expense, Income]]
         if op_type == "expense":
             op = await crud.get_expense_by_id(session, op_id)
         else:
             op = await crud.get_income_by_id(session, op_id)
 
         if not op:
-            await update.message.reply_text(
+            await message.reply_text(
                 "❌ Операция не найдена.",
                 reply_markup=get_home_button(),
             )
@@ -326,7 +345,7 @@ async def receive_new_value(
             session, user_id, op.user_id, op.family_id
         )
         if not can:
-            await update.message.reply_text(
+            await message.reply_text(
                 "🚫 У вас нет прав на редактирование.",
                 reply_markup=get_home_button(),
             )
@@ -353,19 +372,22 @@ async def receive_new_value(
             [("◀️ К операциям", "recent_ops")],
             [("🏠 Главное меню", "start")],
         ]
-        await update.message.reply_text(
+        await message.reply_text(
             f"✅ {kind} обновлён. {field_name} изменено.",
             reply_markup=build_inline_keyboard(buttons),
         )
         return ConversationHandler.END
 
+    return ConversationHandler.END
 
-async def cancel_edit(
-    update: Update, context: ContextTypes.DEFAULT_TYPE
-) -> int:
+
+async def cancel_edit(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     """Cancel editing — go back to detail view."""
-    context.user_data.pop("pending_edit", None)
+    if context.user_data is not None:
+        context.user_data.pop("pending_edit", None)
     query = update.callback_query
+    if not query or query.data is None:
+        return ConversationHandler.END
 
     match = re.search(r"op_(e|i)_(\d+)", query.data)
     if match:
@@ -385,6 +407,8 @@ async def show_category_picker(
 ) -> None:
     """Show category selection for editing."""
     query = update.callback_query
+    if not query or query.data is None:
+        return
     await query.answer()
 
     match = re.search(r"edit_(e|i)_cat_(\d+)", query.data)
@@ -405,6 +429,7 @@ async def show_category_picker(
         return
 
     async for session in get_db():
+        op: Optional[Union[Expense, Income]]
         if op_type == "expense":
             op = await crud.get_expense_by_id(session, op_id)
         else:
@@ -437,11 +462,11 @@ async def show_category_picker(
         return
 
 
-async def set_category(
-    update: Update, context: ContextTypes.DEFAULT_TYPE
-) -> None:
+async def set_category(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """Apply selected category to operation."""
     query = update.callback_query
+    if not query or query.data is None:
+        return
     await query.answer()
 
     match = re.search(r"setcat_(e|i)_(\d+)_(\d+)", query.data)
@@ -462,6 +487,7 @@ async def set_category(
         return
 
     async for session in get_db():
+        op: Optional[Union[Expense, Income]]
         if op_type == "expense":
             op = await crud.get_expense_by_id(session, op_id)
         else:
@@ -498,9 +524,7 @@ expense_detail_handler = CallbackQueryHandler(
     show_expense_detail, pattern=r"^op_e_\d+$"
 )
 
-income_detail_handler = CallbackQueryHandler(
-    show_income_detail, pattern=r"^op_i_\d+$"
-)
+income_detail_handler = CallbackQueryHandler(show_income_detail, pattern=r"^op_i_\d+$")
 
 delete_confirm_handler = CallbackQueryHandler(
     show_delete_confirm, pattern=r"^del_(e|i)_\d+$"

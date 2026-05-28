@@ -7,7 +7,7 @@ from decimal import Decimal, InvalidOperation
 from enum import IntEnum
 from typing import List, Optional
 
-from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
+from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Message, Update
 from telegram.error import BadRequest
 from telegram.ext import (
     CallbackQueryHandler,
@@ -245,19 +245,22 @@ class ExpenseData:
         cls, context: ContextTypes.DEFAULT_TYPE, prefix: str = "expense"
     ) -> "ExpenseData":
         """Create ExpenseData from context user_data."""
+        user_data = context.user_data or {}
         return cls(
-            family_id=context.user_data.get(f"{prefix}_family_id"),
-            family_name=context.user_data.get(f"{prefix}_family_name"),
-            category_id=context.user_data.get(f"{prefix}_category_id"),
-            category_name=context.user_data.get(f"{prefix}_category_name"),
-            amount=context.user_data.get(f"{prefix}_amount"),
-            description=context.user_data.get(f"{prefix}_description"),
+            family_id=user_data.get(f"{prefix}_family_id"),
+            family_name=user_data.get(f"{prefix}_family_name"),
+            category_id=user_data.get(f"{prefix}_category_id"),
+            category_name=user_data.get(f"{prefix}_category_name"),
+            amount=user_data.get(f"{prefix}_amount"),
+            description=user_data.get(f"{prefix}_description"),
         )
 
     def save_to_context(
         self, context: ContextTypes.DEFAULT_TYPE, prefix: str = "expense"
     ) -> None:
         """Save expense data to context."""
+        if context.user_data is None:
+            return
         if self.family_id is not None:
             context.user_data[f"{prefix}_family_id"] = self.family_id
         if self.family_name is not None:
@@ -275,6 +278,8 @@ class ExpenseData:
         self, context: ContextTypes.DEFAULT_TYPE, prefix: str = "expense"
     ) -> None:
         """Clear expense data from context."""
+        if context.user_data is None:
+            return
         context.user_data.pop(f"{prefix}_family_id", None)
         context.user_data.pop(f"{prefix}_family_name", None)
         context.user_data.pop(f"{prefix}_category_id", None)
@@ -298,18 +303,21 @@ class ViewData:
         cls, context: ContextTypes.DEFAULT_TYPE, prefix: str = "view"
     ) -> "ViewData":
         """Create ViewData from context user_data."""
+        user_data = context.user_data or {}
         return cls(
-            family_id=context.user_data.get(f"{prefix}_family_id"),
-            family_name=context.user_data.get(f"{prefix}_family_name", "Unknown"),
-            period=context.user_data.get(f"{prefix}_period", Period.ALL),
-            page=context.user_data.get(f"{prefix}_page", 0),
-            grouping=context.user_data.get(f"{prefix}_grouping", Grouping.DEFAULT),
+            family_id=user_data.get(f"{prefix}_family_id"),
+            family_name=user_data.get(f"{prefix}_family_name", "Unknown"),
+            period=user_data.get(f"{prefix}_period", Period.ALL),
+            page=user_data.get(f"{prefix}_page", 0),
+            grouping=user_data.get(f"{prefix}_grouping", Grouping.DEFAULT),
         )
 
     def save_to_context(
         self, context: ContextTypes.DEFAULT_TYPE, prefix: str = "view"
     ) -> None:
         """Save view data to context."""
+        if context.user_data is None:
+            return
         if self.family_id is not None:
             context.user_data[f"{prefix}_family_id"] = self.family_id
         if self.family_name is not None:
@@ -322,6 +330,8 @@ class ViewData:
         self, context: ContextTypes.DEFAULT_TYPE, prefix: str = "view"
     ) -> None:
         """Clear view data from context."""
+        if context.user_data is None:
+            return
         context.user_data.pop(f"{prefix}_family_id", None)
         context.user_data.pop(f"{prefix}_family_name", None)
         context.user_data.pop(f"{prefix}_period", None)
@@ -507,11 +517,13 @@ MAX_TIPS_SHOWN = 3
 
 def should_show_text_expense_tip(context: ContextTypes.DEFAULT_TYPE) -> bool:
     """Check if we should show the text expense tip to the user."""
-    return context.user_data.get("tips_shown", 0) < MAX_TIPS_SHOWN
+    return (context.user_data or {}).get("tips_shown", 0) < MAX_TIPS_SHOWN
 
 
 def increment_tip_counter(context: ContextTypes.DEFAULT_TYPE) -> None:
     """Increment the text expense tip counter."""
+    if context.user_data is None:
+        return
     context.user_data["tips_shown"] = context.user_data.get("tips_shown", 0) + 1
 
 
@@ -566,9 +578,10 @@ class MessageBuilder:
         """Build message for description input."""
         return (
             f"{Emoji.MONEY} <b>Добавление расхода</b>\n"
-            f"{Emoji.FAMILY} Семья: <b>{safe_html(expense_data.family_name)}</b>\n"
-            f"{Emoji.CATEGORY} Категория: <b>{safe_html(expense_data.category_name)}</b>\n"
-            f"{Emoji.MONEY} Сумма: <b>{format_amount(expense_data.amount)}</b>\n\n"
+            f"{Emoji.FAMILY} Семья: <b>{safe_html(str(expense_data.family_name))}</b>\n"
+            f"{Emoji.CATEGORY} Категория: "
+            f"<b>{safe_html(str(expense_data.category_name))}</b>\n"
+            f"{Emoji.MONEY} Сумма: <b>{format_amount(expense_data.amount or Decimal(0))}</b>\n\n"
             f"{Emoji.DESCRIPTION} Введи описание расхода (опционально):\n\n"
             "💡 <b>Примеры:</b>\n"
             "• Продукты в Пятёрочке\n"
@@ -583,8 +596,9 @@ class MessageBuilder:
         date_str = expense.date.strftime("%d.%m.%Y %H:%M")
         message = (
             f"{Emoji.SUCCESS} <b>Расход успешно добавлен!</b>\n\n"
-            f"{Emoji.FAMILY} <b>Семья:</b> {safe_html(expense_data.family_name)}\n"
-            f"{Emoji.CATEGORY} <b>Категория:</b> {safe_html(expense_data.category_name)}\n"
+            f"{Emoji.FAMILY} <b>Семья:</b> {safe_html(str(expense_data.family_name))}\n"
+            f"{Emoji.CATEGORY} <b>Категория:</b> "
+            f"{safe_html(str(expense_data.category_name))}\n"
             f"{Emoji.MONEY} <b>Сумма:</b> {format_amount(expense.amount)}\n"
         )
 
@@ -763,7 +777,7 @@ class KeyboardBuilder:
         context: ContextTypes.DEFAULT_TYPE,
     ) -> InlineKeyboardMarkup:
         """Build keyboard for amount input."""
-        keyboard = []
+        keyboard: List[List[InlineKeyboardButton]] = []
         return KeyboardBuilder._with_navigation(
             keyboard, context, current_state="enter_amount"
         )
@@ -1099,6 +1113,8 @@ async def add_expense_start(update: Update, context: ContextTypes.DEFAULT_TYPE) 
 async def family_selected(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     """Handle family selection."""
     query = update.callback_query
+    if not query or query.data is None:
+        return ConversationHandler.END
     await query.answer()
 
     family_id = extract_id_from_callback(query.data)
@@ -1144,7 +1160,9 @@ async def show_category_selection(
         )
         return ConversationHandler.END
 
-    message = MessageBuilder.build_category_selection_message(expense_data.family_name)
+    message = MessageBuilder.build_category_selection_message(
+        str(expense_data.family_name)
+    )
     keyboard = KeyboardBuilder.build_category_selection_keyboard(categories, context)
     await send_or_edit_message(update, message, reply_markup=keyboard)
 
@@ -1154,6 +1172,8 @@ async def show_category_selection(
 async def category_selected(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     """Handle category selection."""
     query = update.callback_query
+    if not query or query.data is None:
+        return ConversationHandler.END
     await query.answer()
 
     category_id = extract_id_from_callback(query.data)
@@ -1178,7 +1198,7 @@ async def category_selected(update: Update, context: ContextTypes.DEFAULT_TYPE) 
     expense_data.save_to_context(context)
 
     message = MessageBuilder.build_amount_input_message(
-        expense_data.family_name, category.name
+        str(expense_data.family_name), category.name
     )
     keyboard = KeyboardBuilder.build_amount_input_keyboard(context)
     await edit_message_text_safely(
@@ -1194,13 +1214,15 @@ async def create_category_during_expense_start(
 ) -> int:
     """Start creating a new category during expense addition."""
     query = update.callback_query
+    if not query:
+        return ConversationHandler.END
     await query.answer()
 
     expense_data = ExpenseData.from_context(context)
 
     message = (
         f"{Emoji.PLUS} <b>Создание новой категории</b>\n"
-        f"{Emoji.FAMILY} Семья: <b>{safe_html(expense_data.family_name)}</b>\n\n"
+        f"{Emoji.FAMILY} Семья: <b>{safe_html(str(expense_data.family_name))}</b>\n\n"
         "Введи название новой категории (например: 'Рестораны', 'Такси', 'Спорт'):"
     )
     keyboard = KeyboardBuilder._with_navigation(
@@ -1284,7 +1306,7 @@ async def create_category_name_received(
     expense_data.save_to_context(context)
 
     message = MessageBuilder.build_amount_input_message(
-        expense_data.family_name, category.name
+        str(expense_data.family_name), category.name
     )
     keyboard = KeyboardBuilder.build_amount_input_keyboard(context)
 
@@ -1303,9 +1325,10 @@ async def amount_received(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     """Handle amount input, optionally with description in the same line."""
     if not update.message or not update.message.text:
         keyboard = get_home_button()
-        await update.message.reply_text(
-            ErrorMessage.INVALID_NUMBER, reply_markup=keyboard
-        )
+        if update.message:
+            await update.message.reply_text(
+                ErrorMessage.INVALID_NUMBER, reply_markup=keyboard
+            )
         return ConversationState.ENTER_AMOUNT
 
     input_text = update.message.text.strip()
@@ -1348,7 +1371,8 @@ async def amount_received(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
 
     # Large amount confirmation gate
     if amount >= AMOUNT_CONFIRM_THRESHOLD:
-        context.user_data["pending_amount"] = amount
+        if context.user_data is not None:
+            context.user_data["pending_amount"] = amount
         await update.message.reply_text(
             MSG_CONFIRM_LARGE_AMOUNT.format(amount=format_amount(amount)),
             parse_mode=HTML_PARSE_MODE,
@@ -1374,12 +1398,12 @@ async def _save_expense_and_reply(
     # Determine reply method: prefer message (normal flow), fallback to callback (confirmation flow)
     is_callback = update.callback_query and not update.message
 
-    if not has_required_expense_fields(user_id, expense_data):
+    if user_id is None or not has_required_expense_fields(user_id, expense_data):
         if is_callback:
             await edit_message_text_safely(
                 update.callback_query, ErrorMessage.MISSING_DATA
             )
-        else:
+        elif update.message:
             await update.message.reply_text(ErrorMessage.MISSING_DATA)
         return ConversationHandler.END
 
@@ -1395,7 +1419,7 @@ async def _save_expense_and_reply(
             await edit_message_text_safely(
                 update.callback_query, ErrorMessage.EXPENSE_SAVE_ERROR
             )
-        else:
+        elif update.message:
             await update.message.reply_text(ErrorMessage.EXPENSE_SAVE_ERROR)
         return ConversationHandler.END
 
@@ -1432,9 +1456,10 @@ async def _save_expense_and_reply(
         message = MessageBuilder.build_expense_created_message(
             expense_data, expense, user
         )
-        if not context.user_data.get("text_expense_tip_shown"):
+        if not (context.user_data or {}).get("text_expense_tip_shown"):
             message += MSG_TEXT_EXPENSE_DISCOVERY
-            context.user_data["text_expense_tip_shown"] = True
+            if context.user_data is not None:
+                context.user_data["text_expense_tip_shown"] = True
         elif should_show_text_expense_tip(context):
             message += MSG_TEXT_EXPENSE_TIP
             increment_tip_counter(context)
@@ -1452,10 +1477,12 @@ async def _save_expense_and_reply(
             parse_mode=HTML_PARSE_MODE,
             reply_markup=reply_markup,
         )
-    else:
+    elif update.message:
         sent_message = await update.message.reply_text(
             message, parse_mode=HTML_PARSE_MODE, reply_markup=reply_markup
         )
+    else:
+        sent_message = None
 
     await set_reaction_safely(sent_message, Emoji.REACTION_THUMB)
 
@@ -1483,7 +1510,11 @@ async def _handle_confirm_amount(
         return ConversationState.ENTER_AMOUNT
 
     # Proceed with the confirmed amount
-    amount = context.user_data.pop("pending_amount", None)
+    amount = (
+        context.user_data.pop("pending_amount", None)
+        if context.user_data is not None
+        else None
+    )
     if amount is None:
         await edit_message_text_safely(query, "❌ Ошибка. Начните заново.")
         return ConversationHandler.END
@@ -1517,11 +1548,11 @@ async def description_received(
     expense_data = ExpenseData.from_context(context)
     expense_data.description = description
 
-    if not has_required_expense_fields(user_id, expense_data):
+    if user_id is None or not has_required_expense_fields(user_id, expense_data):
         error_message = ErrorMessage.MISSING_DATA
         if update.callback_query:
             await edit_message_text_safely(update.callback_query, error_message)
-        else:
+        elif update.message:
             await update.message.reply_text(error_message)
         return ConversationHandler.END
 
@@ -1536,7 +1567,7 @@ async def description_received(
         error_message = ErrorMessage.EXPENSE_SAVE_ERROR
         if update.callback_query:
             await edit_message_text_safely(update.callback_query, error_message)
-        else:
+        elif update.message:
             await update.message.reply_text(error_message)
         return ConversationHandler.END
 
@@ -1546,9 +1577,10 @@ async def description_received(
     expense_data.category_name = category.name
 
     message = MessageBuilder.build_expense_created_message(expense_data, expense, user)
-    if not context.user_data.get("text_expense_tip_shown"):
+    if not (context.user_data or {}).get("text_expense_tip_shown"):
         message += MSG_TEXT_EXPENSE_DISCOVERY
-        context.user_data["text_expense_tip_shown"] = True
+        if context.user_data is not None:
+            context.user_data["text_expense_tip_shown"] = True
     elif should_show_text_expense_tip(context):
         message += MSG_TEXT_EXPENSE_TIP
         increment_tip_counter(context)
@@ -1561,10 +1593,12 @@ async def description_received(
             parse_mode=HTML_PARSE_MODE,
             reply_markup=reply_markup,
         )
-    else:
+    elif update.message:
         sent_message = await update.message.reply_text(
             message, parse_mode=HTML_PARSE_MODE, reply_markup=reply_markup
         )
+    else:
+        sent_message = None
 
     await set_reaction_safely(sent_message, Emoji.REACTION_THUMB)
 
@@ -1591,7 +1625,9 @@ async def cancel_add_expense(update: Update, context: ContextTypes.DEFAULT_TYPE)
     expense_data = ExpenseData()
     expense_data.clear_from_context(context)
 
-    logger.info(f"User {context.user_data.get('user_id')} cancelled expense adding")
+    logger.info(
+        f"User {(context.user_data or {}).get('user_id')} cancelled expense adding"
+    )
     return ConversationHandler.END
 
 
@@ -1659,13 +1695,19 @@ async def add_expense_amount(update: Update, context: ContextTypes.DEFAULT_TYPE)
     result = await amount_received(update, context)
 
     # Legacy key name compatibility expected by old tests.
-    if "expense_amount" in context.user_data and "amount" not in context.user_data:
-        context.user_data["amount"] = context.user_data["expense_amount"]
+    user_data = context.user_data
+    if (
+        user_data is not None
+        and "expense_amount" in user_data
+        and "amount" not in user_data
+    ):
+        user_data["amount"] = user_data["expense_amount"]
 
     # Legacy invalid-amount wording compatibility expected by old tests.
     if (
         result == ConversationState.ENTER_AMOUNT
         and update.message
+        and update.message.text is not None
         and validate_amount(update.message.text.strip()) is None
     ):
         await update.message.reply_text(f"{Emoji.ERROR} Введено некорректно.")
@@ -1685,6 +1727,8 @@ async def view_family_selected(
 ) -> int:
     """Handle family selection for viewing expenses."""
     query = update.callback_query
+    if not query or query.data is None:
+        return ConversationHandler.END
     await query.answer()
 
     family_id = extract_id_from_callback(query.data)
@@ -1717,7 +1761,7 @@ async def show_period_selection(
     view_data = ViewData.from_context(context)
 
     message = MessageBuilder.build_period_selection_message(
-        view_data.family_name, f"{Emoji.STATS} <b>Мои расходы</b>"
+        str(view_data.family_name), f"{Emoji.STATS} <b>Мои расходы</b>"
     )
     keyboard = KeyboardBuilder.build_period_selection_keyboard(
         CallbackPattern.PERIOD_PREFIX, context, "select_period"
@@ -1730,6 +1774,8 @@ async def show_period_selection(
 async def period_selected(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     """Handle period selection and display expenses."""
     query = update.callback_query
+    if not query or query.data is None:
+        return ConversationHandler.END
     await query.answer()
 
     period = query.data.split("_")[-1]
@@ -1798,7 +1844,7 @@ async def display_expenses_page(
     if summary["count"] == 0:
         message = MessageBuilder.build_no_expenses_message(
             f"{Emoji.STATS} <b>Мои расходы</b>",
-            view_data.family_name,
+            str(view_data.family_name),
             period_name,
             "За выбранный период у вас нет расходов.",
         )
@@ -1809,7 +1855,7 @@ async def display_expenses_page(
 
         message = (
             f"{Emoji.STATS} <b>Мои расходы</b>\n"
-            f"{Emoji.FAMILY} Семья: <b>{safe_html(view_data.family_name)}</b>\n"
+            f"{Emoji.FAMILY} Семья: <b>{safe_html(str(view_data.family_name))}</b>\n"
             f"{Emoji.CALENDAR} Период: <b>{period_name}</b>\n\n"
         )
 
@@ -1844,6 +1890,8 @@ async def pagination_handler(
 ) -> None:
     """Handle pagination button presses."""
     query = update.callback_query
+    if not query:
+        return
     await query.answer()
 
     action = query.data
@@ -1924,6 +1972,8 @@ async def pagination_handler(
     from datetime import datetime
 
     query = update.callback_query
+    if not query:
+        return
     await query.answer()
     await query.edit_message_text(f"{Emoji.LOADING} Создаю HTML отчет...")
 
@@ -1957,19 +2007,22 @@ async def pagination_handler(
 
     try:
         html_file = await export_monthly_report(
-            view_data.family_name, period_name, stats
+            str(view_data.family_name), period_name, stats
         )
         filename = generate_report_filename(
-            view_data.family_name, period_name, is_personal=True
+            str(view_data.family_name), period_name, is_personal=True
         )
 
+        message = query.message
+        if not isinstance(message, Message):
+            return
         await context.bot.send_document(
-            chat_id=query.message.chat_id,
+            chat_id=message.chat_id,
             document=html_file,
             filename=filename,
             caption=(
                 f"{Emoji.CHECK} <b>Отчет успешно создан!</b>\n\n"
-                f"{Emoji.FAMILY} Семья: {safe_html(view_data.family_name)}\n"
+                f"{Emoji.FAMILY} Семья: {safe_html(str(view_data.family_name))}\n"
                 f"{Emoji.CALENDAR} Период: {period_name}\n\n"
                 f"📊 Открой файл в браузере для просмотра красиво оформленного отчета"
             ),
@@ -2000,7 +2053,9 @@ async def cancel_view_expenses(
     view_data = ViewData()
     view_data.clear_from_context(context)
 
-    logger.info(f"User {context.user_data.get('user_id')} cancelled expense viewing")
+    logger.info(
+        f"User {(context.user_data or {}).get('user_id')} cancelled expense viewing"
+    )
     return ConversationHandler.END
 
 
@@ -2074,6 +2129,8 @@ async def family_view_family_selected(
 ) -> int:
     """Handle family selection for viewing family expenses."""
     query = update.callback_query
+    if not query or query.data is None:
+        return ConversationHandler.END
     await query.answer()
 
     family_id = extract_id_from_callback(query.data)
@@ -2106,7 +2163,7 @@ async def show_family_period_selection(
     view_data = ViewData.from_context(context, prefix="family_view")
 
     message = MessageBuilder.build_period_selection_message(
-        view_data.family_name, f"{Emoji.STATS} <b>Расходы семьи</b>"
+        str(view_data.family_name), f"{Emoji.STATS} <b>Расходы семьи</b>"
     )
     keyboard = KeyboardBuilder.build_period_selection_keyboard(
         CallbackPattern.FAMILY_PERIOD_PREFIX, context, "family_select_period"
@@ -2121,6 +2178,8 @@ async def family_period_selected(
 ) -> int:
     """Handle period selection and display family expenses."""
     query = update.callback_query
+    if not query or query.data is None:
+        return ConversationHandler.END
     await query.answer()
 
     period = query.data.split("_")[-1]
@@ -2205,7 +2264,7 @@ async def display_family_expenses_page(
     # Build message header
     message = (
         f"{Emoji.STATS} <b>Расходы семьи</b>\n"
-        f"{Emoji.FAMILY} Семья: <b>{safe_html(view_data.family_name)}</b>\n"
+        f"{Emoji.FAMILY} Семья: <b>{safe_html(str(view_data.family_name))}</b>\n"
         f"{Emoji.CALENDAR} Период: <b>{period_name}</b>\n\n"
     )
 
@@ -2266,6 +2325,8 @@ async def family_grouping_handler(
 ) -> None:
     """Handle grouping button presses."""
     query = update.callback_query
+    if not query:
+        return
     await query.answer()
 
     action = query.data
@@ -2289,6 +2350,8 @@ async def family_pagination_handler(
 ) -> None:
     """Handle pagination button presses for family expenses."""
     query = update.callback_query
+    if not query:
+        return
     await query.answer()
 
     action = query.data
@@ -2367,6 +2430,8 @@ async def family_pagination_handler(
     from datetime import datetime
 
     query = update.callback_query
+    if not query:
+        return
     await query.answer()
     await query.edit_message_text(f"{Emoji.LOADING} Создаю HTML отчет...")
 
@@ -2399,19 +2464,22 @@ async def family_pagination_handler(
 
     try:
         html_file = await export_monthly_report(
-            view_data.family_name, period_name, stats
+            str(view_data.family_name), period_name, stats
         )
         filename = generate_report_filename(
-            view_data.family_name, period_name, is_personal=False
+            str(view_data.family_name), period_name, is_personal=False
         )
 
+        message = query.message
+        if not isinstance(message, Message):
+            return
         await context.bot.send_document(
-            chat_id=query.message.chat_id,
+            chat_id=message.chat_id,
             document=html_file,
             filename=filename,
             caption=(
                 f"{Emoji.CHECK} <b>Отчет успешно создан!</b>\n\n"
-                f"{Emoji.FAMILY} Семья: {safe_html(view_data.family_name)}\n"
+                f"{Emoji.FAMILY} Семья: {safe_html(str(view_data.family_name))}\n"
                 f"{Emoji.CALENDAR} Период: {period_name}\n\n"
                 f"📊 Открой файл в браузере для просмотра красиво оформленного отчета"
             ),
@@ -2443,7 +2511,7 @@ async def cancel_family_expenses(
     view_data.clear_from_context(context, prefix="family_view")
 
     logger.info(
-        f"User {context.user_data.get('user_id')} cancelled family expense viewing"
+        f"User {(context.user_data or {}).get('user_id')} cancelled family expense viewing"
     )
     return ConversationHandler.END
 

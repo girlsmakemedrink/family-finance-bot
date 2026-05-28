@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 from enum import IntEnum
 from typing import Optional, List, Tuple
 
-from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
+from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Message, Update
 from telegram.error import BadRequest
 from telegram.ext import (
     CallbackQueryHandler,
@@ -135,6 +135,7 @@ class ErrorMessage:
     """Error messages."""
 
     NOT_REGISTERED = ERROR_USER_NOT_REGISTERED
+    MISSING_DATA = f"{Emoji.ERROR} Ошибка: отсутствуют данные."
     NO_FAMILIES = f"{Emoji.ERROR} У вас нет семей. Создайте семью командой /create_family или присоединитесь к существующей через /join_family."
     FAMILY_NOT_FOUND = f"{Emoji.ERROR} Семья не найдена."
     NO_PERIODS = f"{Emoji.ERROR} Нет доступных периодов с операциями."
@@ -164,19 +165,22 @@ class StatsData:
     @classmethod
     def from_context(cls, context: ContextTypes.DEFAULT_TYPE) -> "StatsData":
         """Create StatsData from context user_data."""
+        user_data = context.user_data or {}
         return cls(
-            stats_type=context.user_data.get("stats_type"),
-            family_id=context.user_data.get("stats_family_id"),
-            family_name=context.user_data.get("stats_family_name"),
-            period_type=context.user_data.get("stats_period_type"),
-            year=context.user_data.get("stats_year"),
-            month=context.user_data.get("stats_month"),
-            start_date=context.user_data.get("stats_start_date"),
-            end_date=context.user_data.get("stats_end_date"),
+            stats_type=user_data.get("stats_type"),
+            family_id=user_data.get("stats_family_id"),
+            family_name=user_data.get("stats_family_name"),
+            period_type=user_data.get("stats_period_type"),
+            year=user_data.get("stats_year"),
+            month=user_data.get("stats_month"),
+            start_date=user_data.get("stats_start_date"),
+            end_date=user_data.get("stats_end_date"),
         )
 
     def save_to_context(self, context: ContextTypes.DEFAULT_TYPE) -> None:
         """Save statistics data to context."""
+        if context.user_data is None:
+            return
         if self.stats_type is not None:
             context.user_data["stats_type"] = self.stats_type
         if self.family_id is not None:
@@ -196,6 +200,8 @@ class StatsData:
 
     def clear_from_context(self, context: ContextTypes.DEFAULT_TYPE) -> None:
         """Clear statistics data from context."""
+        if context.user_data is None:
+            return
         context.user_data.pop("stats_type", None)
         context.user_data.pop("stats_family_id", None)
         context.user_data.pop("stats_family_name", None)
@@ -404,7 +410,7 @@ def format_detailed_statistics_message(
                     )
                     if stats_type == StatsType.FAMILY and has_users:
                         user_expenses = defaultdict(list)
-                        user_totals = defaultdict(lambda: Decimal("0"))
+                        user_totals: defaultdict = defaultdict(lambda: Decimal("0"))
 
                         for expense in expenses:
                             user_id = expense["user_id"]
@@ -659,39 +665,41 @@ async def stats_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int
     query = update.callback_query if not update.message else None
     await answer_query_safely(query)
 
+    query_msg = query.message if query else None
+
     user_id = await get_user_id(update, context)
     if not user_id:
         message_text = ErrorMessage.NOT_REGISTERED
         keyboard = get_home_button()
-        if query:
+        if query and isinstance(query_msg, Message):
             try:
-                await query.message.edit_text(message_text, reply_markup=keyboard)
+                await query_msg.edit_text(message_text, reply_markup=keyboard)
             except BadRequest as e:
                 if NO_TEXT_IN_MESSAGE_ERROR_TEXT in str(e).lower():
-                    await query.message.reply_text(message_text, reply_markup=keyboard)
+                    await query_msg.reply_text(message_text, reply_markup=keyboard)
                 else:
                     raise
-        else:
+        elif update.message:
             await update.message.reply_text(message_text)
         return ConversationHandler.END
 
     message_text = f"{Emoji.STATS} <b>Статистика финансов</b>\n\nВыбери тип статистики:"
     keyboard = KeyboardBuilder.build_type_selection_keyboard(context)
 
-    if query:
+    if query and isinstance(query_msg, Message):
         try:
-            await query.message.edit_text(
+            await query_msg.edit_text(
                 message_text, reply_markup=keyboard, parse_mode=HTML_PARSE_MODE
             )
         except BadRequest as e:
             # Handle case when message has no text (e.g., media message with caption)
             if NO_TEXT_IN_MESSAGE_ERROR_TEXT in str(e).lower():
-                await query.message.reply_text(
+                await query_msg.reply_text(
                     message_text, reply_markup=keyboard, parse_mode=HTML_PARSE_MODE
                 )
             else:
                 raise
-    else:
+    elif update.message:
         await update.message.reply_text(
             message_text, reply_markup=keyboard, parse_mode=HTML_PARSE_MODE
         )
@@ -710,9 +718,14 @@ async def stats_select_type(update: Update, context: ContextTypes.DEFAULT_TYPE) 
         Next conversation state
     """
     query = update.callback_query
+    if not query:
+        return ConversationHandler.END
     await query.answer()
 
-    stats_type = query.data.split("_")[-1]
+    callback_data = query.data
+    if callback_data is None:
+        return ConversationHandler.END
+    stats_type = callback_data.split("_")[-1]
 
     stats_data = StatsData(stats_type=stats_type)
     stats_data.save_to_context(context)
@@ -758,9 +771,14 @@ async def stats_select_family(
         Next conversation state
     """
     query = update.callback_query
+    if not query:
+        return ConversationHandler.END
     await query.answer()
 
-    family_id = extract_id_from_callback(query.data)
+    callback_data = query.data
+    if callback_data is None:
+        return ConversationHandler.END
+    family_id = extract_id_from_callback(callback_data)
 
     async def get_family(session):
         return await crud.get_family_by_id(session, family_id)
@@ -811,9 +829,12 @@ async def stats_select_period_type(
         Next conversation state
     """
     query = update.callback_query
+    if not query:
+        return ConversationHandler.END
     await query.answer()
 
-    period_type = PeriodType.MONTH if "month" in query.data else PeriodType.YEAR
+    callback_data = query.data or ""
+    period_type = PeriodType.MONTH if "month" in callback_data else PeriodType.YEAR
 
     stats_data = StatsData.from_context(context)
     stats_data.period_type = period_type
@@ -847,16 +868,16 @@ async def stats_select_period_type(
     # Restrict history to current month/year for free users
     if not is_premium and period_type == PeriodType.MONTH:
         now = datetime.utcnow()
-        months = [
+        filtered_months = [
             (y, m, c)
             for y, m, c in periods_data["months"]
             if y == now.year and m == now.month
         ]
-        periods_data["months"] = months
+        periods_data["months"] = filtered_months
     elif not is_premium and period_type == PeriodType.YEAR:
         now = datetime.utcnow()
-        years = [(y, c) for y, c in periods_data["years"] if y == now.year]
-        periods_data["years"] = years
+        filtered_years = [(y, c) for y, c in periods_data["years"] if y == now.year]
+        periods_data["years"] = filtered_years
 
     if period_type == PeriodType.MONTH:
         months = periods_data["months"]
@@ -909,10 +930,15 @@ async def stats_select_month(update: Update, context: ContextTypes.DEFAULT_TYPE)
         Next conversation state
     """
     query = update.callback_query
+    if not query:
+        return ConversationHandler.END
     await query.answer()
 
+    callback_data = query.data
+    if callback_data is None:
+        return ConversationHandler.END
     # Parse year_month from callback data
-    year_month = query.data.replace(CallbackPattern.STATS_MONTH_PREFIX, "")
+    year_month = callback_data.replace(CallbackPattern.STATS_MONTH_PREFIX, "")
     year, month = map(int, year_month.split("_"))
 
     stats_data = StatsData.from_context(context)
@@ -939,16 +965,22 @@ async def stats_select_year(update: Update, context: ContextTypes.DEFAULT_TYPE) 
         Next conversation state
     """
     query = update.callback_query
+    if not query:
+        return ConversationHandler.END
     await query.answer()
 
+    callback_data = query.data
+    if callback_data is None:
+        return ConversationHandler.END
     # Parse year from callback data
-    year = int(query.data.replace(CallbackPattern.STATS_YEAR_PREFIX, ""))
+    year = int(callback_data.replace(CallbackPattern.STATS_YEAR_PREFIX, ""))
 
     stats_data = StatsData.from_context(context)
     stats_data.year = year
     stats_data.month = None
     # Explicitly clear month from context (for yearly reports)
-    context.user_data.pop("stats_month", None)
+    if context.user_data is not None:
+        context.user_data.pop("stats_month", None)
 
     # Calculate date range
     start_date, end_date = calculate_date_range(year)
@@ -970,7 +1002,7 @@ async def show_basic_statistics(query, context: ContextTypes.DEFAULT_TYPE) -> in
         Next conversation state
     """
     stats_data = StatsData.from_context(context)
-    user_id = context.user_data.get("user_id")
+    user_id = (context.user_data or {}).get("user_id")
 
     await query.edit_message_text(f"{Emoji.LOADING} Загрузка статистики...")
 
@@ -988,13 +1020,16 @@ async def show_basic_statistics(query, context: ContextTypes.DEFAULT_TYPE) -> in
 
     stats = await handle_db_operation(get_statistics, "Error getting statistics")
 
-    if stats is None:
+    if stats is None or stats_data.year is None:
         await show_home_error(query, ErrorMessage.STATS_ERROR)
         return ConversationHandler.END
 
     period_name = format_period_name(stats_data.year, stats_data.month)
     message_text = format_basic_statistics_message(
-        stats, period_name, stats_data.stats_type, stats_data.family_name
+        stats,
+        period_name,
+        stats_data.stats_type or "",
+        stats_data.family_name or "",
     )
 
     keyboard = KeyboardBuilder.build_stats_view_keyboard(context)
@@ -1018,10 +1053,12 @@ async def stats_show_detailed_report(
         Next conversation state
     """
     query = update.callback_query
+    if not query:
+        return ConversationHandler.END
     await query.answer()
 
     stats_data = StatsData.from_context(context)
-    user_id = context.user_data.get("user_id")
+    user_id = (context.user_data or {}).get("user_id")
 
     await query.edit_message_text(
         f"{Emoji.LOADING} Генерирую детализированный отчет..."
@@ -1055,13 +1092,17 @@ async def stats_show_detailed_report(
         get_income_statistics, "Error getting income statistics"
     )
 
-    if stats is None:
+    if stats is None or stats_data.year is None:
         await show_home_error(query, ErrorMessage.STATS_ERROR)
         return ConversationHandler.END
 
     period_name = format_period_name(stats_data.year, stats_data.month)
     message_text = format_detailed_statistics_message(
-        stats, income_stats, period_name, stats_data.stats_type, stats_data.family_name
+        stats,
+        income_stats,
+        period_name,
+        stats_data.stats_type or "",
+        stats_data.family_name or "",
     )
 
     # Check message length and split if necessary
@@ -1071,16 +1112,18 @@ async def stats_show_detailed_report(
         # Send first part with edit
         await query.edit_message_text(parts[0].strip(), parse_mode=HTML_PARSE_MODE)
 
-        # Send remaining parts as new messages
-        for part in parts[1:]:
-            await query.message.reply_text(part.strip(), parse_mode=HTML_PARSE_MODE)
+        query_msg = query.message
+        if isinstance(query_msg, Message):
+            # Send remaining parts as new messages
+            for part in parts[1:]:
+                await query_msg.reply_text(part.strip(), parse_mode=HTML_PARSE_MODE)
 
-        # Send final message with keyboard
-        keyboard = KeyboardBuilder.build_detailed_view_keyboard(context)
-        await query.message.reply_text(
-            "Для возврата к обычной статистике используйте кнопку ниже:",
-            reply_markup=keyboard,
-        )
+            # Send final message with keyboard
+            keyboard = KeyboardBuilder.build_detailed_view_keyboard(context)
+            await query_msg.reply_text(
+                "Для возврата к обычной статистике используйте кнопку ниже:",
+                reply_markup=keyboard,
+            )
     else:
         keyboard = KeyboardBuilder.build_detailed_view_keyboard(context)
         await query.edit_message_text(
@@ -1103,6 +1146,8 @@ async def stats_back_to_period(
         Next conversation state
     """
     query = update.callback_query
+    if not query:
+        return ConversationHandler.END
     await query.answer()
 
     return await show_basic_statistics(query, context)
@@ -1126,11 +1171,13 @@ async def stats_export_html_handler(
     )
 
     query = update.callback_query
+    if not query:
+        return ConversationHandler.END
     await query.answer()
     await query.edit_message_text(f"{Emoji.LOADING} Создаю HTML отчет...")
 
     stats_data = StatsData.from_context(context)
-    user_id = context.user_data.get("user_id")
+    user_id = (context.user_data or {}).get("user_id")
 
     if not user_id:
         await query.edit_message_text(ErrorMessage.MISSING_DATA)
@@ -1162,8 +1209,12 @@ async def stats_export_html_handler(
         return await show_basic_statistics(query, context)
 
     # Format period name
-    period_name = format_period_name(stats_data.year, stats_data.month)
-    family_name = stats_data.family_name if is_family else "Личные финансы"
+    period_name = format_period_name(stats_data.year or 0, stats_data.month)
+    family_name = (stats_data.family_name or "") if is_family else "Личные финансы"
+
+    query_msg = query.message
+    if not isinstance(query_msg, Message):
+        return await show_basic_statistics(query, context)
 
     try:
         html_file = await export_monthly_report(family_name, period_name, stats)
@@ -1175,7 +1226,7 @@ async def stats_export_html_handler(
         keyboard = get_back_button("stats_start")
 
         await context.bot.send_document(
-            chat_id=query.message.chat_id,
+            chat_id=query_msg.chat_id,
             document=html_file,
             filename=filename,
             caption=(
@@ -1209,11 +1260,13 @@ async def stats_share_card_handler(
     from bot.utils.summary_card import generate_summary_card
 
     query = update.callback_query
+    if not query:
+        return ConversationHandler.END
     await query.answer()
     await query.edit_message_text(MSG_SHARE_CARD_LOADING)
 
     stats_data = StatsData.from_context(context)
-    user_id = context.user_data.get("user_id")
+    user_id = (context.user_data or {}).get("user_id")
     if not user_id:
         await query.edit_message_text(ErrorMessage.STATS_ERROR)
         return ConversationState.VIEW_STATS
@@ -1240,13 +1293,19 @@ async def stats_share_card_handler(
         await query.edit_message_text(MSG_SHARE_CARD_NO_DATA)
         return await show_basic_statistics(query, context)
 
-    period_name = format_period_name(stats_data.year, stats_data.month)
-    title = stats_data.family_name if is_family else "Личные финансы"
+    period_name = format_period_name(stats_data.year or 0, stats_data.month)
+    title = (stats_data.family_name or "") if is_family else "Личные финансы"
 
-    bot_username = context.bot_data.get("bot_username")
+    bot_username = (context.bot_data or {}).get("bot_username")
     if not bot_username:
-        bot_username = (await context.bot.get_me()).username
-        context.bot_data["bot_username"] = bot_username
+        bot_username = (await context.bot.get_me()).username or ""
+        if context.bot_data is not None:
+            context.bot_data["bot_username"] = bot_username
+
+    query_msg = query.message
+    if query_msg is None:
+        return await show_basic_statistics(query, context)
+    chat_id = getattr(query_msg, "chat_id")
 
     try:
         card = await asyncio.to_thread(
@@ -1257,7 +1316,7 @@ async def stats_share_card_handler(
             bot_username,
         )
         await context.bot.send_photo(
-            chat_id=query.message.chat_id,
+            chat_id=chat_id,
             photo=card,
             caption=MSG_SHARE_CARD_CAPTION,
             parse_mode=HTML_PARSE_MODE,
@@ -1282,6 +1341,8 @@ async def stats_cancel(update: Update, context: ContextTypes.DEFAULT_TYPE) -> in
         End conversation state
     """
     query = update.callback_query
+    if not query:
+        return ConversationHandler.END
     await query.answer()
 
     await query.edit_message_text(f"{Emoji.WAVE} Просмотр статистики отменен.")
