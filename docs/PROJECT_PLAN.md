@@ -1,18 +1,18 @@
 # Project Plan — Family Finance Bot
 
 ## Resume here
-- **Roadmap position:** Sprint 1 complete & deployed. Moving to Month 1–2 roadmap.
+- **Roadmap position:** Sprint 1 + all Month 1–2 backend features complete & deployed. Remaining roadmap work is growth/marketing (manual) plus a few optional backend features.
 - **User growth:** Analytics: 7/12 event types instrumented. GitHub SEO + v2.6.1 release live. Referral deep links active. 10 users with daily digest. Needs: bot directory submissions (package ready).
-- **UX health:** Menu 11→6. Error CTAs. Amount confirmation. Text expense discovery tip. Post-join notification. "ты" form everywhere. History-based category matching (zero-config, adapts per user).
-- **Tests:** 310 passing.
-- **Next action:** Month 1–2 roadmap — (1) ~~Guided onboarding~~ DONE, (2) ~~Savings goals~~ DONE, (3) ~~Budget limits~~ DONE, (4) ~~Recurring transactions~~ DONE, (5) ~~In-bot feedback~~ DONE. All Month 1–2 backend features complete.
-- **Open questions:** Bot directory submissions need manual action by user.
+- **UX health:** Menu 11→6. Error CTAs. Amount confirmation. Text expense discovery tip. Post-join notification. "ты" form everywhere. History-based category matching (zero-config, adapts per user). Savings goals, budget limits, recurring transactions, in-bot feedback all shipped.
+- **Tests:** 335 passing.
+- **Next action:** Recommended next backend feature — **Shareable summary cards** (monthly spending image for Stories, KPI: growth). Other codeable options: English translation + i18n; AI-assisted categorization. All Sprint 1 + Month 1–2 backend features are DONE.
+- **Open questions:** Bot directory submissions, landing page, Habr/Product Hunt launches need manual action by user.
 
 ---
 
 ## Metadata
-- Last updated: 2026-05-27
-- Status: Sprint 1 in progress — 3/5 streams shipped, deploy + distribution pending
+- Last updated: 2026-05-28
+- Status: Sprint 1 + Month 1–2 backend features shipped & deployed. Remaining: growth/distribution (manual) + optional backend features.
 - Active agents: Designer (UX owner), Market Researcher (Growth owner), Product Manager, Backend Developer, QA Engineer, DevOps
 
 ## KPI Dashboard
@@ -76,7 +76,7 @@
       Target impact: K-factor >0.3, viral loop activated
 
 - [x] [MEDIUM] [Designer] [KPI: UX] Add post-join confirmation message when user joins family via deep link
-      Status: not started
+      Status: done | Completed: 2026-05-27
       Target impact: Trust + confirmation, reduce "did it work?" confusion
 
 - [x] [MEDIUM] [Designer] [KPI: UX] Surface text expense feature more prominently (persistent hint after first button-based expense)
@@ -88,7 +88,7 @@
       Target impact: Organic social sharing, brand awareness
 
 - [x] [MEDIUM] [Market Researcher] [KPI: growth] GitHub SEO: description, topics, social preview, embed demo GIF, v2.6.1 Release
-      Status: not started
+      Status: done | Completed: 2026-05-27
       Target impact: Appear in GitHub search, 50+ stars
 
 - [x] [LOW] [Designer] [KPI: UX] Fix formality inconsistency — standardize on informal "ты" form throughout
