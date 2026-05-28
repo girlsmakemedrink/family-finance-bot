@@ -131,7 +131,7 @@ def test_generate_handles_many_categories():
 def test_generate_handles_zero_and_empty():
     stats = _stats(0, 0, [])
     buf = sc.generate_summary_card(
-        "Личные финансы", "Май 2026", stats, "familyfinancebot", is_personal=True
+        "Личные финансы", "Май 2026", stats, "familyfinancebot"
     )
     assert Image.open(buf).size == (sc.CARD_WIDTH, sc.CARD_HEIGHT)
 

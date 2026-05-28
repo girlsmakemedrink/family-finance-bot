@@ -168,8 +168,6 @@ def generate_summary_card(
     period_name: str,
     stats: dict,
     bot_username: str,
-    *,
-    is_personal: bool = False,
 ) -> io.BytesIO:
     """Render a 1080x1920 PNG story card. Returns a BytesIO positioned at 0.
 
