@@ -3,10 +3,10 @@
 ## Resume here
 - **Roadmap position:** Sprint 1 + all Month 1–2 backend features complete & deployed. Shareable summary cards also shipped (PR #49). Remaining roadmap work is growth/marketing (manual) plus optional backend features (i18n, AI categorization).
 - **User growth:** Analytics: 7/12 event types instrumented. GitHub SEO + v2.6.1 release live. Referral deep links active. 10 users with daily digest. Needs: bot directory submissions (package ready).
-- **UX health:** Menu 11→6. Error CTAs. Amount confirmation. Text expense discovery tip. Post-join notification. "ты" form everywhere. History-based category matching (zero-config, adapts per user). Savings goals, budget limits, recurring transactions, in-bot feedback, shareable summary cards all shipped. Rate limiter raised 10→20 req/60s (PR #52, awaiting merge+deploy) after a real prod user hit the cap during normal button navigation.
+- **UX health:** Menu 11→6. Error CTAs. Amount confirmation. Text expense discovery tip. Post-join notification. "ты" form everywhere. History-based category matching (zero-config, adapts per user). Savings goals, budget limits, recurring transactions, in-bot feedback, shareable summary cards all shipped. Rate limiter at 20 req/60s + now test-covered (PR #52 merged & deployed 2026-05-28) — but a real prod user (425739206) still trips it during normal button navigation, so 20 is confirmed insufficient (UX follow-up deferred).
 - **Tests:** 362 passing.
-- **Next action:** Merge + deploy PR #52 (rate-limit fix). Then pick next codeable backend feature — English translation + i18n (KPI: growth) or AI-assisted categorization (KPI: UX). All Sprint 1 + Month 1–2 backend features are DONE.
-- **Open questions:** Bot directory submissions, landing page, Habr/Product Hunt launches need manual action by user. Rate-limit value (20) may need raising to ~30 or excluding button-tap callbacks — see PR #52 note.
+- **Next action:** UX follow-up (DEFERRED 2026-05-28): a real user still trips the rate limiter at 20/60s during normal navigation — exempt callback-query (button-tap) updates from the limiter, or raise the budget. Other codeable backend options: English translation + i18n (KPI: growth); AI-assisted categorization (KPI: UX). All Sprint 1 + Month 1–2 backend features are DONE.
+- **Open questions:** Bot directory submissions, landing page, Habr/Product Hunt launches need manual action by user.
 
 ---
 
@@ -133,8 +133,13 @@
 - [x] [HIGH] [Backend+QA] [KPI: UX] Raise rate-limit budget 10→20 req/60s + add regression tests
       Status: done | Completed: 2026-05-28
       Target impact: Remove rate-limit dead-ends for active users (real prod user hit the cap during normal button navigation)
-      Actual impact: rate_limiter.py 10→20 + tests/test_rate_limiter.py (7 tests; limiter had zero coverage). PR #52, awaiting merge+deploy.
-      Notes: Mitigation only — author's commit note says it just "triggers half as often". Follow-up: consider ~30/60s or excluding callback-query (button-tap) navigation from the limit, since text/command spam is the real abuse vector.
+      Actual impact: tests/test_rate_limiter.py (7 tests; limiter had zero coverage) + plan reconciliation. PR #52 merged & deployed 2026-05-28. NOTE: the 10→20 value was already on main via ab45d81 — this PR delivered test coverage, not the value bump.
+      Notes: 20/60s confirmed INSUFFICIENT — user 425739206 tripped the limiter twice on 2026-05-28 (16:08 reset 41s, 16:18 reset 33s) at limit 20. See follow-up task below.
+
+- [ ] [HIGH] [Backend+Designer] [KPI: UX] Reduce rate-limit friction for active users (real user trips it at 20/60s)
+      Status: not started (deferred 2026-05-28 by user)
+      Target impact: Zero rate-limit dead-ends during normal navigation
+      Notes: Recommended fix — exempt callback-query (button-tap) updates from the limiter in bot/__init__.py `_rate_limit_check`; keep limiting text messages + commands (the real spam vector). Alternative: raise budget to ~30/60s (weaker). Evidence: user 425739206 tripped at 20 twice on 2026-05-28.
 
 ### Quarter
 
@@ -226,3 +231,4 @@
 - **Decisions and rationale:** Shipped the committed 10→20 mitigation rather than expanding scope (user chose "smallest scope" option). Flagged a follow-up (raise to ~30 or exempt button-tap callbacks) since text/command spam is the real abuse vector, not navigation.
 - **Blockers:** PR #52 awaiting merge. Prod deploy not done — high-blast-radius (restart prod systemd service); confirm before deploying.
 - **Next concrete step:** Merge PR #52 + deploy to prod; then choose next backend feature (i18n vs AI-assisted categorization).
+- **Update (post-deploy):** PR #52 squash-merged to main (9b71003) and deployed to prod 16:36 UTC (service healthy, no errors). Verification surfaced that f9d1efb already had max_requests=20, so this PR delivered test coverage + plan reconciliation, not the value bump. Journal confirms user 425739206 tripped the limiter at 20/60s twice today (16:08, 16:18) → 20 is insufficient. Real UX fix (exempt button-tap callbacks / raise budget) DEFERRED by user; logged as a HIGH follow-up task.
