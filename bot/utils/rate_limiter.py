@@ -86,7 +86,7 @@ class RateLimiter:
 
 
 # Global rate limiter instance
-_rate_limiter = RateLimiter(max_requests=10, time_window=60)
+_rate_limiter = RateLimiter(max_requests=20, time_window=60)
 
 
 def get_rate_limiter() -> RateLimiter:
