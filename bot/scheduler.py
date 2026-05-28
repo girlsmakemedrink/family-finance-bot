@@ -4,6 +4,7 @@ import asyncio
 import logging
 from datetime import datetime, timedelta
 from decimal import Decimal
+from typing import Optional
 
 from telegram import Bot
 from telegram.error import TelegramError
@@ -54,8 +55,12 @@ async def send_long_message(
 
 
 async def send_monthly_summary(
-    bot: Bot, user, summary_data: dict, month_name: str,
-    family_name: str = None, bot_username: str = None,
+    bot: Bot,
+    user,
+    summary_data: dict,
+    month_name: str,
+    family_name: Optional[str] = None,
+    bot_username: Optional[str] = None,
 ) -> None:
     """Send monthly summary to user as HTML report file.
 
@@ -261,7 +266,11 @@ async def check_and_send_monthly_summaries(bot: Bot) -> None:
 
                         # Send summary with HTML report
                         await send_monthly_summary(
-                            bot, user, summary, month_name, family.name,
+                            bot,
+                            user,
+                            summary,
+                            month_name,
+                            family.name,
                             bot_username=bot_username,
                         )
 

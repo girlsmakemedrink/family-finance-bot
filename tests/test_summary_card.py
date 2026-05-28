@@ -22,9 +22,9 @@ def test_qrcode_importable():
     import qrcode  # noqa: F401
 
 
-from decimal import Decimal
+from decimal import Decimal  # noqa: E402
 
-from bot.utils import summary_card as sc
+from bot.utils import summary_card as sc  # noqa: E402
 
 
 def test_hex_to_rgb():
@@ -54,8 +54,18 @@ def test_build_slices_five_or_fewer_no_other():
 
 
 def test_build_slices_groups_remainder_into_other():
-    cats = [_cat(n, a) for n, a in
-            [("A", 60), ("B", 50), ("C", 40), ("D", 30), ("E", 20), ("F", 7), ("G", 3)]]
+    cats = [
+        _cat(n, a)
+        for n, a in [
+            ("A", 60),
+            ("B", 50),
+            ("C", 40),
+            ("D", 30),
+            ("E", 20),
+            ("F", 7),
+            ("G", 3),
+        ]
+    ]
     total = Decimal("210")
     slices = sc._build_slices(cats, total)
     # top 5 + Прочее
@@ -81,7 +91,7 @@ def test_build_slices_empty():
     assert sc._build_slices([], Decimal("0")) == []
 
 
-from PIL import Image
+from PIL import Image  # noqa: E402
 
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
@@ -101,7 +111,9 @@ def _stats(expense_total, income_total, cats):
 
 def test_generate_returns_png_of_correct_size():
     stats = _stats(87450, 145000, [("Продукты", 32100), ("Жильё", 25000)])
-    buf = sc.generate_summary_card("Семья Терских", "Май 2026", stats, "familyfinancebot")
+    buf = sc.generate_summary_card(
+        "Семья Терских", "Май 2026", stats, "familyfinancebot"
+    )
     data = buf.getvalue()
     assert data[:8] == PNG_SIGNATURE
     buf.seek(0)
@@ -118,8 +130,9 @@ def test_generate_handles_many_categories():
 
 def test_generate_handles_zero_and_empty():
     stats = _stats(0, 0, [])
-    buf = sc.generate_summary_card("Личные финансы", "Май 2026", stats,
-                                   "familyfinancebot", is_personal=True)
+    buf = sc.generate_summary_card(
+        "Личные финансы", "Май 2026", stats, "familyfinancebot", is_personal=True
+    )
     assert Image.open(buf).size == (sc.CARD_WIDTH, sc.CARD_HEIGHT)
 
 

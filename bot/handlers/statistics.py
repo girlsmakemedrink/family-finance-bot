@@ -1209,11 +1209,14 @@ async def stats_share_card_handler(
     from bot.utils.summary_card import generate_summary_card
 
     query = update.callback_query
+    if query is None:
+        return ConversationState.VIEW_STATS
     await query.answer()
     await query.edit_message_text(MSG_SHARE_CARD_LOADING)
 
     stats_data = StatsData.from_context(context)
-    user_id = context.user_data.get("user_id")
+    user_data = context.user_data or {}
+    user_id = user_data.get("user_id")
     if not user_id:
         await query.edit_message_text(ErrorMessage.STATS_ERROR)
         return ConversationState.VIEW_STATS
@@ -1240,12 +1243,15 @@ async def stats_share_card_handler(
         await query.edit_message_text(MSG_SHARE_CARD_NO_DATA)
         return await show_basic_statistics(query, context)
 
-    period_name = format_period_name(stats_data.year, stats_data.month)
-    title = stats_data.family_name if is_family else "Личные финансы"
+    period_name = format_period_name(stats_data.year or 0, stats_data.month)
+    title: str = (
+        stats_data.family_name or "Личные финансы" if is_family else "Личные финансы"
+    )
 
-    bot_username = context.bot_data.get("bot_username")
+    bot_username: str = context.bot_data.get("bot_username") or ""
     if not bot_username:
-        bot_username = (await context.bot.get_me()).username
+        fetched = (await context.bot.get_me()).username
+        bot_username = fetched or ""
         context.bot_data["bot_username"] = bot_username
 
     try:
@@ -1257,8 +1263,10 @@ async def stats_share_card_handler(
             bot_username,
             is_personal=not is_family,
         )
+        message = query.message
+        chat_id = message.chat_id if message is not None else 0  # type: ignore[attr-defined]
         await context.bot.send_photo(
-            chat_id=query.message.chat_id,
+            chat_id=chat_id,
             photo=card,
             caption=MSG_SHARE_CARD_CAPTION,
             parse_mode=HTML_PARSE_MODE,

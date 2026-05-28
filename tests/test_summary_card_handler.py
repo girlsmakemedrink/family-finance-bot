@@ -49,11 +49,15 @@ def test_share_card_happy_path_sends_photo():
     context = _context_with_personal_stats()
     update, query = _update()
 
-    with patch.object(statistics, "handle_db_operation",
-                      AsyncMock(return_value=_stats(500, 1000))), \
-         patch.object(statistics, "show_basic_statistics",
-                      AsyncMock(return_value=statistics.ConversationState.VIEW_STATS)):
+    with patch.object(
+        statistics, "handle_db_operation", AsyncMock(return_value=_stats(500, 1000))
+    ), patch.object(
+        statistics,
+        "show_basic_statistics",
+        AsyncMock(return_value=statistics.ConversationState.VIEW_STATS),
+    ):
         import asyncio
+
         asyncio.run(stats_share_card_handler(update, context))
 
     assert context.bot.send_photo.await_count == 1
@@ -67,11 +71,15 @@ def test_share_card_no_data_does_not_send_photo():
     context = _context_with_personal_stats()
     update, query = _update()
 
-    with patch.object(statistics, "handle_db_operation",
-                      AsyncMock(return_value=_stats(0, 0))), \
-         patch.object(statistics, "show_basic_statistics",
-                      AsyncMock(return_value=statistics.ConversationState.VIEW_STATS)):
+    with patch.object(
+        statistics, "handle_db_operation", AsyncMock(return_value=_stats(0, 0))
+    ), patch.object(
+        statistics,
+        "show_basic_statistics",
+        AsyncMock(return_value=statistics.ConversationState.VIEW_STATS),
+    ):
         import asyncio
+
         asyncio.run(stats_share_card_handler(update, context))
 
     assert context.bot.send_photo.await_count == 0

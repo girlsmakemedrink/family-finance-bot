@@ -20,18 +20,26 @@ CARD_HEIGHT = 1920
 MARGIN = 80
 
 # --- Dark theme (matches html_report_export) ---
-BG_COLOR = (22, 24, 29)          # #16181d
-TEXT_COLOR = (232, 232, 232)     # #e8e8e8
-MUTED_COLOR = (158, 158, 158)    # #9e9e9e
+BG_COLOR = (22, 24, 29)  # #16181d
+TEXT_COLOR = (232, 232, 232)  # #e8e8e8
+MUTED_COLOR = (158, 158, 158)  # #9e9e9e
 DIVIDER_COLOR = (60, 60, 64)
 EMPTY_DONUT_COLOR = (46, 46, 48)
-INCOME_COLOR = (129, 199, 132)   # #81C784
-NEGATIVE_COLOR = (229, 115, 115) # #E57373
+INCOME_COLOR = (129, 199, 132)  # #81C784
+NEGATIVE_COLOR = (229, 115, 115)  # #E57373
 
 # Same 10 colors as html_report_export._get_pie_palette("expense", n).
 EXPENSE_PALETTE_HEX = [
-    "#E57373", "#FFB74D", "#9575CD", "#4FC3F7", "#81C784",
-    "#F06292", "#FFD54F", "#64B5F6", "#AED581", "#FF8A65",
+    "#E57373",
+    "#FFB74D",
+    "#9575CD",
+    "#4FC3F7",
+    "#81C784",
+    "#F06292",
+    "#FFD54F",
+    "#64B5F6",
+    "#AED581",
+    "#FF8A65",
 ]
 
 MAX_LEGEND_CATEGORIES = 5
@@ -53,7 +61,7 @@ class _Slice:
 
 def _hex_to_rgb(value: str) -> Tuple[int, int, int]:
     value = value.lstrip("#")
-    r, g, b = (int(value[i : i + 2], 16) for i in (0, 2, 4))
+    r, g, b = (int(value[i : i + 2], 16) for i in (0, 2, 4))  # noqa: E203
     return r, g, b
 
 
@@ -64,15 +72,15 @@ def _truncate(text: str, max_len: int = MAX_NAME_LENGTH) -> str:
     return text[: max_len - 1].rstrip() + "…"
 
 
-def _build_slices(expense_by_category: List[dict], expense_total: Decimal) -> List[_Slice]:
+def _build_slices(
+    expense_by_category: List[dict], expense_total: Decimal
+) -> List[_Slice]:
     """Sort categories desc, keep top 5, fold the rest into 'Прочее'.
 
     Percentages are recomputed from amount/total so they stay consistent
     after grouping (a pre-rounded 'percentage' field may not sum to 100).
     """
-    cats = sorted(
-        expense_by_category, key=lambda c: c["amount"], reverse=True
-    )
+    cats = sorted(expense_by_category, key=lambda c: c["amount"], reverse=True)
     if not cats:
         return []
 
@@ -129,22 +137,30 @@ def _draw_footer(img, draw, bot_username, font_footer, font_small) -> None:
     footer_y = CARD_HEIGHT - MARGIN - 180
     draw.line(
         [(MARGIN, footer_y - 30), (CARD_WIDTH - MARGIN, footer_y - 30)],
-        fill=DIVIDER_COLOR, width=2,
+        fill=DIVIDER_COLOR,
+        width=2,
     )
-    draw.text((MARGIN, footer_y), "Family Finance Bot", font=font_footer, fill=TEXT_COLOR)
+    draw.text(
+        (MARGIN, footer_y), "Family Finance Bot", font=font_footer, fill=TEXT_COLOR
+    )
     if not bot_username:
         return
-    draw.text((MARGIN, footer_y + 56), f"@{bot_username}", font=font_small, fill=MUTED_COLOR)
+    draw.text(
+        (MARGIN, footer_y + 56), f"@{bot_username}", font=font_small, fill=MUTED_COLOR
+    )
     qr_px, pad = 180, 16
     plate = qr_px + pad * 2
     plate_x = CARD_WIDTH - MARGIN - plate
     plate_y = footer_y - 10
     draw.rounded_rectangle(
         [plate_x, plate_y, plate_x + plate, plate_y + plate],
-        radius=18, fill=(255, 255, 255),
+        radius=18,
+        fill=(255, 255, 255),
     )
-    img.paste(_make_qr_image(f"https://t.me/{bot_username}", qr_px),
-              (plate_x + pad, plate_y + pad))
+    img.paste(
+        _make_qr_image(f"https://t.me/{bot_username}", qr_px),
+        (plate_x + pad, plate_y + pad),
+    )
 
 
 def generate_summary_card(
@@ -184,8 +200,12 @@ def generate_summary_card(
     font_footer_small = ImageFont.truetype(str(_REGULAR_PATH), 32)
 
     # Header
-    draw.text((MARGIN, MARGIN), f"{period_name} · {title}".upper(),
-              font=font_header, fill=MUTED_COLOR)
+    draw.text(
+        (MARGIN, MARGIN),
+        f"{period_name} · {title}".upper(),
+        font=font_header,
+        fill=MUTED_COLOR,
+    )
 
     # Donut
     donut_d = 620
@@ -206,12 +226,22 @@ def generate_summary_card(
     # Center hole + total
     hole_d = 400
     draw.ellipse(
-        [cx - hole_d // 2, donut_cy - hole_d // 2,
-         cx + hole_d // 2, donut_cy + hole_d // 2],
+        [
+            cx - hole_d // 2,
+            donut_cy - hole_d // 2,
+            cx + hole_d // 2,
+            donut_cy + hole_d // 2,
+        ],
         fill=BG_COLOR,
     )
-    _draw_centered(draw, cx, donut_cy - 30, format_amount(expense_total),
-                   font_center_num, TEXT_COLOR)
+    _draw_centered(
+        draw,
+        cx,
+        donut_cy - 30,
+        format_amount(expense_total),
+        font_center_num,
+        TEXT_COLOR,
+    )
     _draw_centered(draw, cx, donut_cy + 50, "расходы", font_center_label, MUTED_COLOR)
 
     # Legend
@@ -220,26 +250,40 @@ def generate_summary_card(
     for s in slices:
         draw.rounded_rectangle(
             [MARGIN, legend_y + 6, MARGIN + sq, legend_y + 6 + sq],
-            radius=8, fill=s.color,
+            radius=8,
+            fill=s.color,
         )
-        draw.text((MARGIN + sq + 24, legend_y), _truncate(s.name),
-                  font=font_legend, fill=TEXT_COLOR)
+        draw.text(
+            (MARGIN + sq + 24, legend_y),
+            _truncate(s.name),
+            font=font_legend,
+            fill=TEXT_COLOR,
+        )
         right = f"{format_amount(s.amount)} · {round(s.percent)}%"
         rw = draw.textlength(right, font=font_legend)
-        draw.text((CARD_WIDTH - MARGIN - rw, legend_y), right,
-                  font=font_legend, fill=MUTED_COLOR)
+        draw.text(
+            (CARD_WIDTH - MARGIN - rw, legend_y),
+            right,
+            font=font_legend,
+            fill=MUTED_COLOR,
+        )
         legend_y += row_h
 
     # Totals strip
     totals_y = legend_y + 50
-    draw.text((MARGIN, totals_y), f"Доходы {format_amount(income_total)}",
-              font=font_totals, fill=INCOME_COLOR)
+    draw.text(
+        (MARGIN, totals_y),
+        f"Доходы {format_amount(income_total)}",
+        font=font_totals,
+        fill=INCOME_COLOR,
+    )
     bal_color = INCOME_COLOR if balance >= 0 else NEGATIVE_COLOR
     sign = "+" if balance > 0 else ""
     bal_text = f"Баланс {sign}{format_amount(balance)}"
     bw = draw.textlength(bal_text, font=font_totals)
-    draw.text((CARD_WIDTH - MARGIN - bw, totals_y), bal_text,
-              font=font_totals, fill=bal_color)
+    draw.text(
+        (CARD_WIDTH - MARGIN - bw, totals_y), bal_text, font=font_totals, fill=bal_color
+    )
 
     # Footer + QR
     _draw_footer(img, draw, bot_username, font_footer, font_footer_small)

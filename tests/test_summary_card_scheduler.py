@@ -32,35 +32,60 @@ def _bot():
 
 def test_monthly_summary_attaches_card_when_expenses_exist():
     bot = _bot()
-    with patch("bot.utils.html_report_export.export_monthly_report",
-               AsyncMock(return_value=b"<html/>")), \
-         patch("bot.utils.html_report_export.generate_report_filename",
-               return_value="r.html"):
-        asyncio.run(scheduler.send_monthly_summary(
-            bot, _user(), _stats(500, 1000), "Май 2026",
-            family_name="Семья", bot_username="familyfinancebot"))
+    with patch(
+        "bot.utils.html_report_export.export_monthly_report",
+        AsyncMock(return_value=b"<html/>"),
+    ), patch(
+        "bot.utils.html_report_export.generate_report_filename", return_value="r.html"
+    ):
+        asyncio.run(
+            scheduler.send_monthly_summary(
+                bot,
+                _user(),
+                _stats(500, 1000),
+                "Май 2026",
+                family_name="Семья",
+                bot_username="familyfinancebot",
+            )
+        )
     assert bot.send_photo.await_count == 1
 
 
 def test_monthly_summary_skips_card_when_no_expenses():
     bot = _bot()
-    asyncio.run(scheduler.send_monthly_summary(
-        bot, _user(), _stats(0, 0), "Май 2026",
-        family_name="Семья", bot_username="familyfinancebot"))
+    asyncio.run(
+        scheduler.send_monthly_summary(
+            bot,
+            _user(),
+            _stats(0, 0),
+            "Май 2026",
+            family_name="Семья",
+            bot_username="familyfinancebot",
+        )
+    )
     # no operations -> plain text only, no photo
     assert bot.send_photo.await_count == 0
 
 
 def test_monthly_summary_survives_card_error():
     bot = _bot()
-    with patch("bot.utils.html_report_export.export_monthly_report",
-               AsyncMock(return_value=b"<html/>")), \
-         patch("bot.utils.html_report_export.generate_report_filename",
-               return_value="r.html"), \
-         patch("bot.utils.summary_card.generate_summary_card",
-               side_effect=RuntimeError("boom")):
-        asyncio.run(scheduler.send_monthly_summary(
-            bot, _user(), _stats(500, 1000), "Май 2026",
-            family_name="Семья", bot_username="familyfinancebot"))
+    with patch(
+        "bot.utils.html_report_export.export_monthly_report",
+        AsyncMock(return_value=b"<html/>"),
+    ), patch(
+        "bot.utils.html_report_export.generate_report_filename", return_value="r.html"
+    ), patch(
+        "bot.utils.summary_card.generate_summary_card", side_effect=RuntimeError("boom")
+    ):
+        asyncio.run(
+            scheduler.send_monthly_summary(
+                bot,
+                _user(),
+                _stats(500, 1000),
+                "Май 2026",
+                family_name="Семья",
+                bot_username="familyfinancebot",
+            )
+        )
     # report still delivered despite card failure
     assert bot.send_document.await_count == 1
