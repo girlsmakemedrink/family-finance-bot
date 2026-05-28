@@ -3,9 +3,9 @@
 ## Resume here
 - **Roadmap position:** Sprint 1 + all Month 1–2 backend features complete & deployed. Shareable summary cards also shipped (PR #49). Remaining roadmap work is growth/marketing (manual) plus optional backend features (i18n, AI categorization).
 - **User growth:** Analytics: 7/12 event types instrumented. GitHub SEO + v2.6.1 release live. Referral deep links active. 10 users with daily digest. Needs: bot directory submissions (package ready).
-- **UX health:** Menu 11→6. Error CTAs. Amount confirmation. Text expense discovery tip. Post-join notification. "ты" form everywhere. History-based category matching (zero-config, adapts per user). Savings goals, budget limits, recurring transactions, in-bot feedback, shareable summary cards all shipped. Rate limiter at 20 req/60s + now test-covered (PR #52 merged & deployed 2026-05-28) — but a real prod user (425739206) still trips it during normal button navigation, so 20 is confirmed insufficient (UX follow-up deferred).
+- **UX health:** Menu 11→6. Error CTAs. Amount confirmation. Text expense discovery tip. Post-join notification. "ты" form everywhere. History-based category matching (zero-config, adapts per user). Savings goals, budget limits, recurring transactions, in-bot feedback, shareable summary cards all shipped. Rate limiter at 20 req/60s + now test-covered (PR #52 merged & deployed 2026-05-28) — but a real prod user (425739206) still trips it during normal button navigation, so 20 was confirmed insufficient — fixed in PR #54 by exempting button-tap callbacks from the limiter (only messages/commands now count).
 - **Tests:** 362 passing.
-- **Next action:** UX follow-up (DEFERRED 2026-05-28): a real user still trips the rate limiter at 20/60s during normal navigation — exempt callback-query (button-tap) updates from the limiter, or raise the budget. Other codeable backend options: English translation + i18n (KPI: growth); AI-assisted categorization (KPI: UX). All Sprint 1 + Month 1–2 backend features are DONE.
+- **Next action:** Rate-limit friction fixed (PR #54 — button-tap callbacks now exempt from the limiter; only messages/commands count). Next codeable backend options: English translation + i18n (KPI: growth); AI-assisted categorization (KPI: UX). All Sprint 1 + Month 1–2 backend features are DONE. Remaining growth work is manual (bot directories, landing page, launches).
 - **Open questions:** Bot directory submissions, landing page, Habr/Product Hunt launches need manual action by user.
 
 ---
@@ -136,10 +136,11 @@
       Actual impact: tests/test_rate_limiter.py (7 tests; limiter had zero coverage) + plan reconciliation. PR #52 merged & deployed 2026-05-28. NOTE: the 10→20 value was already on main via ab45d81 — this PR delivered test coverage, not the value bump.
       Notes: 20/60s confirmed INSUFFICIENT — user 425739206 tripped the limiter twice on 2026-05-28 (16:08 reset 41s, 16:18 reset 33s) at limit 20. See follow-up task below.
 
-- [ ] [HIGH] [Backend+Designer] [KPI: UX] Reduce rate-limit friction for active users (real user trips it at 20/60s)
-      Status: not started (deferred 2026-05-28 by user)
+- [x] [HIGH] [Backend+Designer] [KPI: UX] Reduce rate-limit friction for active users (real user trips it at 20/60s)
+      Status: done | Completed: 2026-05-28
       Target impact: Zero rate-limit dead-ends during normal navigation
-      Notes: Recommended fix — exempt callback-query (button-tap) updates from the limiter in bot/__init__.py `_rate_limit_check`; keep limiting text messages + commands (the real spam vector). Alternative: raise budget to ~30/60s (weaker). Evidence: user 425739206 tripped at 20 twice on 2026-05-28.
+      Actual impact: should_rate_limit(update) exempts callback-query (button-tap) updates from the limiter in bot/__init__.py `_rate_limit_check`; only messages + commands (the real spam vector) count. +2 tests. PR #54.
+      Notes: Evidence that drove the fix — user 425739206 tripped at 20 twice on 2026-05-28 (16:08, 16:18).
 
 ### Quarter
 
