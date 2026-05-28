@@ -147,7 +147,7 @@ async def _show_help_section(
 
     keyboard = get_back_button(back_pattern)
 
-    await update.callback_query.message.edit_text(
+    await update.callback_query.edit_message_text(
         text, parse_mode=HTML_PARSE_MODE, reply_markup=keyboard
     )
 

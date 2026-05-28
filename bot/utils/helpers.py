@@ -132,6 +132,8 @@ async def end_conversation_and_route(
 
     # Get callback data (which is the navigation state)
     callback_data = query.data
+    if callback_data is None:
+        return ConversationHandler.END
 
     # Map callback data to navigation state
     # The callback_data matches the state names in NAVIGATION_ROUTES
@@ -165,7 +167,7 @@ async def get_user_id(
         User ID if found or created, None otherwise
     """
     # Try to get user_id from context
-    user_id = context.user_data.get("user_id")
+    user_id = (context.user_data or {}).get("user_id")
     if user_id:
         return user_id
 
@@ -212,8 +214,9 @@ async def get_user_id(
 
         # Save user_id in context for future use
         user_id = user.id
-        context.user_data["user_id"] = user_id
-        context.user_data["telegram_id"] = telegram_id
+        if context.user_data is not None:
+            context.user_data["user_id"] = user_id
+            context.user_data["telegram_id"] = telegram_id
         logger.info(
             f"Retrieved user_id {user_id} from database for telegram_id {telegram_id}"
         )

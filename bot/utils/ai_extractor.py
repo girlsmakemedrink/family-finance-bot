@@ -189,9 +189,9 @@ def _extract_receipt_transactions(text: str) -> List[ExtractedTransaction]:
     if not results:
         merchant: Optional[str] = None
         for pattern in _MERCHANT_PATTERNS:
-            m = pattern.search(text)
-            if m:
-                merchant = m.group(1).strip()[:100]
+            merchant_match = pattern.search(text)
+            if merchant_match:
+                merchant = merchant_match.group(1).strip()[:100]
                 break
 
         all_prices: List[Decimal] = []

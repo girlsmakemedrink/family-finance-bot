@@ -74,7 +74,8 @@ def _store_request_start_time(context: ContextTypes.DEFAULT_TYPE) -> None:
     Args:
         context: Telegram context object
     """
-    context.user_data["_request_start_time"] = time.time()
+    if context.user_data is not None:
+        context.user_data["_request_start_time"] = time.time()
 
 
 def _log_request_duration(context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -83,6 +84,8 @@ def _log_request_duration(context: ContextTypes.DEFAULT_TYPE) -> None:
     Args:
         context: Telegram context object
     """
+    if context.user_data is None:
+        return
     start_time = context.user_data.get("_request_start_time")
     if start_time:
         duration = time.time() - start_time
@@ -130,9 +133,10 @@ async def user_context_middleware(
     user = update.effective_user
 
     # Store user info in context for easy access
-    context.user_data["effective_user_id"] = user.id
-    context.user_data["effective_username"] = user.username
-    context.user_data["effective_user_name"] = user.full_name
+    if context.user_data is not None:
+        context.user_data["effective_user_id"] = user.id
+        context.user_data["effective_username"] = user.username
+        context.user_data["effective_user_name"] = user.full_name
 
 
 # ============================================================================
@@ -221,7 +225,7 @@ async def enhanced_error_handler(
     import traceback
 
     tb_list = traceback.format_exception(
-        None, context.error, context.error.__traceback__
+        None, context.error, context.error.__traceback__ if context.error else None
     )
     tb_string = "".join(tb_list)
 

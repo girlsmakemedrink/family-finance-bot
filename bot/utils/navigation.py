@@ -85,7 +85,7 @@ class NavigationManager:
 
     @staticmethod
     def get_navigation_buttons(
-        context, current_state: str = None
+        context, current_state: Optional[str] = None
     ) -> List[List[InlineKeyboardButton]]:
         """Generate navigation buttons based on history.
 

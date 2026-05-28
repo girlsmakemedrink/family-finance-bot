@@ -429,6 +429,7 @@ class FamilyFinanceBot:
         """Start the bot."""
         if not self.application:
             await self.setup()
+        assert self.application is not None
 
         logger.info("Starting bot...")
 
@@ -480,6 +481,7 @@ class FamilyFinanceBot:
         await start_scheduler(self.application.bot)
 
         # Start polling for updates
+        assert self.application.updater is not None
         await self.application.updater.start_polling(
             allowed_updates=[
                 "message",

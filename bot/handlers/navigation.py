@@ -3,7 +3,7 @@
 import logging
 from typing import Dict
 
-from telegram import Update
+from telegram import Message, Update
 from telegram.ext import CallbackQueryHandler, ContextTypes
 
 from bot.utils.navigation import NavigationManager, STATE_START
@@ -164,11 +164,12 @@ async def cancel_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
     """Backward-compatible generic cancel handler for tests/legacy imports."""
     from telegram.ext import ConversationHandler
 
-    context.user_data.clear()
+    if context.user_data is not None:
+        context.user_data.clear()
 
     if update.message:
         await update.message.reply_text("Операция отменена.")
-    elif update.callback_query and update.callback_query.message:
+    elif update.callback_query and isinstance(update.callback_query.message, Message):
         await update.callback_query.answer()
         await update.callback_query.message.reply_text("Операция отменена.")
 

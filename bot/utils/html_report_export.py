@@ -877,17 +877,17 @@ def _hsl_to_hex(h: float, s: float, lightness: float) -> str:
     m = lightness - c / 2
 
     if 0 <= h < 60:
-        r, g, b = c, x, 0
+        r, g, b = c, x, 0.0
     elif 60 <= h < 120:
-        r, g, b = x, c, 0
+        r, g, b = x, c, 0.0
     elif 120 <= h < 180:
-        r, g, b = 0, c, x
+        r, g, b = 0.0, c, x
     elif 180 <= h < 240:
-        r, g, b = 0, x, c
+        r, g, b = 0.0, x, c
     elif 240 <= h < 300:
-        r, g, b = x, 0, c
+        r, g, b = x, 0.0, c
     else:
-        r, g, b = c, 0, x
+        r, g, b = c, 0.0, x
 
     R = round((r + m) * 255)
     G = round((g + m) * 255)
