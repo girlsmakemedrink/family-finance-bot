@@ -5,7 +5,7 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Optional
 
-from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
+from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, Message
 from telegram.ext import ContextTypes
 
 from bot.database import crud, get_db
@@ -45,7 +45,7 @@ async def send_long_message(
     update: Update,
     text: str,
     parse_mode: str = HTML_PARSE_MODE,
-    reply_markup: InlineKeyboardMarkup = None,
+    reply_markup: Optional[InlineKeyboardMarkup] = None,
 ) -> None:
     """Send a message, splitting it into multiple messages if it exceeds Telegram's limit.
 
@@ -57,9 +57,14 @@ async def send_long_message(
     """
     # Get the chat
     if update.callback_query:
-        chat_id = update.callback_query.message.chat_id
-        bot = update.callback_query.message.get_bot()
+        cb_message = update.callback_query.message
+        if not isinstance(cb_message, Message):
+            return
+        chat_id = cb_message.chat_id
+        bot = cb_message.get_bot()
     else:
+        if not update.effective_chat:
+            return
         chat_id = update.effective_chat.id
         bot = update.get_bot()
 
@@ -122,6 +127,8 @@ def _save_periods_to_context(
     context: ContextTypes.DEFAULT_TYPE, months: list, years: list
 ) -> None:
     """Save available report periods for follow-up handlers."""
+    if context.user_data is None:
+        return
     context.user_data["dr_months"] = [
         (int(month.year), int(month.month)) for month in months
     ]
@@ -130,7 +137,7 @@ def _save_periods_to_context(
 
 def _get_back_button_pattern(context: ContextTypes.DEFAULT_TYPE) -> str:
     """Return callback pattern for 'Back' button based on report scope."""
-    is_family = context.user_data.get("dr_is_family", False)
+    is_family = (context.user_data or {}).get("dr_is_family", False)
     return (
         CallbackPattern.FAMILY_DETAILED_REPORT
         if is_family
@@ -184,7 +191,7 @@ async def _get_available_expense_periods(
 
 async def _resolve_report_scope(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Resolve current report scope (family/personal) and context payload."""
-    is_family = context.user_data.get("dr_is_family", False)
+    is_family = (context.user_data or {}).get("dr_is_family", False)
     if is_family:
         return is_family, None, ViewData.from_context(context, prefix="family_view")
     return is_family, await get_user_id(update, context), ViewData.from_context(context)
@@ -206,6 +213,8 @@ async def _fetch_report_summary(
                 start_date=start_date,
                 end_date=end_date,
             )
+        if user_id is None:
+            return {}
         return await crud.get_user_expenses_detailed_monthly_report(
             session,
             user_id,
@@ -241,6 +250,8 @@ async def _generate_and_send_report(
     period_name: str,
 ) -> None:
     """Fetch report summary, render and send result."""
+    if view_data.family_id is None:
+        return
     summary = await _fetch_report_summary(
         is_family,
         user_id,
@@ -360,12 +371,14 @@ async def detailed_report_select_type(
 ) -> None:
     """Handle detailed report button - show type selection (month/year)."""
     query = update.callback_query
+    if query is None:
+        return
     await query.answer()
 
     user_id = await get_user_id(update, context)
     view_data = ViewData.from_context(context)
 
-    if not all([user_id, view_data.family_id]):
+    if not all([user_id, view_data.family_id]) or view_data.family_id is None:
         await query.answer(ERROR_DATA_NOT_FOUND, show_alert=True)
         return
 
@@ -393,9 +406,11 @@ async def detailed_report_select_month(
 ) -> None:
     """Show month selection for detailed report."""
     query = update.callback_query
+    if query is None:
+        return
     await query.answer()
 
-    months_data = context.user_data.get("dr_months", [])
+    months_data = (context.user_data or {}).get("dr_months", [])
 
     if not months_data:
         await query.answer(ERROR_PERIODS_NOT_FOUND, show_alert=True)
@@ -424,9 +439,11 @@ async def detailed_report_select_year(
 ) -> None:
     """Show year selection for detailed report."""
     query = update.callback_query
+    if query is None:
+        return
     await query.answer()
 
-    years_data = context.user_data.get("dr_years", [])
+    years_data = (context.user_data or {}).get("dr_years", [])
 
     if not years_data:
         await query.answer(ERROR_YEARS_NOT_FOUND, show_alert=True)
@@ -453,10 +470,14 @@ async def generate_monthly_report(
 ) -> None:
     """Generate and send detailed monthly report."""
     query = update.callback_query
+    if query is None:
+        return
     await query.answer(MONTHLY_GENERATION_MESSAGE)
 
     # Parse year and month from callback data
     callback_data = query.data
+    if callback_data is None:
+        return
     year_month = callback_data.replace(CallbackPattern.DETAILED_REPORT_MONTH_PREFIX, "")
     year, month = map(int, year_month.split("_"))
 
@@ -502,10 +523,14 @@ async def generate_yearly_report(
 ) -> None:
     """Generate and send detailed yearly report."""
     query = update.callback_query
+    if query is None:
+        return
     await query.answer(YEARLY_GENERATION_MESSAGE)
 
     # Parse year from callback data
     callback_data = query.data
+    if callback_data is None:
+        return
     year = int(callback_data.replace(CallbackPattern.DETAILED_REPORT_YEAR_PREFIX, ""))
 
     is_family, user_id, view_data = await _resolve_report_scope(update, context)
@@ -551,6 +576,8 @@ async def family_detailed_report_select_type(
 ) -> None:
     """Handle family detailed report button - show type selection (month/year)."""
     query = update.callback_query
+    if query is None:
+        return
     await query.answer()
 
     view_data = ViewData.from_context(context, prefix="family_view")
@@ -569,7 +596,8 @@ async def family_detailed_report_select_type(
         return
 
     _save_periods_to_context(context, months, years)
-    context.user_data["dr_is_family"] = True
+    if context.user_data is not None:
+        context.user_data["dr_is_family"] = True
 
     await query.edit_message_text(
         _build_report_type_message(len(months), len(years)),

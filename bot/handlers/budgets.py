@@ -133,7 +133,8 @@ async def budgets_command(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
             return
 
         if len(families) == 1:
-            context.user_data["budgets_family_id"] = families[0].id
+            if context.user_data is not None:
+                context.user_data["budgets_family_id"] = families[0].id
             await _show_budgets(update, context, families[0].id)
         else:
             buttons = [
@@ -152,7 +153,7 @@ async def budgets_list_callback(
     query = update.callback_query
     if query:
         await query.answer()
-    family_id = context.user_data.get("budgets_family_id")
+    family_id = (context.user_data or {}).get("budgets_family_id")
     if not family_id:
         await budgets_command(update, context)
         return
@@ -163,7 +164,8 @@ async def _show_budgets(
     update: Update, context: ContextTypes.DEFAULT_TYPE, family_id: int
 ) -> None:
     NavigationManager.push_state(context, STATE_BUDGETS)
-    context.user_data["budgets_family_id"] = family_id
+    if context.user_data is not None:
+        context.user_data["budgets_family_id"] = family_id
 
     async for session in get_db():
         family = await crud.get_family_by_id(session, family_id)
@@ -201,16 +203,17 @@ async def budgets_family_select(
     update: Update, context: ContextTypes.DEFAULT_TYPE
 ) -> None:
     query = update.callback_query
-    if query:
+    if query and query.data:
         await query.answer()
         family_id = int(query.data.replace("budgets_fam_", ""))
-        context.user_data["budgets_family_id"] = family_id
+        if context.user_data is not None:
+            context.user_data["budgets_family_id"] = family_id
         await _show_budgets(update, context, family_id)
 
 
 async def budget_detail(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     query = update.callback_query
-    if query:
+    if query and query.data:
         await query.answer()
         limit_id = int(query.data.replace("budget_", ""))
         async for session in get_db():
@@ -228,7 +231,7 @@ async def budget_detail(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
 
 async def budget_delete(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     query = update.callback_query
-    if query:
+    if query and query.data:
         await query.answer()
         limit_id = int(query.data.replace("budget_delete_", ""))
         async for session in get_db():
@@ -252,7 +255,7 @@ async def budget_confirm_delete(
     update: Update, context: ContextTypes.DEFAULT_TYPE
 ) -> None:
     query = update.callback_query
-    if query:
+    if query and query.data:
         await query.answer()
         limit_id = int(query.data.replace("budget_confirm_delete_", ""))
         async for session in get_db():
@@ -261,7 +264,7 @@ async def budget_confirm_delete(
             deleted = await crud.delete_budget_limit(session, limit_id)
             await session.commit()
             if deleted:
-                family_id = context.user_data.get("budgets_family_id")
+                family_id = (context.user_data or {}).get("budgets_family_id")
                 notice = MSG_BUDGET_DELETED.format(category=cat_name)
                 if query:
                     try:
@@ -280,13 +283,14 @@ async def create_budget_start(
     update: Update, context: ContextTypes.DEFAULT_TYPE
 ) -> int:
     query = update.callback_query
-    if query:
+    if query and query.data:
         await query.answer()
         match = re.search(r"create_budget_(\d+)", query.data)
         if match:
             family_id = int(match.group(1))
-            context.user_data["new_budget_family_id"] = family_id
-            context.user_data["budgets_family_id"] = family_id
+            if context.user_data is not None:
+                context.user_data["new_budget_family_id"] = family_id
+                context.user_data["budgets_family_id"] = family_id
             return await _show_category_picker(update, context, family_id)
 
     user_id = await get_user_id(update, context)
@@ -302,8 +306,9 @@ async def create_budget_start(
         return ConversationHandler.END
 
     if len(families) == 1:
-        context.user_data["new_budget_family_id"] = families[0].id
-        context.user_data["budgets_family_id"] = families[0].id
+        if context.user_data is not None:
+            context.user_data["new_budget_family_id"] = families[0].id
+            context.user_data["budgets_family_id"] = families[0].id
         return await _show_category_picker(update, context, families[0].id)
 
     buttons = [[(safe_html(fam.name), f"new_budget_fam_{fam.id}")] for fam in families]
@@ -345,17 +350,19 @@ async def _show_category_picker(update, context, family_id: int) -> int:
             update, MSG_BUDGET_SELECT_CATEGORY, reply_markup=keyboard
         )
         return BUDGET_SELECT_CATEGORY
+    return ConversationHandler.END
 
 
 async def create_budget_family_selected(
     update: Update, context: ContextTypes.DEFAULT_TYPE
 ) -> int:
     query = update.callback_query
-    if query:
+    if query and query.data:
         await query.answer()
         family_id = int(query.data.replace("new_budget_fam_", ""))
-        context.user_data["new_budget_family_id"] = family_id
-        context.user_data["budgets_family_id"] = family_id
+        if context.user_data is not None:
+            context.user_data["new_budget_family_id"] = family_id
+            context.user_data["budgets_family_id"] = family_id
         return await _show_category_picker(update, context, family_id)
     return ConversationHandler.END
 
@@ -364,10 +371,11 @@ async def create_budget_category_selected(
     update: Update, context: ContextTypes.DEFAULT_TYPE
 ) -> int:
     query = update.callback_query
-    if query:
+    if query and query.data:
         await query.answer()
         category_id = int(query.data.replace("budget_cat_", ""))
-        context.user_data["new_budget_category_id"] = category_id
+        if context.user_data is not None:
+            context.user_data["new_budget_category_id"] = category_id
 
         async for session in get_db():
             category = await crud.get_category_by_id(session, category_id)
@@ -383,15 +391,17 @@ async def create_budget_category_selected(
 async def create_budget_amount_received(
     update: Update, context: ContextTypes.DEFAULT_TYPE
 ) -> int:
-    text = update.message.text.strip() if update.message else ""
+    if not update.message:
+        return ConversationHandler.END
+    text = (update.message.text or "").strip()
     is_valid, error_msg, amount = ValidationHelper.validate_amount(text)
-    if not is_valid:
-        await update.message.reply_text(error_msg, parse_mode=HTML_PARSE_MODE)
+    if not is_valid or amount is None:
+        await update.message.reply_text(error_msg or "", parse_mode=HTML_PARSE_MODE)
         return BUDGET_ENTER_AMOUNT
 
     user_id = await get_user_id(update, context)
-    family_id = context.user_data.get("new_budget_family_id")
-    category_id = context.user_data.get("new_budget_category_id")
+    family_id = (context.user_data or {}).get("new_budget_family_id")
+    category_id = (context.user_data or {}).get("new_budget_category_id")
 
     if not user_id or not family_id or not category_id:
         await MsgHandler.send_or_edit(update, "❌ Произошла ошибка. Попробуй снова.")
@@ -419,16 +429,18 @@ async def create_budget_amount_received(
             text, parse_mode=HTML_PARSE_MODE, reply_markup=keyboard
         )
 
-    for key in ("new_budget_family_id", "new_budget_category_id"):
-        context.user_data.pop(key, None)
+    if context.user_data is not None:
+        for key in ("new_budget_family_id", "new_budget_category_id"):
+            context.user_data.pop(key, None)
     return ConversationHandler.END
 
 
 async def cancel_create_budget(
     update: Update, context: ContextTypes.DEFAULT_TYPE
 ) -> int:
-    for key in ("new_budget_family_id", "new_budget_category_id"):
-        context.user_data.pop(key, None)
+    if context.user_data is not None:
+        for key in ("new_budget_family_id", "new_budget_category_id"):
+            context.user_data.pop(key, None)
     if update.message:
         keyboard = build_inline_keyboard(
             [[("◀️ К лимитам", "budgets_list"), HOME_BUTTON]]
@@ -446,10 +458,11 @@ EDIT_BUDGET_AMOUNT = 0
 
 async def edit_budget_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     query = update.callback_query
-    if query:
+    if query and query.data:
         await query.answer()
         limit_id = int(query.data.replace("edit_budget_", ""))
-        context.user_data["edit_budget_id"] = limit_id
+        if context.user_data is not None:
+            context.user_data["edit_budget_id"] = limit_id
 
         async for session in get_db():
             limit = await crud.get_budget_limit_by_id(session, limit_id)
@@ -468,13 +481,15 @@ async def edit_budget_start(update: Update, context: ContextTypes.DEFAULT_TYPE) 
 async def edit_budget_amount_received(
     update: Update, context: ContextTypes.DEFAULT_TYPE
 ) -> int:
-    text = update.message.text.strip() if update.message else ""
+    if not update.message:
+        return ConversationHandler.END
+    text = (update.message.text or "").strip()
     is_valid, error_msg, amount = ValidationHelper.validate_amount(text)
-    if not is_valid:
-        await update.message.reply_text(error_msg, parse_mode=HTML_PARSE_MODE)
+    if not is_valid or amount is None:
+        await update.message.reply_text(error_msg or "", parse_mode=HTML_PARSE_MODE)
         return EDIT_BUDGET_AMOUNT
 
-    limit_id = context.user_data.get("edit_budget_id")
+    limit_id = (context.user_data or {}).get("edit_budget_id")
     if not limit_id:
         await update.message.reply_text(
             "❌ Произошла ошибка. Начни заново.", parse_mode=HTML_PARSE_MODE
@@ -499,7 +514,8 @@ async def edit_budget_amount_received(
                 "❌ Не удалось обновить лимит.", parse_mode=HTML_PARSE_MODE
             )
 
-    context.user_data.pop("edit_budget_id", None)
+    if context.user_data is not None:
+        context.user_data.pop("edit_budget_id", None)
     return ConversationHandler.END
 
 

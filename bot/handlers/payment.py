@@ -26,6 +26,8 @@ async def premium_buy_callback(
 ) -> None:
     """Handle the 'Buy Premium' button press — send Telegram Stars invoice."""
     query = update.callback_query
+    if not query:
+        return
     await query.answer()
 
     user_id = await get_user_id(update, context)
@@ -37,6 +39,9 @@ async def premium_buy_callback(
         if user and user.is_premium:
             await query.edit_message_text(MSG_PREMIUM_ALREADY_ACTIVE)
             return
+
+    if not update.effective_chat:
+        return
 
     await context.bot.send_invoice(
         chat_id=update.effective_chat.id,
@@ -53,6 +58,8 @@ async def handle_pre_checkout(
 ) -> None:
     """Approve the pre-checkout query."""
     query = update.pre_checkout_query
+    if not query:
+        return
     if query.invoice_payload == PREMIUM_PAYLOAD:
         await query.answer(ok=True)
     else:
@@ -74,6 +81,9 @@ async def handle_successful_payment(
         await crud.set_user_premium(session, user.id)
 
     logger.info(f"Premium activated for user {user_id}")
+
+    if not update.message:
+        return
 
     await update.message.reply_text(
         MSG_PREMIUM_ACTIVATED,

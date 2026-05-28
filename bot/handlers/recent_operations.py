@@ -2,7 +2,7 @@
 
 import html
 import logging
-from typing import Optional
+from typing import Any, Optional
 
 from telegram import InlineKeyboardMarkup, Update
 from telegram.ext import CallbackQueryHandler, CommandHandler, ContextTypes
@@ -35,7 +35,7 @@ async def _reply_or_edit(
     parse_mode: Optional[str] = None,
 ) -> None:
     """Reply to message or edit callback message with preserved branch order."""
-    message_kwargs = {"reply_markup": reply_markup}
+    message_kwargs: dict[str, Any] = {"reply_markup": reply_markup}
     if parse_mode is not None:
         message_kwargs["parse_mode"] = parse_mode
 
@@ -57,9 +57,9 @@ def _pick_family_scope(
         (family_ids, label, single_family_id)
     """
     family_ids = [f.id for f in families] if families else []
-    selected_id = context.user_data.get("selected_family_id")
+    selected_id = (context.user_data or {}).get("selected_family_id")
 
-    if selected_id in family_ids:
+    if selected_id is not None and selected_id in family_ids:
         selected_family = next((f for f in families if f.id == selected_id), None)
         label = selected_family.name if selected_family else "Семья"
         return ([int(selected_id)], label, int(selected_id))
@@ -138,7 +138,7 @@ async def recent_operations_show(
                 show_family_name = single_family_id is None and len(family_ids) > 1
                 for i, op in enumerate(operations, start=1):
                     kind_emoji, kind_text = _get_operation_presentation(
-                        op.get("op_type")
+                        str(op.get("op_type", ""))
                     )
 
                     amount_str = format_amount(op["amount"])

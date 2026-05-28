@@ -137,19 +137,22 @@ class IncomeData:
         cls, context: ContextTypes.DEFAULT_TYPE, prefix: str = "income"
     ) -> "IncomeData":
         """Create IncomeData from context user_data."""
+        user_data = context.user_data or {}
         return cls(
-            family_id=context.user_data.get(f"{prefix}_family_id"),
-            family_name=context.user_data.get(f"{prefix}_family_name"),
-            category_id=context.user_data.get(f"{prefix}_category_id"),
-            category_name=context.user_data.get(f"{prefix}_category_name"),
-            amount=context.user_data.get(f"{prefix}_amount"),
-            description=context.user_data.get(f"{prefix}_description"),
+            family_id=user_data.get(f"{prefix}_family_id"),
+            family_name=user_data.get(f"{prefix}_family_name"),
+            category_id=user_data.get(f"{prefix}_category_id"),
+            category_name=user_data.get(f"{prefix}_category_name"),
+            amount=user_data.get(f"{prefix}_amount"),
+            description=user_data.get(f"{prefix}_description"),
         )
 
     def save_to_context(
         self, context: ContextTypes.DEFAULT_TYPE, prefix: str = "income"
     ) -> None:
         """Save income data to context."""
+        if context.user_data is None:
+            return
         if self.family_id is not None:
             context.user_data[f"{prefix}_family_id"] = self.family_id
         if self.family_name is not None:
@@ -167,6 +170,8 @@ class IncomeData:
         self, context: ContextTypes.DEFAULT_TYPE, prefix: str = "income"
     ) -> None:
         """Clear income data from context."""
+        if context.user_data is None:
+            return
         context.user_data.pop(f"{prefix}_family_id", None)
         context.user_data.pop(f"{prefix}_family_name", None)
         context.user_data.pop(f"{prefix}_category_id", None)
@@ -284,9 +289,9 @@ class MessageBuilder:
         """Build message for description input."""
         return (
             f"{Emoji.MONEY} <b>Добавление дохода</b>\n"
-            f"{Emoji.FAMILY} Семья: <b>{safe_html(income_data.family_name)}</b>\n"
-            f"{Emoji.CATEGORY} Категория: <b>{safe_html(income_data.category_name)}</b>\n"
-            f"{Emoji.MONEY} Сумма: <b>{format_amount(income_data.amount)}</b>\n\n"
+            f"{Emoji.FAMILY} Семья: <b>{safe_html(income_data.family_name or '')}</b>\n"
+            f"{Emoji.CATEGORY} Категория: <b>{safe_html(income_data.category_name or '')}</b>\n"
+            f"{Emoji.MONEY} Сумма: <b>{format_amount(income_data.amount or Decimal('0'))}</b>\n\n"
             f"{Emoji.DESCRIPTION} Введи описание дохода (опционально):\n\n"
             "💡 <b>Примеры:</b>\n"
             "• Зарплата за месяц\n"
@@ -301,8 +306,8 @@ class MessageBuilder:
         date_str = income.date.strftime("%d.%m.%Y %H:%M")
         message = (
             f"{Emoji.SUCCESS} <b>Доход успешно добавлен!</b>\n\n"
-            f"{Emoji.FAMILY} <b>Семья:</b> {safe_html(income_data.family_name)}\n"
-            f"{Emoji.CATEGORY} <b>Категория:</b> {safe_html(income_data.category_name)}\n"
+            f"{Emoji.FAMILY} <b>Семья:</b> {safe_html(income_data.family_name or '')}\n"
+            f"{Emoji.CATEGORY} <b>Категория:</b> {safe_html(income_data.category_name or '')}\n"
             f"{Emoji.MONEY} <b>Сумма:</b> {format_amount(income.amount)}\n"
         )
         if income_data.description:
@@ -415,7 +420,7 @@ class KeyboardBuilder:
     def build_amount_input_keyboard(
         context: ContextTypes.DEFAULT_TYPE,
     ) -> InlineKeyboardMarkup:
-        keyboard = []
+        keyboard: List[List[InlineKeyboardButton]] = []
         return KeyboardBuilder._wrap_with_navigation(
             keyboard, context, current_state="enter_income_amount"
         )
@@ -508,8 +513,12 @@ async def add_income_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -
 async def family_selected(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     """Handle family selection."""
     query = update.callback_query
+    if not query:
+        return ConversationHandler.END
     await query.answer()
 
+    if query.data is None:
+        return ConversationHandler.END
     family_id = extract_id_from_callback(query.data)
 
     async def get_family(session):
@@ -551,7 +560,9 @@ async def show_category_selection(
         )
         return ConversationHandler.END
 
-    message = MessageBuilder.build_category_selection_message(income_data.family_name)
+    message = MessageBuilder.build_category_selection_message(
+        income_data.family_name or ""
+    )
     keyboard = KeyboardBuilder.build_category_selection_keyboard(categories, context)
     await send_or_edit_message(update, message, reply_markup=keyboard)
 
@@ -561,8 +572,12 @@ async def show_category_selection(
 async def category_selected(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     """Handle category selection."""
     query = update.callback_query
+    if not query:
+        return ConversationHandler.END
     await query.answer()
 
+    if query.data is None:
+        return ConversationHandler.END
     category_id = extract_id_from_callback(query.data)
 
     async def get_category(session):
@@ -585,7 +600,7 @@ async def category_selected(update: Update, context: ContextTypes.DEFAULT_TYPE) 
     income_data.save_to_context(context)
 
     message = MessageBuilder.build_amount_input_message(
-        income_data.family_name, income_data.category_name
+        income_data.family_name or "", income_data.category_name or ""
     )
     keyboard = KeyboardBuilder.build_amount_input_keyboard(context)
     await query.edit_message_text(
@@ -597,7 +612,9 @@ async def category_selected(update: Update, context: ContextTypes.DEFAULT_TYPE) 
 
 async def amount_received(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     """Handle amount input, optionally with description in the same line."""
-    if not update.message or not update.message.text:
+    if not update.message:
+        return ConversationState.ENTER_AMOUNT
+    if not update.message.text:
         keyboard = get_home_button()
         await update.message.reply_text(
             ErrorMessage.INVALID_NUMBER, reply_markup=keyboard
@@ -687,7 +704,10 @@ async def _save_income(
             session,
             user_id=user_id,
             event_type=EVENT_INCOME_ADDED,
-            metadata={"amount": str(income_data.amount), "family_id": income_data.family_id},
+            metadata={
+                "amount": str(income_data.amount),
+                "family_id": income_data.family_id,
+            },
         )
 
         return income, user, category, family_members
@@ -723,13 +743,15 @@ async def create_category_during_income_start(
 ) -> int:
     """Start creating a new income category."""
     query = update.callback_query
+    if not query:
+        return ConversationHandler.END
     await query.answer()
 
     income_data = IncomeData.from_context(context)
 
     message = (
         f"{Emoji.MONEY} <b>Создание новой категории дохода</b>\n"
-        f"{Emoji.FAMILY} Семья: <b>{safe_html(income_data.family_name)}</b>\n\n"
+        f"{Emoji.FAMILY} Семья: <b>{safe_html(income_data.family_name or '')}</b>\n\n"
         "Введи название новой категории (например: 'Фриланс', 'Аренда', 'Дивиденды'):"
     )
     keyboard = KeyboardBuilder._wrap_with_navigation(
@@ -826,7 +848,7 @@ async def cancel_add_income(update: Update, context: ContextTypes.DEFAULT_TYPE) 
     if update.callback_query:
         await update.callback_query.answer()
         await update.callback_query.edit_message_text(message)
-    else:
+    elif update.message:
         await update.message.reply_text(message)
     IncomeData().clear_from_context(context)
     return ConversationHandler.END

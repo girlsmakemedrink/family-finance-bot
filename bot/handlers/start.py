@@ -3,13 +3,14 @@
 import logging
 from datetime import datetime, timedelta
 from decimal import Decimal
-from typing import Optional, Tuple
+from typing import Any, Optional, Tuple
 
-from telegram import Update
+from telegram import Message, Update
 from telegram.error import BadRequest
 from telegram.ext import CallbackQueryHandler, CommandHandler, ContextTypes
 
 from bot.database import crud, get_db
+from bot.database.models import Family, User
 from bot.utils.analytics import (
     track_event,
     EVENT_START,
@@ -47,7 +48,7 @@ get_session = get_db
 
 async def _get_or_create_user(
     session, telegram_id: int, full_name: str, username: Optional[str]
-) -> Tuple[object, bool]:
+) -> Tuple[User, bool]:
     """Get existing user or create new one.
 
     Args:
@@ -75,7 +76,7 @@ async def _get_or_create_user(
 
 async def _get_or_create_user_with_family(
     session, telegram_id: int, full_name: str, username: Optional[str]
-) -> Tuple[object, bool, Optional[object]]:
+) -> Tuple[User, bool, Optional[Family]]:
     """Get existing user or create new one with an auto-created personal family.
 
     Args:
@@ -91,7 +92,9 @@ async def _get_or_create_user_with_family(
     if not is_new:
         return user, False, None
     family = await crud.create_family(session, name=AUTO_FAMILY_NAME)
-    await crud.add_family_member(session, user_id=user.id, family_id=family.id, role="admin")
+    await crud.add_family_member(
+        session, user_id=user.id, family_id=family.id, role="admin"
+    )
     await session.commit()
     logger.info(f"Auto-created family '{AUTO_FAMILY_NAME}' for new user {user.id}")
     return user, True, family
@@ -107,7 +110,9 @@ async def _handle_deep_link_join(session, user, invite_code: str):
     is_member = await crud.is_user_in_family(session, user.id, family.id)
     if is_member:
         return family, True
-    await crud.add_family_member(session, user_id=user.id, family_id=family.id, role="member")
+    await crud.add_family_member(
+        session, user_id=user.id, family_id=family.id, role="member"
+    )
     await session.commit()
     return family, False
 
@@ -181,8 +186,9 @@ def _save_user_to_context(
         user_id: Database user ID
         telegram_id: Telegram user ID
     """
-    context.user_data["user_id"] = user_id
-    context.user_data["telegram_id"] = telegram_id
+    if context.user_data is not None:
+        context.user_data["user_id"] = user_id
+        context.user_data["telegram_id"] = telegram_id
 
 
 async def _should_show_balance_block(session, user_id: int) -> bool:
@@ -204,9 +210,9 @@ def _pick_family_scope_for_main_menu(
         (scope_kind, family_id, label, family_ids)
     """
     family_ids = [f.id for f in families] if families else []
-    selected_id = context.user_data.get("selected_family_id")
+    selected_id = (context.user_data or {}).get("selected_family_id")
 
-    if selected_id in family_ids:
+    if selected_id is not None and selected_id in family_ids:
         selected_family = next((f for f in families if f.id == selected_id), None)
         label = selected_family.name if selected_family else "Семья"
         return ("single", int(selected_id), label, family_ids)
@@ -290,7 +296,7 @@ async def _process_start_command(
 
     # Extract user information
     telegram_id, full_name, username = UserDataExtractor.get_user_info(update)
-    if not telegram_id:
+    if not telegram_id or full_name is None:
         logger.warning("Could not extract user info from update")
         return
 
@@ -316,7 +322,10 @@ async def _process_start_command(
             session,
             user_id=user.id,
             event_type=EVENT_START,
-            metadata={"is_new": is_new_user, "source": "callback" if is_callback else "command"},
+            metadata={
+                "is_new": is_new_user,
+                "source": "callback" if is_callback else "command",
+            },
         )
 
         # Handle deep link join
@@ -335,9 +344,13 @@ async def _process_start_command(
             else:
                 family, already_member = result
                 if already_member:
-                    deep_link_message = MSG_DEEP_LINK_ALREADY_MEMBER.format(family_name=family.name)
+                    deep_link_message = MSG_DEEP_LINK_ALREADY_MEMBER.format(
+                        family_name=family.name
+                    )
                 else:
-                    deep_link_message = MSG_DEEP_LINK_JOINED.format(family_name=family.name)
+                    deep_link_message = MSG_DEEP_LINK_JOINED.format(
+                        family_name=family.name
+                    )
                     await track_event(
                         session,
                         user_id=user.id,
@@ -359,7 +372,9 @@ async def _process_start_command(
             and is_new_user
         ):
             referrer_id_str = context.args[0][4:]
-            referral_message = await _handle_referral_link(session, user, referrer_id_str)
+            referral_message = await _handle_referral_link(
+                session, user, referrer_id_str
+            )
             if referral_message:
                 await track_event(
                     session,
@@ -385,7 +400,9 @@ async def _process_start_command(
 
         # Add family balance block only if user has expenses
         if show_balance:
-            welcome_message += await _build_family_balance_block(session, context, families)
+            welcome_message += await _build_family_balance_block(
+                session, context, families
+            )
 
         # Move "quick actions" hint to the very end (right above the buttons)
         if families and show_balance:
@@ -412,11 +429,13 @@ async def _process_start_command(
             except BadRequest as e:
                 # Handle case when message has no text (e.g., document with caption)
                 if "no text in the message" in str(e).lower():
-                    await update.callback_query.message.reply_text(
-                        welcome_message,
-                        parse_mode=HTML_PARSE_MODE,
-                        reply_markup=reply_markup,
-                    )
+                    cb_message = update.callback_query.message
+                    if isinstance(cb_message, Message):
+                        await cb_message.reply_text(
+                            welcome_message,
+                            parse_mode=HTML_PARSE_MODE,
+                            reply_markup=reply_markup,
+                        )
                 else:
                     raise
             logger.info(f"Edited message to show start menu for user {user.id}")
@@ -431,7 +450,7 @@ async def _process_start_command(
 
     # Work with database.
     # Supports both async-generator provider (runtime) and async-context provider (legacy tests).
-    session_provider = get_session()
+    session_provider: Any = get_session()
     if hasattr(session_provider, "__aenter__"):
         async with session_provider as session:
             await process_with_session(session)

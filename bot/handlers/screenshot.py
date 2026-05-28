@@ -115,7 +115,7 @@ class ScanData:
 
     @classmethod
     def from_context(cls, context: ContextTypes.DEFAULT_TYPE) -> "ScanData":
-        ud = context.user_data
+        ud = context.user_data or {}
         return cls(
             family_id=ud.get("scan_family_id"),
             family_name=ud.get("scan_family_name"),
@@ -130,12 +130,16 @@ class ScanData:
 
     def save_to_context(self, context: ContextTypes.DEFAULT_TYPE) -> None:
         ud = context.user_data
+        if ud is None:
+            return
         for f in self._FIELDS:
             val = getattr(self, f)
             if val is not None:
                 ud[f"scan_{f}"] = val
 
     def clear_from_context(self, context: ContextTypes.DEFAULT_TYPE) -> None:
+        if context.user_data is None:
+            return
         for f in self._FIELDS:
             context.user_data.pop(f"scan_{f}", None)
 
@@ -151,13 +155,14 @@ def _get_scan_count_key() -> str:
 
 def _increment_scan_count(context: ContextTypes.DEFAULT_TYPE) -> int:
     key = _get_scan_count_key()
-    count = context.user_data.get(key, 0) + 1
-    context.user_data[key] = count
+    count = (context.user_data or {}).get(key, 0) + 1
+    if context.user_data is not None:
+        context.user_data[key] = count
     return count
 
 
 def _get_scan_count(context: ContextTypes.DEFAULT_TYPE) -> int:
-    return context.user_data.get(_get_scan_count_key(), 0)
+    return (context.user_data or {}).get(_get_scan_count_key(), 0)
 
 
 async def _edit_safely(
@@ -254,7 +259,9 @@ async def scan_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
 
 
 async def scan_receive_photo(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
-    if not update.message or not update.message.photo:
+    if not update.message:
+        return ConversationState.WAITING_PHOTO
+    if not update.message.photo:
         await update.message.reply_text(
             "📸 Пожалуйста, отправьте фото чека или скриншот."
         )
@@ -289,7 +296,9 @@ async def scan_receive_photo(update: Update, context: ContextTypes.DEFAULT_TYPE)
 
     _increment_scan_count(context)
 
-    transactions = [{"amount": r.amount, "description": r.description} for r in results]
+    transactions: List[dict] = [
+        {"amount": r.amount, "description": r.description} for r in results
+    ]
 
     scan_data = ScanData(
         photo_file_id=photo_file_id,
@@ -364,6 +373,8 @@ async def scan_receive_photo(update: Update, context: ContextTypes.DEFAULT_TYPE)
 
 async def scan_select_family(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     query = update.callback_query
+    if not query or query.data is None:
+        return ConversationHandler.END
     await answer_query_safely(query)
 
     family_id = extract_id_from_callback(query.data)
@@ -530,6 +541,8 @@ async def scan_select_category(
     update: Update, context: ContextTypes.DEFAULT_TYPE
 ) -> int:
     query = update.callback_query
+    if not query or query.data is None:
+        return ConversationHandler.END
     await answer_query_safely(query)
 
     category_id = extract_id_from_callback(query.data)
@@ -598,6 +611,8 @@ async def scan_skip_desc(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
 async def scan_enter_description_text(
     update: Update, context: ContextTypes.DEFAULT_TYPE
 ) -> int:
+    if not update.message:
+        return ConversationState.ENTER_DESCRIPTION
     text = update.message.text
     description = text.strip()[:200] if text else None
 
@@ -613,7 +628,7 @@ async def _save_and_next(
     scan_data = ScanData.from_context(context)
     tx = _current_tx(scan_data)
 
-    user_id = context.user_data.get("user_id")
+    user_id = (context.user_data or {}).get("user_id")
     if not user_id or not tx:
         err = "❌ Ошибка: отсутствуют данные."
         if is_callback:
@@ -663,10 +678,14 @@ async def _save_and_next(
     from bot.utils.budget_checker import check_budget_after_expense
     from bot.database import get_db
 
-    async for _budget_session in get_db():
-        await check_budget_after_expense(
-            context.bot, _budget_session, scan_data.family_id, scan_data.category_id
-        )
+    if scan_data.family_id is not None and scan_data.category_id is not None:
+        async for _budget_session in get_db():
+            await check_budget_after_expense(
+                context.bot,
+                _budget_session,
+                scan_data.family_id,
+                scan_data.category_id,
+            )
 
     saved_text = MSG_SCAN_SAVED.format(
         amount=format_amount(expense.amount),
@@ -728,7 +747,7 @@ async def _show_summary_msg(message, context: ContextTypes.DEFAULT_TYPE) -> int:
     scan_data = ScanData.from_context(context)
     text, keyboard = _build_summary(scan_data)
 
-    user_id = context.user_data.get("user_id")
+    user_id = (context.user_data or {}).get("user_id")
     if user_id and scan_data.saved_count > 0:
         from bot.database import get_db
         from bot.utils.constants import FEEDBACK_TRIGGER_FIRST_SCAN
