@@ -106,3 +106,145 @@ def _build_slices(expense_by_category: List[dict], expense_total: Decimal) -> Li
         )
 
     return slices
+
+
+def _draw_centered(draw, cx, cy, text, font, fill) -> None:
+    w = draw.textlength(text, font=font)
+    ascent, descent = font.getmetrics()
+    draw.text((cx - w / 2, cy - (ascent + descent) / 2), text, font=font, fill=fill)
+
+
+def _make_qr_image(data: str, box_px: int):
+    import qrcode
+    from PIL import Image
+
+    qr = qrcode.QRCode(border=2, box_size=10)
+    qr.add_data(data)
+    qr.make(fit=True)
+    qr_img = qr.make_image(fill_color="black", back_color="white").convert("RGB")
+    return qr_img.resize((box_px, box_px), Image.NEAREST)
+
+
+def _draw_footer(img, draw, bot_username, font_footer, font_small) -> None:
+    footer_y = CARD_HEIGHT - MARGIN - 180
+    draw.line(
+        [(MARGIN, footer_y - 30), (CARD_WIDTH - MARGIN, footer_y - 30)],
+        fill=DIVIDER_COLOR, width=2,
+    )
+    draw.text((MARGIN, footer_y), "Family Finance Bot", font=font_footer, fill=TEXT_COLOR)
+    if not bot_username:
+        return
+    draw.text((MARGIN, footer_y + 56), f"@{bot_username}", font=font_small, fill=MUTED_COLOR)
+    qr_px, pad = 180, 16
+    plate = qr_px + pad * 2
+    plate_x = CARD_WIDTH - MARGIN - plate
+    plate_y = footer_y - 10
+    draw.rounded_rectangle(
+        [plate_x, plate_y, plate_x + plate, plate_y + plate],
+        radius=18, fill=(255, 255, 255),
+    )
+    img.paste(_make_qr_image(f"https://t.me/{bot_username}", qr_px),
+              (plate_x + pad, plate_y + pad))
+
+
+def generate_summary_card(
+    title: str,
+    period_name: str,
+    stats: dict,
+    bot_username: str,
+    *,
+    is_personal: bool = False,
+) -> io.BytesIO:
+    """Render a 1080x1920 PNG story card. Returns a BytesIO positioned at 0.
+
+    Synchronous / CPU-bound — async callers must wrap in asyncio.to_thread.
+    """
+    from PIL import Image, ImageDraw, ImageFont
+
+    from bot.utils.formatters import format_amount
+
+    expense_total = stats.get("expense_total") or Decimal("0")
+    income_total = stats.get("income_total") or Decimal("0")
+    balance = stats.get("balance")
+    if balance is None:
+        balance = income_total - expense_total
+    expense_by_category = stats.get("expense_by_category") or []
+
+    slices = _build_slices(expense_by_category, expense_total)
+
+    img = Image.new("RGB", (CARD_WIDTH, CARD_HEIGHT), BG_COLOR)
+    draw = ImageDraw.Draw(img)
+
+    font_header = ImageFont.truetype(str(_BOLD_PATH), 34)
+    font_center_num = ImageFont.truetype(str(_BOLD_PATH), 84)
+    font_center_label = ImageFont.truetype(str(_REGULAR_PATH), 34)
+    font_legend = ImageFont.truetype(str(_REGULAR_PATH), 40)
+    font_totals = ImageFont.truetype(str(_BOLD_PATH), 44)
+    font_footer = ImageFont.truetype(str(_BOLD_PATH), 40)
+    font_footer_small = ImageFont.truetype(str(_REGULAR_PATH), 32)
+
+    # Header
+    draw.text((MARGIN, MARGIN), f"{period_name} · {title}".upper(),
+              font=font_header, fill=MUTED_COLOR)
+
+    # Donut
+    donut_d = 620
+    cx = CARD_WIDTH // 2
+    donut_top = MARGIN + 120
+    box = [cx - donut_d // 2, donut_top, cx + donut_d // 2, donut_top + donut_d]
+    donut_cy = donut_top + donut_d // 2
+    slice_total = float(sum((s.amount for s in slices), Decimal("0")))
+    if slices and slice_total > 0:
+        start = -90.0
+        for s in slices:
+            sweep = float(s.amount) / slice_total * 360
+            draw.pieslice(box, start, start + sweep, fill=s.color)
+            start += sweep
+    else:
+        draw.ellipse(box, fill=EMPTY_DONUT_COLOR)
+
+    # Center hole + total
+    hole_d = 400
+    draw.ellipse(
+        [cx - hole_d // 2, donut_cy - hole_d // 2,
+         cx + hole_d // 2, donut_cy + hole_d // 2],
+        fill=BG_COLOR,
+    )
+    _draw_centered(draw, cx, donut_cy - 30, format_amount(expense_total),
+                   font_center_num, TEXT_COLOR)
+    _draw_centered(draw, cx, donut_cy + 50, "расходы", font_center_label, MUTED_COLOR)
+
+    # Legend
+    legend_y = donut_top + donut_d + 70
+    row_h, sq = 64, 34
+    for s in slices:
+        draw.rounded_rectangle(
+            [MARGIN, legend_y + 6, MARGIN + sq, legend_y + 6 + sq],
+            radius=8, fill=s.color,
+        )
+        draw.text((MARGIN + sq + 24, legend_y), _truncate(s.name),
+                  font=font_legend, fill=TEXT_COLOR)
+        right = f"{format_amount(s.amount)} · {round(s.percent)}%"
+        rw = draw.textlength(right, font=font_legend)
+        draw.text((CARD_WIDTH - MARGIN - rw, legend_y), right,
+                  font=font_legend, fill=MUTED_COLOR)
+        legend_y += row_h
+
+    # Totals strip
+    totals_y = legend_y + 50
+    draw.text((MARGIN, totals_y), f"Доходы {format_amount(income_total)}",
+              font=font_totals, fill=INCOME_COLOR)
+    bal_color = INCOME_COLOR if balance >= 0 else NEGATIVE_COLOR
+    sign = "+" if balance >= 0 else ""
+    bal_text = f"Баланс {sign}{format_amount(balance)}"
+    bw = draw.textlength(bal_text, font=font_totals)
+    draw.text((CARD_WIDTH - MARGIN - bw, totals_y), bal_text,
+              font=font_totals, fill=bal_color)
+
+    # Footer + QR
+    _draw_footer(img, draw, bot_username, font_footer, font_footer_small)
+
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    buf.seek(0)
+    return buf

@@ -79,3 +79,58 @@ def test_build_slices_percent_from_total():
 
 def test_build_slices_empty():
     assert sc._build_slices([], Decimal("0")) == []
+
+
+from PIL import Image
+
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+
+
+def _stats(expense_total, income_total, cats):
+    et = Decimal(str(expense_total))
+    it = Decimal(str(income_total))
+    return {
+        "expense_total": et,
+        "income_total": it,
+        "balance": it - et,
+        "expense_by_category": [
+            {"category_name": n, "amount": Decimal(str(a))} for n, a in cats
+        ],
+    }
+
+
+def test_generate_returns_png_of_correct_size():
+    stats = _stats(87450, 145000, [("Продукты", 32100), ("Жильё", 25000)])
+    buf = sc.generate_summary_card("Семья Терских", "Май 2026", stats, "familyfinancebot")
+    data = buf.getvalue()
+    assert data[:8] == PNG_SIGNATURE
+    buf.seek(0)
+    img = Image.open(buf)
+    assert img.size == (sc.CARD_WIDTH, sc.CARD_HEIGHT)
+
+
+def test_generate_handles_many_categories():
+    cats = [(f"Кат{i}", 100 - i) for i in range(8)]
+    stats = _stats(sum(a for _, a in cats), 0, cats)
+    buf = sc.generate_summary_card("Семья", "Май 2026", stats, "familyfinancebot")
+    assert Image.open(buf).size == (sc.CARD_WIDTH, sc.CARD_HEIGHT)
+
+
+def test_generate_handles_zero_and_empty():
+    stats = _stats(0, 0, [])
+    buf = sc.generate_summary_card("Личные финансы", "Май 2026", stats,
+                                   "familyfinancebot", is_personal=True)
+    assert Image.open(buf).size == (sc.CARD_WIDTH, sc.CARD_HEIGHT)
+
+
+def test_generate_handles_negative_balance():
+    stats = _stats(100000, 50000, [("Жильё", 100000)])
+    buf = sc.generate_summary_card("Семья", "Май 2026", stats, "familyfinancebot")
+    assert Image.open(buf).size == (sc.CARD_WIDTH, sc.CARD_HEIGHT)
+
+
+def test_generate_without_username_omits_qr():
+    # Empty username must not raise (no QR drawn).
+    stats = _stats(500, 1000, [("Кофе", 500)])
+    buf = sc.generate_summary_card("Семья", "Май 2026", stats, "")
+    assert Image.open(buf).size == (sc.CARD_WIDTH, sc.CARD_HEIGHT)
