@@ -128,6 +128,7 @@ def get_more_menu_keyboard() -> InlineKeyboardMarkup:
         [("🏷️ Категории", "categories"), ("🎯 Цели", "goals_list")],
         [("📊 Лимиты", "budgets_list"), ("🔄 Автоплатежи", "recurring_list")],
         [("👨‍👩‍👧‍👦 Мои семьи", "my_families"), ("📤 Пригласить", "share_invite")],
+        [("🎁 Пригласить друга", "share_referral")],
         [("🔗 Присоединиться", "join_family")],
         [("⚙️ Настройки", "settings"), ("❓ Помощь", "help")],
         [HOME_BUTTON],

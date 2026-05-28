@@ -497,7 +497,9 @@ async def notify_income_to_family(bot, income, family_members) -> None:
         logger.error(f"Error in notify_income_to_family: {e}")
 
 
-async def notify_member_joined_family(bot, member_name: str, family, family_members) -> None:
+async def notify_member_joined_family(
+    bot, member_name: str, family, family_members
+) -> None:
     """Notify existing family members that a new member joined via deep link."""
     from bot.utils.constants import MSG_FAMILY_MEMBER_JOINED_NOTIFICATION
 
@@ -517,9 +519,35 @@ async def notify_member_joined_family(bot, member_name: str, family, family_memb
                     parse_mode=HTML_PARSE_MODE,
                 )
             except Exception as e:
-                logger.warning(f"Failed to send join notification to user {user.id}: {e}")
+                logger.warning(
+                    f"Failed to send join notification to user {user.id}: {e}"
+                )
     except Exception as e:
         logger.error(f"Error in notify_member_joined_family: {e}")
+
+
+def build_referral_link(bot_username: str, user_id: int) -> str:
+    """Build a personal referral deep link encoding the referrer's internal user id."""
+    return f"https://t.me/{bot_username}?start=ref_{user_id}"
+
+
+async def notify_referrer(bot, referrer, joiner_name: str) -> None:
+    """Tell the referrer that someone joined via their link. Best-effort."""
+    from bot.utils.constants import (
+        MSG_REFERRAL_BONUS_GRANTED,
+        REFERRAL_BONUS_TRANSACTIONS,
+    )
+
+    try:
+        await bot.send_message(
+            chat_id=referrer.telegram_id,
+            text=MSG_REFERRAL_BONUS_GRANTED.format(
+                name=safe_html(joiner_name), bonus=REFERRAL_BONUS_TRANSACTIONS
+            ),
+            parse_mode=HTML_PARSE_MODE,
+        )
+    except Exception as e:
+        logger.warning(f"Failed to notify referrer {referrer.telegram_id}: {e}")
 
 
 def _build_operation_notification_message(

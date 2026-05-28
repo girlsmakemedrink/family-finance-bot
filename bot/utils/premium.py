@@ -20,6 +20,7 @@ from bot.utils.constants import (
     MSG_PREMIUM_UPGRADE,
     MSG_TRANSACTION_LIMIT,
     PREMIUM_STARS_PRICE,
+    REFERRAL_BONUS_TRANSACTIONS,
 )
 
 logger = logging.getLogger(__name__)
@@ -49,10 +50,11 @@ async def check_transaction_limit(
     if user.is_premium:
         return None
     count = await crud.get_monthly_transaction_count(session, user.id)
-    if count >= FREE_TIER_MAX_TRANSACTIONS:
-        return _upgrade_text(
-            MSG_TRANSACTION_LIMIT.format(count=count, limit=FREE_TIER_MAX_TRANSACTIONS)
-        )
+    limit = FREE_TIER_MAX_TRANSACTIONS
+    if user.referral_bonus_granted:
+        limit += REFERRAL_BONUS_TRANSACTIONS
+    if count >= limit:
+        return _upgrade_text(MSG_TRANSACTION_LIMIT.format(count=count, limit=limit))
     return None
 
 
