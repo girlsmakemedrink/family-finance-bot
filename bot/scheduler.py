@@ -130,12 +130,10 @@ async def send_monthly_summary(
 
         # Attach a shareable image card (best-effort; never block the report).
         try:
-            import asyncio as _asyncio
-
             from bot.utils.constants import MSG_MONTHLY_CARD_CAPTION
             from bot.utils.summary_card import generate_summary_card
 
-            card = await _asyncio.to_thread(
+            card = await asyncio.to_thread(
                 generate_summary_card,
                 family_name or "Семья",
                 month_name,
@@ -180,7 +178,8 @@ async def check_and_send_monthly_summaries(bot: Bot) -> None:
 
     try:
         bot_username = (await bot.get_me()).username
-    except Exception:
+    except Exception as e:
+        logger.warning(f"Could not fetch bot username for summary cards: {e}")
         bot_username = None
 
     # Calculate previous month range
