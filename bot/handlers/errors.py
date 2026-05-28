@@ -144,9 +144,7 @@ async def _notify_user(
 # ============================================================================
 
 
-async def error_handler(
-    update: object, context: ContextTypes.DEFAULT_TYPE
-) -> None:
+async def error_handler(update: object, context: ContextTypes.DEFAULT_TYPE) -> None:
     """Handle errors in the telegram bot.
 
     This handler:
