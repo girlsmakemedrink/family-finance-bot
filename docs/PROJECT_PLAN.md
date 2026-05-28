@@ -1,12 +1,12 @@
 # Project Plan — Family Finance Bot
 
 ## Resume here
-- **Roadmap position:** Sprint 1 + all Month 1–2 backend features complete & deployed. Remaining roadmap work is growth/marketing (manual) plus a few optional backend features.
+- **Roadmap position:** Sprint 1 + all Month 1–2 backend features complete & deployed. Shareable summary cards also shipped (PR #49). Remaining roadmap work is growth/marketing (manual) plus optional backend features (i18n, AI categorization).
 - **User growth:** Analytics: 7/12 event types instrumented. GitHub SEO + v2.6.1 release live. Referral deep links active. 10 users with daily digest. Needs: bot directory submissions (package ready).
-- **UX health:** Menu 11→6. Error CTAs. Amount confirmation. Text expense discovery tip. Post-join notification. "ты" form everywhere. History-based category matching (zero-config, adapts per user). Savings goals, budget limits, recurring transactions, in-bot feedback all shipped.
-- **Tests:** 335 passing.
-- **Next action:** Recommended next backend feature — **Shareable summary cards** (monthly spending image for Stories, KPI: growth). Other codeable options: English translation + i18n; AI-assisted categorization. All Sprint 1 + Month 1–2 backend features are DONE.
-- **Open questions:** Bot directory submissions, landing page, Habr/Product Hunt launches need manual action by user.
+- **UX health:** Menu 11→6. Error CTAs. Amount confirmation. Text expense discovery tip. Post-join notification. "ты" form everywhere. History-based category matching (zero-config, adapts per user). Savings goals, budget limits, recurring transactions, in-bot feedback, shareable summary cards all shipped. Rate limiter raised 10→20 req/60s (PR #52, awaiting merge+deploy) after a real prod user hit the cap during normal button navigation.
+- **Tests:** 362 passing.
+- **Next action:** Merge + deploy PR #52 (rate-limit fix). Then pick next codeable backend feature — English translation + i18n (KPI: growth) or AI-assisted categorization (KPI: UX). All Sprint 1 + Month 1–2 backend features are DONE.
+- **Open questions:** Bot directory submissions, landing page, Habr/Product Hunt launches need manual action by user. Rate-limit value (20) may need raising to ~30 or excluding button-tap callbacks — see PR #52 note.
 
 ---
 
@@ -83,9 +83,10 @@
       Status: done | Completed: 2026-05-27
       Target impact: 2x text expense adoption, faster daily usage
 
-- [ ] [MEDIUM] [Backend] [KPI: growth] Add shareable summary cards (monthly spending image for Telegram/Instagram stories)
-      Status: not started
+- [x] [MEDIUM] [Backend] [KPI: growth] Add shareable summary cards (monthly spending image for Telegram/Instagram stories)
+      Status: done | Completed: 2026-05-28
       Target impact: Organic social sharing, brand awareness
+      Actual impact: summary_card.py + share-card button in /stats + attached to monthly summary (PR #49)
 
 - [x] [MEDIUM] [Market Researcher] [KPI: growth] GitHub SEO: description, topics, social preview, embed demo GIF, v2.6.1 Release
       Status: done | Completed: 2026-05-27
@@ -128,6 +129,12 @@
 - [x] [MEDIUM] [Designer] [KPI: UX] In-bot feedback: thumbs-up/down after key milestones
       Status: DONE (2026-05-28)
       Target impact: Continuous UX signal
+
+- [x] [HIGH] [Backend+QA] [KPI: UX] Raise rate-limit budget 10→20 req/60s + add regression tests
+      Status: done | Completed: 2026-05-28
+      Target impact: Remove rate-limit dead-ends for active users (real prod user hit the cap during normal button navigation)
+      Actual impact: rate_limiter.py 10→20 + tests/test_rate_limiter.py (7 tests; limiter had zero coverage). PR #52, awaiting merge+deploy.
+      Notes: Mitigation only — author's commit note says it just "triggers half as often". Follow-up: consider ~30/60s or excluding callback-query (button-tap) navigation from the limit, since text/command spam is the real abuse vector.
 
 ### Quarter
 
@@ -208,3 +215,14 @@
 - **KPIs moved:**
   - UX: Consistent informal "ты" brand voice across all user-facing strings
 - **Next concrete step:** (1) Text expense parsing edge case tests, (2) Deploy
+
+### Session 2026-05-28 (Rate-limit fix)
+- **Worked on:** Resumed ai_team session. Reconciled stale plan (shareable summary cards were already shipped via PR #49 but plan listed them as the next action). Investigated live prod rate-limit trips.
+- **Completed:**
+  - Confirmed root cause: the global `TypeHandler(type=object)` in `group=-2` counts *every* update — including each inline button tap — against the per-user budget; a real prod user (id 425739206) hit the 10/60s cap during normal navigation.
+  - Shipped rate-limit budget 10→20 (commit ab45d81, pre-existing on branch) and added `tests/test_rate_limiter.py` (7 tests — the limiter previously had zero coverage).
+  - Opened PR #52 → main; verified base=main; full suite green (362 passed).
+- **KPIs moved:** UX — rate-limit dead-ends for active users reduced (pending merge+deploy). Tests 335 → 362.
+- **Decisions and rationale:** Shipped the committed 10→20 mitigation rather than expanding scope (user chose "smallest scope" option). Flagged a follow-up (raise to ~30 or exempt button-tap callbacks) since text/command spam is the real abuse vector, not navigation.
+- **Blockers:** PR #52 awaiting merge. Prod deploy not done — high-blast-radius (restart prod systemd service); confirm before deploying.
+- **Next concrete step:** Merge PR #52 + deploy to prod; then choose next backend feature (i18n vs AI-assisted categorization).
