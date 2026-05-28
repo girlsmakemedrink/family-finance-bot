@@ -53,7 +53,8 @@ class _Slice:
 
 def _hex_to_rgb(value: str) -> Tuple[int, int, int]:
     value = value.lstrip("#")
-    return tuple(int(value[i : i + 2], 16) for i in (0, 2, 4))
+    r, g, b = (int(value[i : i + 2], 16) for i in (0, 2, 4))
+    return r, g, b
 
 
 def _truncate(text: str, max_len: int = MAX_NAME_LENGTH) -> str:
@@ -63,7 +64,7 @@ def _truncate(text: str, max_len: int = MAX_NAME_LENGTH) -> str:
     return text[: max_len - 1].rstrip() + "…"
 
 
-def _build_slices(expense_by_category: list, expense_total: Decimal) -> List[_Slice]:
+def _build_slices(expense_by_category: List[dict], expense_total: Decimal) -> List[_Slice]:
     """Sort categories desc, keep top 5, fold the rest into 'Прочее'.
 
     Percentages are recomputed from amount/total so they stay consistent
