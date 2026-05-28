@@ -122,7 +122,7 @@ def _make_qr_image(data: str, box_px: int):
     qr.add_data(data)
     qr.make(fit=True)
     qr_img = qr.make_image(fill_color="black", back_color="white").convert("RGB")
-    return qr_img.resize((box_px, box_px), Image.NEAREST)
+    return qr_img.resize((box_px, box_px), Image.Resampling.NEAREST)
 
 
 def _draw_footer(img, draw, bot_username, font_footer, font_small) -> None:
@@ -235,7 +235,7 @@ def generate_summary_card(
     draw.text((MARGIN, totals_y), f"Доходы {format_amount(income_total)}",
               font=font_totals, fill=INCOME_COLOR)
     bal_color = INCOME_COLOR if balance >= 0 else NEGATIVE_COLOR
-    sign = "+" if balance >= 0 else ""
+    sign = "+" if balance > 0 else ""
     bal_text = f"Баланс {sign}{format_amount(balance)}"
     bw = draw.textlength(bal_text, font=font_totals)
     draw.text((CARD_WIDTH - MARGIN - bw, totals_y), bal_text,
