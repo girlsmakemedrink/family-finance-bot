@@ -14,6 +14,7 @@ from bot.database.models import Family, User
 from bot.utils.analytics import (
     track_event,
     EVENT_START,
+    EVENT_FAMILY_CREATED,
     EVENT_FAMILY_JOINED,
     EVENT_REFERRAL_JOIN,
 )
@@ -94,6 +95,12 @@ async def _get_or_create_user_with_family(
     family = await crud.create_family(session, name=AUTO_FAMILY_NAME)
     await crud.add_family_member(
         session, user_id=user.id, family_id=family.id, role="admin"
+    )
+    await track_event(
+        session,
+        user_id=user.id,
+        event_type=EVENT_FAMILY_CREATED,
+        metadata={"family_id": family.id, "via": "auto"},
     )
     await session.commit()
     logger.info(f"Auto-created family '{AUTO_FAMILY_NAME}' for new user {user.id}")

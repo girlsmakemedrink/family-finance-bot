@@ -16,7 +16,7 @@ You are working on **Family Finance Bot** — a Telegram bot (Russian UI) for fa
 
 ## What's been done (Sprint 1 + Month 1–2 backend, shipped & deployed through 2026-05-28)
 
-- **Analytics:** AnalyticsEvent model, 12 event types, 7/12 instrumented (start, text_expense, inline_expense, expense_added, income_added, family_joined, referral_join), /analytics admin command
+- **Analytics:** AnalyticsEvent model + /analytics admin command. Activation-funnel events instrumented: start, first_expense (button + text), expense_added, income_added, inline_expense, text_expense, family_created (via=auto on /start auto-family, via=manual on explicit create), family_joined, referral_join. D7/activation now measurable as new users arrive.
 - **UX:** Main menu 11→6 + "More...", error CTAs with Home button, amount confirmation ≥10K, text expense discovery tip, post-join notification to family members
 - **Growth:** Referral deep links (t.me/bot?start=ref_{id}), BotFather API setup on startup, GitHub SEO + v2.6.1 release, SEO landing page on GitHub Pages
 - **"ты" form:** All 22 files standardized to informal "ты" (admin_bot.py intentionally left formal)
@@ -45,7 +45,7 @@ All Sprint 1 + Month 1–2 backend features are DONE. Remaining work:
 - Read live KPIs via the `/analytics` admin command on prod — WAU, D7, and K-factor stay *unmeasured* until then (don't invent numbers)
 
 **Low priority:**
-- Instrument remaining 5/12 analytics event types (first_expense, premium_hit, premium_buy, scan_receipt, family_created)
+- Instrument remaining low-signal analytics event types (premium_limit_hit, premium_buy, scan_receipt). The activation-funnel events (first_expense, family_created, etc.) are all done.
 
 ## Technical notes
 

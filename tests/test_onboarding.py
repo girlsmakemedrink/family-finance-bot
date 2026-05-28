@@ -1,12 +1,74 @@
 """Tests for frictionless onboarding — auto-family creation on /start."""
+import json
 from decimal import Decimal
 from unittest.mock import AsyncMock, MagicMock, patch
 
+from sqlalchemy import select
+
 from bot.database import crud
+from bot.database.models import AnalyticsEvent
+from bot.utils.analytics import EVENT_FAMILY_CREATED
 from bot.utils.constants import (
     MSG_FIRST_EXPENSE_CELEBRATION,
     MSG_FIRST_EXPENSE_CELEBRATION_TEXT,
 )
+
+
+async def _get_family_created_event(session):
+    result = await session.execute(
+        select(AnalyticsEvent).where(AnalyticsEvent.event_type == EVENT_FAMILY_CREATED)
+    )
+    return result.scalar_one()
+
+
+class TestFamilyCreatedAnalytics:
+    async def test_auto_family_creation_tracks_event(self, test_session, mock_settings):
+        from bot.handlers.start import _get_or_create_user_with_family
+
+        user, is_new, family = await _get_or_create_user_with_family(
+            test_session,
+            telegram_id=555444333,
+            full_name="Авто Юзер",
+            username="autouser",
+        )
+
+        event = await _get_family_created_event(test_session)
+        assert event.user_id == user.id
+        data = json.loads(event.metadata_json)
+        assert data["family_id"] == family.id
+        assert data["via"] == "auto"
+
+    async def test_existing_user_no_family_created_event(
+        self, test_session, test_user, mock_settings
+    ):
+        from bot.handlers.start import _get_or_create_user_with_family
+
+        await _get_or_create_user_with_family(
+            test_session,
+            telegram_id=test_user.telegram_id,
+            full_name=test_user.name,
+            username=test_user.username,
+        )
+
+        result = await test_session.execute(
+            select(AnalyticsEvent).where(
+                AnalyticsEvent.event_type == EVENT_FAMILY_CREATED
+            )
+        )
+        assert result.first() is None
+
+    async def test_manual_family_creation_tracks_event(
+        self, test_session, test_user, mock_settings
+    ):
+        from bot.handlers.family import _create_family_in_db
+
+        family = await _create_family_in_db(test_session, "Семья Тест", test_user.id)
+
+        event = await _get_family_created_event(test_session)
+        assert event.user_id == test_user.id
+        data = json.loads(event.metadata_json)
+        assert data["family_id"] == family.id
+        assert data["via"] == "manual"
 
 
 class TestAutoFamilyCreation:

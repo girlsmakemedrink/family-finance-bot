@@ -18,6 +18,7 @@ from telegram.ext import (
 
 from bot.database import crud, get_db
 from bot.database.models import Family
+from bot.utils.analytics import track_event, EVENT_FAMILY_CREATED
 from bot.utils.constants import (
     ERROR_USER_NOT_FOUND,
     ERROR_USER_NOT_REGISTERED,
@@ -208,6 +209,13 @@ async def _create_family_in_db(session, family_name: str, user_id: int) -> Famil
     # Add creator as admin
     await crud.add_family_member(
         session, user_id=user_id, family_id=family.id, role="admin"
+    )
+
+    await track_event(
+        session,
+        user_id=user_id,
+        event_type=EVENT_FAMILY_CREATED,
+        metadata={"family_id": family.id, "via": "manual"},
     )
 
     await session.commit()
