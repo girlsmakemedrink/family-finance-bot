@@ -85,7 +85,7 @@ async def _show_selection_menu(
         return
 
     await update.callback_query.answer()
-    await update.callback_query.message.edit_text(
+    await update.callback_query.edit_message_text(
         text,
         parse_mode=HTML_PARSE_MODE,
         reply_markup=reply_markup,
@@ -111,6 +111,8 @@ async def _update_user_setting(telegram_id: int, **kwargs) -> bool:
         await crud.update_user_settings(session, user.id, **kwargs)
         await session.commit()
         return True
+
+    return False
 
 
 def _get_value_from_mapping(
@@ -145,7 +147,7 @@ async def settings_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -
     if not update.effective_user:
         return
 
-    message = update.message or update.callback_query.message
+    message = update.effective_message
     if not message:
         return
 
@@ -208,6 +210,8 @@ async def currency_selection_callback(
         return
 
     callback_data = update.callback_query.data
+    if callback_data is None:
+        return
     currency = _get_value_from_mapping(callback_data, CURRENCY_MAPPING)
 
     if not currency:
@@ -258,6 +262,8 @@ async def timezone_selection_callback(
         return
 
     callback_data = update.callback_query.data
+    if callback_data is None:
+        return
     timezone = _get_value_from_mapping(callback_data, TIMEZONE_MAPPING)
 
     if not timezone:
@@ -308,6 +314,8 @@ async def date_format_selection_callback(
         return
 
     callback_data = update.callback_query.data
+    if callback_data is None:
+        return
     date_format = _get_value_from_mapping(callback_data, DATE_FORMAT_MAPPING)
 
     if not date_format:
@@ -368,6 +376,8 @@ async def monthly_summary_time_callback(
         return
 
     callback_data = update.callback_query.data
+    if callback_data is None:
+        return
     telegram_id = update.effective_user.id
 
     # Handle disable option
@@ -518,6 +528,8 @@ async def daily_summary_time_callback(
     if not update.callback_query or not update.effective_user:
         return
     callback_data = update.callback_query.data
+    if callback_data is None:
+        return
     telegram_id = update.effective_user.id
 
     if callback_data == "daily_disable":
