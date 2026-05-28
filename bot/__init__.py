@@ -108,6 +108,10 @@ class FamilyFinanceBot:
             share_invite_family_selected_handler,
             share_invite_menu_handler,
         )
+        from bot.handlers.referral import (
+            referral_command_handler,
+            share_referral_handler,
+        )
         from bot.handlers.help import (
             help_callback_handler,
             help_expenses_handler,
@@ -256,6 +260,7 @@ class FamilyFinanceBot:
             goals_command_handler,
             budgets_command_handler,
             recurring_command_handler,
+            referral_command_handler,
         )
 
         # Register conversation handlers (must be before callback handlers)
@@ -348,6 +353,9 @@ class FamilyFinanceBot:
             family_delete_handler,
             confirm_delete_family_handler,
         )
+
+        # Register referral share handler
+        register_handlers(share_referral_handler)
 
         # Register payment handlers
         from telegram.ext import MessageHandler, PreCheckoutQueryHandler, filters

@@ -188,6 +188,62 @@ async def test_check_transaction_limit_premium_bypass(test_session):
     assert result is None
 
 
+async def _add_n_expenses(test_session, user, n):
+    """Helper: give `user` a family + `n` current-month expenses."""
+    family = Family(
+        name=f"Fam{user.telegram_id}", invite_code=f"IC{user.telegram_id}"[:8]
+    )
+    category = Category(name="Cat", icon="🧪", is_default=True)
+    test_session.add_all([family, category])
+    await test_session.commit()
+    await test_session.refresh(family)
+    await test_session.refresh(category)
+    test_session.add(
+        FamilyMember(user_id=user.id, family_id=family.id, role=RoleEnum.MEMBER)
+    )
+    for _ in range(n):
+        test_session.add(
+            Expense(
+                user_id=user.id,
+                family_id=family.id,
+                category_id=category.id,
+                amount=Decimal("1.00"),
+            )
+        )
+    await test_session.commit()
+
+
+async def test_check_transaction_limit_blocks_without_bonus(test_session):
+    """Free user over FREE_TIER_MAX_TRANSACTIONS without a referral bonus is blocked."""
+    user = User(telegram_id=999000305, name="No Bonus", is_premium=False)
+    test_session.add(user)
+    await test_session.commit()
+    await test_session.refresh(user)
+
+    await _add_n_expenses(test_session, user, 60)  # > 50
+
+    result = await check_transaction_limit(test_session, user)
+    assert result is not None
+
+
+async def test_check_transaction_limit_referral_bonus_extends(test_session):
+    """referral_bonus_granted adds REFERRAL_BONUS_TRANSACTIONS of headroom (50 -> 70)."""
+    user = User(
+        telegram_id=999000306,
+        name="Bonus User",
+        is_premium=False,
+        referral_bonus_granted=True,
+    )
+    test_session.add(user)
+    await test_session.commit()
+    await test_session.refresh(user)
+
+    await _add_n_expenses(test_session, user, 60)  # > 50 but < 70
+
+    result = await check_transaction_limit(test_session, user)
+    assert result is None
+
+
 async def test_check_family_limit_blocks(test_session):
     """Free user with 1 family should be blocked from creating another."""
     user = User(telegram_id=999000303, name="Fam Limit")

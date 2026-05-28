@@ -29,7 +29,7 @@ from bot.utils.constants import (
     WELCOME_NEW_USER_WITH_FAMILY,
     WELCOME_RETURNING_USER,
 )
-from bot.utils.helpers import notify_member_joined_family
+from bot.utils.helpers import notify_member_joined_family, notify_referrer
 from bot.utils.keyboards import get_first_launch_keyboard, get_main_menu_keyboard
 from bot.utils.message_utils import UserDataExtractor, format_families_list
 from bot.utils.navigation import NavigationManager
@@ -119,7 +119,9 @@ async def _handle_deep_link_join(session, user, invite_code: str):
 
 async def _handle_referral_link(session, user, referrer_id_str: str):
     """Handle ref_{user_id} deep link.
-    Returns a message string if bonus was granted, None otherwise.
+
+    Grants the bonus to both the joiner and the referrer, links them, and
+    returns ``(welcome_message, referrer)`` on success, ``None`` otherwise.
     """
     from bot.utils.constants import REFERRAL_BONUS_TRANSACTIONS, MSG_REFERRAL_WELCOME
 
@@ -141,12 +143,13 @@ async def _handle_referral_link(session, user, referrer_id_str: str):
     if user.referred_by is not None:
         return None
 
-    # Set referral link
+    # Link the joiner and grant the bonus to both sides ("вы оба получите")
     user.referred_by = referrer_id
     user.referral_bonus_granted = True
+    referrer.referral_bonus_granted = True
     await session.flush()
 
-    return MSG_REFERRAL_WELCOME.format(bonus=REFERRAL_BONUS_TRANSACTIONS)
+    return MSG_REFERRAL_WELCOME.format(bonus=REFERRAL_BONUS_TRANSACTIONS), referrer
 
 
 def _build_welcome_message(user, families, is_new_user: bool = False) -> str:
@@ -372,16 +375,18 @@ async def _process_start_command(
             and is_new_user
         ):
             referrer_id_str = context.args[0][4:]
-            referral_message = await _handle_referral_link(
+            referral_result = await _handle_referral_link(
                 session, user, referrer_id_str
             )
-            if referral_message:
+            if referral_result:
+                referral_message, referrer = referral_result
                 await track_event(
                     session,
                     user_id=user.id,
                     event_type=EVENT_REFERRAL_JOIN,
                     metadata={"referrer_id": referrer_id_str},
                 )
+                await notify_referrer(context.bot, referrer, user.name)
                 if deep_link_message:
                     deep_link_message += "\n\n" + referral_message
                 else:
