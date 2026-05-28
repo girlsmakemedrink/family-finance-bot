@@ -5,7 +5,7 @@
 - **User growth:** Analytics: 7/12 event types instrumented. GitHub SEO + v2.6.1 release live. Referral deep links active. 10 users with daily digest. Needs: bot directory submissions (package ready).
 - **UX health:** Menu 11→6. Error CTAs. Amount confirmation. Text expense discovery tip. Post-join notification. "ты" form everywhere. History-based category matching (zero-config, adapts per user). Savings goals, budget limits, recurring transactions, in-bot feedback, shareable summary cards all shipped. Rate limiter at 20 req/60s + now test-covered (PR #52 merged & deployed 2026-05-28) — but a real prod user (425739206) still trips it during normal button navigation, so 20 was confirmed insufficient — fixed in PR #54 by exempting button-tap callbacks from the limiter (only messages/commands now count).
 - **Tests:** 362 passing.
-- **Next action:** Measured real prod KPIs 2026-05-28 (read-only): ~4 active users / 2 power users, K-factor=0, new features ~0 adoption → **features are not the constraint, acquisition is.** Verified the referral loop and found it was inbound-only (no share-link UI). **Fixed** on branch `feat/referral-loop-outbound` (share button + `/invite`, both-sides bonus enforced, referrer notification; +8 tests, 372 passing) — PR open, awaiting merge + prod deploy (deploy is high-blast-radius; confirm before deploying). After that: (a) close activation-analytics gaps (first_expense, family_created) so D7 is measurable in 7 days, (b) drive manual distribution (bot directories — package ready, launches).
+- **Next action:** Measured real prod KPIs 2026-05-28 (read-only): ~4 active users / 2 power users, K-factor=0, new features ~0 adoption → **features are not the constraint, acquisition is.** Verified the referral loop and found it was inbound-only (no share-link UI). **Fixed + shipped** (share button + `/invite`, both-sides bonus enforced, referrer notification; +8 tests, 372 passing) — PR #56 merged (`204cd2e`) + deployed to prod 2026-05-28 18:33 UTC (service healthy, no migration). Next: (a) close activation-analytics gaps (first_expense, family_created) so D7 is measurable in 7 days, (b) drive manual distribution (bot directories — package ready, launches).
 - **Open questions:** Bot directory submissions, landing page, Habr/Product Hunt launches need manual action by user.
 
 ---
@@ -23,7 +23,7 @@
 - Active base reality: 2 power users (user 3: 841 expenses, user 4: 265) = 99% of 1117 lifetime expenses
 - D7 retention: not yet computable (AnalyticsEvent instrumented 2026-05-27; need 7+ days)
 - Top acquisition channel: GitHub (description + topics + release set)
-- K-factor: **0** — ROOT CAUSE: the referral loop was inbound-only (no share-link UI, no referrer notification, bonus unenforced). FIX implemented on branch `feat/referral-loop-outbound` (share-link button + `/invite`, both-sides bonus enforced against the 50-txn limit, referrer notification). Pending PR/merge/deploy; K-factor re-measurable after real users get + share links.
+- K-factor: **0** — ROOT CAUSE: the referral loop was inbound-only (no share-link UI, no referrer notification, bonus unenforced). FIX shipped: share-link button + `/invite`, both-sides bonus enforced against the 50-txn limit, referrer notification (PR #56 merged `204cd2e` + deployed to prod 2026-05-28 18:33 UTC, service healthy, no migration). K-factor now re-measurable as real users get + share links.
 - New-feature adoption: savings_goals=0, recurring=0, budget_limits≈1 (discovery problem)
 - GitHub stars: 1 (SEO optimized — description, 8 topics, v2.6.1 release)
 - Bot directory listings: 0 (TODO: submit to StoreBot, tgstat, tlgrm.ru)
@@ -145,7 +145,7 @@
       Notes: Evidence that drove the fix — user 425739206 tripped at 20 twice on 2026-05-28 (16:08, 16:18).
 
 - [x] [HIGH] [Backend] [KPI: growth] Fix referral loop — it was inbound-only (K-factor structurally stuck at 0)
-      Status: done (branch `feat/referral-loop-outbound`, PR open) | Completed: 2026-05-28
+      Status: done (PR #56 merged `204cd2e` + deployed to prod 2026-05-28 18:33 UTC) | Completed: 2026-05-28
       Target impact: Activate the viral loop — users can finally obtain + share a referral link
       Actual impact: Root cause verified — only the inbound `?start=ref_{id}` parser existed; `MSG_SHARE_REFERRAL`/`MSG_REFERRAL_BONUS_GRANTED` were dead code and the +20 bonus was never enforced. Added: "🎁 Пригласить друга" button in More menu + `/invite` command (bot/handlers/referral.py), both-sides bonus now enforced in premium.check_transaction_limit, referrer notification on join. +8 tests (372 passing). KNOWN LIMITATION: bonus is a boolean flag → does not stack across multiple referrals.
 
@@ -258,5 +258,6 @@
 - **Fix:** (1) `bot/handlers/referral.py` — "🎁 Пригласить друга" More-menu button (`share_referral`) + `/invite` command, builds `?start=ref_{user.id}` via new `helpers.build_referral_link`. (2) `_handle_referral_link` now grants the bonus to BOTH sides + returns the referrer; dispatch notifies the referrer via new `helpers.notify_referrer` (`MSG_REFERRAL_BONUS_GRANTED`). (3) `check_transaction_limit` adds `REFERRAL_BONUS_TRANSACTIONS` to the 50-txn ceiling when granted. (4) Wired command + callback in `bot/__init__.py`; button in `keyboards.get_more_menu_keyboard`.
 - **Tests:** +8 (build_referral_link, both-sides bonus, notify_referrer success+swallow, both handlers render link, bonus extends limit, More-menu button present). Full suite 364 → **372 passing**. flake8 clean on new code.
 - **Known limitation:** bonus is a boolean flag → does not stack across multiple referrals (would need a counter column + migration).
-- **Blockers:** PR awaiting merge; **prod deploy not done** (high-blast-radius systemd restart — confirm before deploying). No schema change (columns already exist), so no migration needed.
-- **Next concrete step:** Merge PR + deploy; then close activation-analytics gaps (first_expense, family_created) and drive distribution.
+- **Blockers:** none. No schema change (columns already exist), so no migration needed.
+- **Next concrete step:** close activation-analytics gaps (first_expense, family_created) and drive distribution.
+- **Update (post-deploy):** PR #56 squash-merged to main (`204cd2e`); CI green (lint/test/typecheck/docker). Deployed to prod 2026-05-28 18:33 UTC — `git pull --ff-only`, `alembic upgrade head` (no migration ran), `systemctl restart family-finance-bot`; service `active (running)`, clean startup ("Bot is running"), no errors. NOT yet smoke-tested via the live Telegram UI (can't drive the client) — recommend a manual end-to-end check: tap "🎁 Пригласить друга", open the link from a 2nd account, confirm `referred_by` set + referrer notified.
