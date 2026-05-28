@@ -54,7 +54,8 @@ async def send_long_message(
 
 
 async def send_monthly_summary(
-    bot: Bot, user, summary_data: dict, month_name: str, family_name: str = None
+    bot: Bot, user, summary_data: dict, month_name: str,
+    family_name: str = None, bot_username: str = None,
 ) -> None:
     """Send monthly summary to user as HTML report file.
 
@@ -64,6 +65,7 @@ async def send_monthly_summary(
         summary_data: Dictionary with financial statistics (from get_period_financial_statistics)
         month_name: Name of the month (e.g., "Октябрь 2025")
         family_name: Name of the family (optional)
+        bot_username: Bot username for deep links in the card (optional)
     """
     try:
         income_total = summary_data.get("income_total", Decimal("0"))
@@ -126,6 +128,31 @@ async def send_monthly_summary(
             parse_mode=HTML_PARSE_MODE,
         )
 
+        # Attach a shareable image card (best-effort; never block the report).
+        try:
+            import asyncio as _asyncio
+
+            from bot.utils.constants import MSG_MONTHLY_CARD_CAPTION
+            from bot.utils.summary_card import generate_summary_card
+
+            card = await _asyncio.to_thread(
+                generate_summary_card,
+                family_name or "Семья",
+                month_name,
+                summary_data,
+                bot_username or "",
+            )
+            await bot.send_photo(
+                chat_id=user.telegram_id,
+                photo=card,
+                caption=MSG_MONTHLY_CARD_CAPTION,
+                parse_mode=HTML_PARSE_MODE,
+            )
+        except Exception as card_err:
+            logger.error(
+                f"Failed to attach summary card for user {user.id}: {card_err}"
+            )
+
         logger.info(
             f"Sent monthly summary HTML report to user {user.id} ({user.telegram_id})"
         )
@@ -150,6 +177,11 @@ async def check_and_send_monthly_summaries(bot: Bot) -> None:
         return
 
     logger.info("Today is 1st day of month, checking for monthly summaries to send")
+
+    try:
+        bot_username = (await bot.get_me()).username
+    except Exception:
+        bot_username = None
 
     # Calculate previous month range
     first_day_of_current_month = now.replace(
@@ -182,9 +214,7 @@ async def check_and_send_monthly_summaries(bot: Bot) -> None:
             from bot.database.models import User
 
             result = await session.execute(
-                select(User).where(
-                    User.monthly_summary_enabled == True  # noqa: E712
-                )
+                select(User).where(User.monthly_summary_enabled == True)  # noqa: E712
             )
             users = result.scalars().all()
 
@@ -232,7 +262,8 @@ async def check_and_send_monthly_summaries(bot: Bot) -> None:
 
                         # Send summary with HTML report
                         await send_monthly_summary(
-                            bot, user, summary, month_name, family.name
+                            bot, user, summary, month_name, family.name,
+                            bot_username=bot_username,
                         )
 
                         sent_count += 1
@@ -326,9 +357,7 @@ async def check_and_send_daily_digests(bot: Bot) -> None:
             logger.error(f"Error in check_and_send_daily_digests: {e}", exc_info=True)
 
 
-async def execute_single_recurring(
-    session, rt, today, bot: Bot
-) -> bool:
+async def execute_single_recurring(session, rt, today, bot: Bot) -> bool:
     if rt.last_run_date == today:
         return False
 
@@ -388,9 +417,7 @@ async def execute_single_recurring(
         try:
             from bot.utils.budget_checker import check_budget_after_expense
 
-            await check_budget_after_expense(
-                bot, session, rt.family_id, rt.category_id
-            )
+            await check_budget_after_expense(bot, session, rt.family_id, rt.category_id)
         except Exception as e:
             logger.warning(f"Budget check failed for recurring {rt.id}: {e}")
 
@@ -422,18 +449,14 @@ async def check_and_execute_recurring_transactions(bot: Bot) -> None:
             executed = 0
             for rt in due:
                 try:
-                    result = await execute_single_recurring(
-                        session, rt, today, bot
-                    )
+                    result = await execute_single_recurring(session, rt, today, bot)
                     if result:
                         executed += 1
                 except Exception as e:
                     logger.error(f"Error executing recurring {rt.id}: {e}")
 
             await session.commit()
-            logger.info(
-                f"Recurring transactions: executed {executed}/{len(due)}"
-            )
+            logger.info(f"Recurring transactions: executed {executed}/{len(due)}")
         except Exception as e:
             logger.error(
                 f"Error in check_and_execute_recurring_transactions: {e}",
