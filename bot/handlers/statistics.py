@@ -1268,7 +1268,7 @@ async def stats_share_card_handler(
 
     except Exception as e:
         logger.error(f"Error creating summary card: {e}", exc_info=True)
-        await query.edit_message_text(MSG_SHARE_CARD_ERROR)
+        await query.edit_message_text(MSG_SHARE_CARD_ERROR, parse_mode=HTML_PARSE_MODE)
         return await show_basic_statistics(query, context)
 
 
