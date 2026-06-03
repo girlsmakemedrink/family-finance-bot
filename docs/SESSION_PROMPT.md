@@ -10,7 +10,7 @@ You are working on **Family Finance Bot** — a Telegram bot (Russian UI) for fa
 
 - **Repo:** /Users/kirillterskih/finance calculator
 - **GitHub:** https://github.com/girlsmakemedrink/family-finance-bot
-- **Production:** root@46.173.28.74, systemd service `family-finance-bot`
+- **Production:** ubuntu@92.39.61.98 (Ubuntu 24.04, key-based SSH, also `ssh vpn` alias), systemd services `family-finance-bot` + `family-finance-admin-bot` under user `ubuntu` in `/home/ubuntu/family_finance_bot`. Host also runs a VPN stack (no conflict). Migrated from old server `root@46.173.28.74` on 2026-06-03.
 - **Bot:** @family_finance_calculator_bot
 - **Landing:** https://girlsmakemedrink.github.io/family-finance-bot/
 
@@ -51,7 +51,7 @@ Sprint plans: docs/superpowers/plans/2026-05-27-stream-{a,b,c}-*.md
 
 - Use `python3` not `python` (pyenv)
 - pytest asyncio_mode=auto — do NOT add @pytest.mark.asyncio
-- Deploy: `ssh root@46.173.28.74 "cd ~/family_finance_bot && git pull && source venv/bin/activate && alembic upgrade head && sudo systemctl restart family-finance-bot"` (password in .env: SSH_PASSWORD). NOTE: `.env` can't be `source`d (unescaped `&` ~line 29) — extract creds individually: `SSH_PASSWORD=$(grep '^SSH_PASSWORD=' .env | cut -d= -f2- | tr -d '"'"'"'')`, then `sshpass -p "$SSH_PASSWORD" ssh -o StrictHostKeyChecking=no ...`. Prod runs **SQLite**, not Postgres. `pip install -r requirements.txt` before restart only when deps changed.
+- Deploy: `ssh vpn "cd ~/family_finance_bot && git pull && source venv/bin/activate && alembic upgrade head && sudo systemctl restart family-finance-bot family-finance-admin-bot"` (`vpn` = `ubuntu@92.39.61.98`, key-based — no password needed; `ubuntu` has passwordless sudo). Prod runs **SQLite**, not Postgres. Daily DB backup via cron at 03:00 → `~/backups/family_finance/`. `pip install -r requirements.txt` before restart only when deps changed.
 - Money is Decimal, never float
 - Russian UI, HTML parse mode, strings in bot/utils/constants.py
 - Read CLAUDE.md for full conventions

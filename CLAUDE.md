@@ -88,22 +88,24 @@ Runs as a background asyncio task started from `FamilyFinanceBot.start()`. Wakes
 
 ## Deployment
 
-Production server: `root@46.173.28.74` (SSH credentials in `.env`: `SSH_USER`, `SSH_HOST`, `SSH_PASSWORD`). Bot runs as a systemd service `family-finance-bot`.
+Production server: `ubuntu@92.39.61.98` (Ubuntu 24.04, key-based SSH — also configured as the `vpn` host alias in `~/.ssh/config`). Bot runs as systemd services `family-finance-bot` and `family-finance-admin-bot` under user `ubuntu`, from `/home/ubuntu/family_finance_bot`. The same host also runs a VPN stack (Docker + Caddy on ports 80/443/2222/8443) — this does not conflict with the bot, which uses long polling (outbound connections only, no inbound ports). Prod DB is **SQLite** (`family_finance.db` in the bot dir); a daily cron backup runs at 03:00 → `~/backups/family_finance/` (kept 30 days).
+
+> Previous server `root@46.173.28.74` was decommissioned on 2026-06-03 — its services are stopped and disabled; code/DB are kept there for rollback.
 
 **After every push to GitHub**, deploy to the server:
 
 ```bash
-ssh root@46.173.28.74   # password from .env SSH_PASSWORD
+ssh vpn   # = ubuntu@92.39.61.98, key-based (no password)
 cd ~/family_finance_bot
 git pull
 source venv/bin/activate
 alembic upgrade head
-sudo systemctl restart family-finance-bot
+sudo systemctl restart family-finance-bot family-finance-admin-bot
 ```
 
 If the systemd service file (`setup_systemd.sh`) was modified, run `sudo systemctl setup_systemd.sh` before restarting.
 
-Check bot status: `sudo systemctl status family-finance-bot`. Logs: `journalctl -u family-finance-bot -f`.
+Check bot status: `sudo systemctl status family-finance-bot family-finance-admin-bot`. Logs: `journalctl -u family-finance-bot -f`.
 
 ## Conventions
 
