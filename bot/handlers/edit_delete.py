@@ -210,6 +210,9 @@ async def confirm_delete(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
             await crud.delete_expense(session, op_id)
         else:
             await crud.delete_income(session, op_id)
+        # Commit explicitly: this handler returns inside the `async for get_db()`
+        # loop, so the generator's post-yield commit never runs.
+        await session.commit()
 
         kind = "Расход" if prefix == "e" else "Доход"
         buttons = [
@@ -362,6 +365,9 @@ async def receive_new_value(update: Update, context: ContextTypes.DEFAULT_TYPE) 
                 await crud.update_expense(session, op_id, description=text)
             else:
                 await crud.update_income(session, op_id, description=text)
+        # Commit explicitly: this handler returns inside the `async for get_db()`
+        # loop, so the generator's post-yield commit never runs.
+        await session.commit()
 
         context.user_data.pop("pending_edit", None)
 
