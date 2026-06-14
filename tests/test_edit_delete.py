@@ -1,14 +1,28 @@
 """Tests for edit/delete transaction CRUD operations."""
 
+import os
+import tempfile
 from decimal import Decimal
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 import pytest_asyncio
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import (
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
 
 from bot.database.models import (
-    Base, Category, CategoryTypeEnum, Expense, Family,
-    FamilyMember, Income, RoleEnum, User,
+    Base,
+    Category,
+    CategoryTypeEnum,
+    Expense,
+    Family,
+    FamilyMember,
+    Income,
+    RoleEnum,
+    User,
 )
 
 
@@ -149,9 +163,7 @@ class TestUpdate:
     async def test_update_expense_not_found(self, test_session: AsyncSession):
         from bot.database.crud import update_expense
 
-        result = await update_expense(
-            test_session, 99999, amount=Decimal("1.00")
-        )
+        result = await update_expense(test_session, 99999, amount=Decimal("1.00"))
         assert result is None
 
     @pytest.mark.asyncio
@@ -170,9 +182,7 @@ class TestUpdate:
     async def test_update_income_not_found(self, test_session: AsyncSession):
         from bot.database.crud import update_income
 
-        result = await update_income(
-            test_session, 99999, amount=Decimal("1.00")
-        )
+        result = await update_income(test_session, 99999, amount=Decimal("1.00"))
         assert result is None
 
 
@@ -214,6 +224,143 @@ class TestDelete:
 
         result = await delete_income(test_session, 99999)
         assert result is False
+
+
+@pytest_asyncio.fixture
+async def handler_db():
+    """Point db_manager (used by handlers' get_db()) at a temp FILE SQLite DB.
+
+    A file DB (not :memory:) is required so the handler's session and a separate
+    verification session see the same data. Verification uses a *fresh* session,
+    which only sees changes that were actually committed — this is what catches
+    the "early return inside `async for get_db()` skips the generator's commit" bug.
+    """
+    from bot.database.database import db_manager
+
+    fd, path = tempfile.mkstemp(suffix=".db")
+    os.close(fd)
+    url = f"sqlite+aiosqlite:///{path}"
+    engine = create_async_engine(url)
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    factory = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+
+    old_engine = db_manager.engine
+    old_factory = db_manager.session_factory
+    db_manager.engine = engine
+    db_manager.session_factory = factory
+
+    yield factory
+
+    db_manager.engine = old_engine
+    db_manager.session_factory = old_factory
+    await engine.dispose()
+    os.unlink(path)
+
+
+async def _seed_expense(factory):
+    """Seed a user/family/category/expense; return (user_id, expense_id)."""
+    async with factory() as s:
+        user = User(telegram_id=555000, name="Handler User", username="h")
+        s.add(user)
+        await s.flush()
+        fam = Family(name="Handler Family", invite_code="HCODE")
+        s.add(fam)
+        await s.flush()
+        s.add(FamilyMember(user_id=user.id, family_id=fam.id, role=RoleEnum.ADMIN))
+        cat = Category(
+            name="Food",
+            icon="🍔",
+            is_default=True,
+            category_type=CategoryTypeEnum.EXPENSE,
+        )
+        s.add(cat)
+        await s.flush()
+        exp = Expense(
+            user_id=user.id,
+            family_id=fam.id,
+            category_id=cat.id,
+            amount=Decimal("100.00"),
+            description="orig",
+        )
+        s.add(exp)
+        await s.commit()
+        return user.id, exp.id
+
+
+class TestHandlerPersistence:
+    """Handler-level tests: changes must be COMMITTED, not just flushed.
+
+    These exercise the real handlers through get_db() and verify with a fresh
+    session, so they fail if the handler returns before the session commits.
+    """
+
+    async def test_confirm_delete_persists(self, handler_db):
+        from bot.handlers.edit_delete import confirm_delete
+
+        user_id, exp_id = await _seed_expense(handler_db)
+
+        query = MagicMock()
+        query.data = f"cdel_e_{exp_id}"
+        query.answer = AsyncMock()
+        query.edit_message_text = AsyncMock()
+        update = MagicMock()
+        update.callback_query = query
+        context = MagicMock()
+        context.user_data = {"user_id": user_id}
+
+        await confirm_delete(update, context)
+
+        async with handler_db() as s:
+            assert await s.get(Expense, exp_id) is None
+
+    async def test_receive_new_value_persists_amount(self, handler_db):
+        from bot.handlers.edit_delete import receive_new_value
+
+        user_id, exp_id = await _seed_expense(handler_db)
+
+        message = MagicMock()
+        message.text = "250.00"
+        message.reply_text = AsyncMock()
+        update = MagicMock()
+        update.message = message
+        update.callback_query = None
+        context = MagicMock()
+        context.user_data = {
+            "user_id": user_id,
+            "pending_edit": {"type": "expense", "id": exp_id, "field": "amount"},
+        }
+
+        await receive_new_value(update, context)
+
+        async with handler_db() as s:
+            check = await s.get(Expense, exp_id)
+            assert check is not None
+            assert check.amount == Decimal("250.00")
+
+    async def test_receive_new_value_persists_description(self, handler_db):
+        from bot.handlers.edit_delete import receive_new_value
+
+        user_id, exp_id = await _seed_expense(handler_db)
+
+        message = MagicMock()
+        message.text = "new description"
+        message.reply_text = AsyncMock()
+        update = MagicMock()
+        update.message = message
+        update.callback_query = None
+        context = MagicMock()
+        context.user_data = {
+            "user_id": user_id,
+            "pending_edit": {"type": "expense", "id": exp_id, "field": "description"},
+        }
+
+        await receive_new_value(update, context)
+
+        async with handler_db() as s:
+            check = await s.get(Expense, exp_id)
+            assert check is not None
+            assert check.description == "new description"
 
 
 class TestPermissions:
