@@ -1,0 +1,11 @@
+[Unit]
+Description=Family Finance Bot: daily backup-staleness check at 09:00
+
+[Timer]
+# Runs well after the 03:00 backup, at an hour the admin will actually read.
+OnCalendar=*-*-* 09:00:00
+Persistent=true
+AccuracySec=5min
+
+[Install]
+WantedBy=timers.target

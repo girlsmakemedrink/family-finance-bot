@@ -1,0 +1,13 @@
+[Unit]
+Description=Family Finance Bot: alert if the backup archive went stale
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=ubuntu
+Group=ubuntu
+Environment=HOME=/home/ubuntu
+# Exit 1 means "stale, alert sent" -- expected, not a unit failure.
+SuccessExitStatus=0 1
+ExecStart=/home/ubuntu/backup_staleness_check.py

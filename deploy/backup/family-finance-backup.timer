@@ -1,0 +1,11 @@
+[Unit]
+Description=Family Finance Bot: daily SQLite backup at 03:00
+
+[Timer]
+OnCalendar=*-*-* 03:00:00
+# Catch up a run missed while the host was down, instead of skipping the day.
+Persistent=true
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target

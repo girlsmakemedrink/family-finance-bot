@@ -88,7 +88,9 @@ Runs as a background asyncio task started from `FamilyFinanceBot.start()`. Wakes
 
 ## Deployment
 
-Production server: `ubuntu@92.39.61.98` (Ubuntu 24.04, key-based SSH — also configured as the `vpn` host alias in `~/.ssh/config`). Bot runs as systemd services `family-finance-bot` and `family-finance-admin-bot` under user `ubuntu`, from `/home/ubuntu/family_finance_bot`. The same host also runs a VPN stack (Docker + Caddy on ports 80/443/2222/8443) — this does not conflict with the bot, which uses long polling (outbound connections only, no inbound ports). Prod DB is **SQLite** (`family_finance.db` in the bot dir); a daily cron backup runs at 03:00 → `~/backups/family_finance/` (kept 30 days).
+Production server: `ubuntu@92.39.61.98` (Ubuntu 24.04, key-based SSH — also configured as the `vpn` host alias in `~/.ssh/config`). Bot runs as systemd services `family-finance-bot` and `family-finance-admin-bot` under user `ubuntu`, from `/home/ubuntu/family_finance_bot`. The same host also runs a VPN stack (Docker + Caddy on ports 80/443/2222/8443) — this does not conflict with the bot, which uses long polling (outbound connections only, no inbound ports). Prod DB is **SQLite** (`family_finance.db` in the bot dir); a daily backup runs at 03:00 → `~/backups/family_finance/` (kept 30 days, floor of 30 newest files), driven by the **systemd timer** `family-finance-backup.timer`, with `family-finance-backup-watchdog.timer` alerting the admin if no fresh backup appears within 36h. Sources and install steps: `deploy/backup/`.
+
+> ⚠️ **Do not move the backup job into the `ubuntu` crontab.** That crontab belongs to the `/opt/mex` research project and is reinstalled wholesale from `crontab_vps.txt`; a rebuild silently deleted the backup line on 2026-06-27 and it went unnoticed for six weeks. See `deploy/backup/README.md`.
 
 > Previous server `root@46.173.28.74` was decommissioned on 2026-06-03 — its services are stopped and disabled; code/DB are kept there for rollback.
 
