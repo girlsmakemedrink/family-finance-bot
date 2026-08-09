@@ -8,7 +8,7 @@ Usage in handlers:
 import json
 import logging
 from datetime import datetime, timedelta
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Iterable, Optional
 
 from sqlalchemy import distinct, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -40,6 +40,14 @@ EVENT_RECURRING_CREATED = "recurring_created"
 EVENT_RECURRING_EXECUTED = "recurring_executed"
 EVENT_FEEDBACK_POSITIVE = "feedback_positive"
 EVENT_FEEDBACK_NEGATIVE = "feedback_negative"
+
+# Events the system emits on the user's behalf (scheduler, background jobs).
+# They mean "the bot touched this user", not "this user used the bot", so they
+# are excluded from active-user counts.
+SYSTEM_EVENT_TYPES = frozenset({EVENT_RECURRING_EXECUTED})
+
+# Windows used for the active-users metric: DAU / WAU / MAU.
+ACTIVE_USER_WINDOWS = (1, 7, 30)
 
 
 async def track_event(
@@ -77,13 +85,34 @@ async def get_event_counts(
 async def get_active_users_count(
     session: AsyncSession,
     days: int = 7,
+    exclude_system: bool = True,
 ) -> int:
-    """Return count of distinct users with any event in the last N days."""
+    """Return count of distinct users with any event in the last N days.
+
+    Args:
+        session: Database session
+        days: Size of the look-back window in days
+        exclude_system: Skip events the system emits on the user's behalf
+            (see SYSTEM_EVENT_TYPES), so a user the scheduler touched while
+            they were away is not counted as active.
+    """
     since = datetime.utcnow() - timedelta(days=days)
+    conditions = [
+        AnalyticsEvent.created_at >= since,
+        AnalyticsEvent.user_id.isnot(None),
+    ]
+    if exclude_system:
+        conditions.append(AnalyticsEvent.event_type.notin_(SYSTEM_EVENT_TYPES))
+
     result = await session.execute(
-        select(func.count(distinct(AnalyticsEvent.user_id))).where(
-            AnalyticsEvent.created_at >= since,
-            AnalyticsEvent.user_id.isnot(None),
-        )
+        select(func.count(distinct(AnalyticsEvent.user_id))).where(*conditions)
     )
     return result.scalar_one()
+
+
+async def get_active_users_breakdown(
+    session: AsyncSession,
+    windows: Iterable[int] = ACTIVE_USER_WINDOWS,
+) -> Dict[int, int]:
+    """Return {window_in_days: active_users} -- by default DAU / WAU / MAU."""
+    return {days: await get_active_users_count(session, days=days) for days in windows}

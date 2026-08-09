@@ -43,7 +43,11 @@ from bot.database.models import (
     Income,
     User,
 )
-from bot.utils.analytics import get_event_counts, get_active_users_count
+from bot.utils.analytics import (
+    get_active_users_breakdown,
+    get_active_users_count,
+    get_event_counts,
+)
 from bot.handlers.errors import error_handler
 from bot.handlers.middleware import enhanced_error_handler
 from bot.utils.formatters import (
@@ -110,6 +114,23 @@ def _prev_month_range(now: datetime) -> tuple[datetime, datetime]:
 
 def _safe(text: str) -> str:
     return html.escape(text, quote=False)
+
+
+def _format_active_users(breakdown: dict[int, int]) -> str:
+    """Render the DAU / WAU / MAU block plus DAU/MAU stickiness."""
+    dau = breakdown.get(1, 0)
+    wau = breakdown.get(7, 0)
+    mau = breakdown.get(30, 0)
+
+    lines = [
+        "🟢 <b>Активных пользователей:</b>\n",
+        f"   • сегодня (DAU): {dau}\n",
+        f"   • за 7 дней (WAU): {wau}\n",
+        f"   • за 30 дней (MAU): {mau}\n",
+    ]
+    if mau:
+        lines.append(f"   • липкость (DAU/MAU): {dau / mau * 100:.1f}%\n")
+    return "".join(lines)
 
 
 def _home_kb() -> InlineKeyboardMarkup:
@@ -199,6 +220,8 @@ async def show_global_stats(update: Update, context: ContextTypes.DEFAULT_TYPE) 
         ).scalar() or 0
         total_users = (await session.execute(select(func.count(User.id)))).scalar() or 0
 
+        active_users = await get_active_users_breakdown(session)
+
         active_ids_stmt = union(
             select(distinct(Expense.family_id)).where(Expense.date >= cutoff),
             select(distinct(Income.family_id)).where(Income.date >= cutoff),
@@ -220,7 +243,8 @@ async def show_global_stats(update: Update, context: ContextTypes.DEFAULT_TYPE) 
     text = (
         "📊 <b>Статистика (в целом)</b>\n\n"
         f"👨‍👩‍👧‍👦 <b>Семей:</b> {total_families}\n"
-        f"👤 <b>Пользователей:</b> {total_users}\n"
+        f"👤 <b>Пользователей:</b> {total_users}\n\n"
+        f"{_format_active_users(active_users)}\n"
         f"✅ <b>Активных семей (30 дней):</b> {active_families}\n\n"
         f"📉 <b>Расходы (все семьи, всё время):</b> {format_amount(total_expenses)}\n"
         f"📈 <b>Доходы (все семьи, всё время):</b> {format_amount(total_incomes)}\n\n"
