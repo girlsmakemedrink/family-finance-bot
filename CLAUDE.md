@@ -107,6 +107,14 @@ If the systemd service file (`setup_systemd.sh`) was modified, run `sudo systemc
 
 Check bot status: `sudo systemctl status family-finance-bot family-finance-admin-bot`. Logs: `journalctl -u family-finance-bot -f`.
 
+**System dependency — Tesseract OCR**: receipt/screenshot scanning (`bot/utils/ai_extractor.py`) shells out to the `tesseract` binary via `pytesseract`. `pytesseract`/`Pillow` are in `requirements.txt`, but the binary and language packs are NOT installed by pip — they must be present on the OS:
+
+```bash
+sudo apt-get install -y tesseract-ocr tesseract-ocr-rus tesseract-ocr-eng
+```
+
+If `tesseract` is missing, scanning silently returns no results and the bot replies "❌ Не удалось найти суммы на изображении." (`extract_all_from_image` swallows `TesseractNotFoundError`). Verify with `tesseract --list-langs` (must include `rus` and `eng`).
+
 ## Conventions
 
 - **Russian UI**: all user-facing strings are Russian. Keep them in `bot/utils/constants.py` so they can be edited in one place.

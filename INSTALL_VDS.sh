@@ -76,7 +76,23 @@ check_requirements() {
     else
         print_warning "systemd не найден - некоторые функции будут недоступны"
     fi
-    
+
+    # Tesseract OCR (нужен для сканирования чеков/скриншотов)
+    if command -v tesseract &> /dev/null; then
+        print_success "Tesseract установлен: $(tesseract --version 2>&1 | head -1)"
+    else
+        print_warning "Tesseract OCR не найден — функция сканирования чеков не будет работать"
+        print_info "Устанавливаю tesseract-ocr + языковые пакеты (rus, eng)..."
+        sudo apt-get update -qq
+        sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq \
+            tesseract-ocr tesseract-ocr-rus tesseract-ocr-eng
+        if command -v tesseract &> /dev/null; then
+            print_success "Tesseract установлен: $(tesseract --version 2>&1 | head -1)"
+        else
+            print_error "Не удалось установить Tesseract — сканирование чеков работать не будет"
+        fi
+    fi
+
     if [ $missing -eq 1 ]; then
         print_error "Установите недостающие зависимости и запустите снова"
         exit 1
