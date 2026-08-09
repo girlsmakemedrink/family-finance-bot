@@ -865,18 +865,21 @@ async def stats_select_period_type(
         await handle_db_operation(check_premium, "Error checking premium") or False
     )
 
-    # Restrict history to current month/year for free users
+    # Restrict history to current month/year for free users.
+    # crud.get_available_periods returns months as (year, month) tuples and
+    # years as plain ints -- keep those shapes so the keyboard builders below
+    # (and the premium path, which skips this filter) stay consistent.
     if not is_premium and period_type == PeriodType.MONTH:
         now = datetime.utcnow()
         filtered_months = [
-            (y, m, c)
-            for y, m, c in periods_data["months"]
+            (y, m)
+            for y, m in periods_data["months"]
             if y == now.year and m == now.month
         ]
         periods_data["months"] = filtered_months
     elif not is_premium and period_type == PeriodType.YEAR:
         now = datetime.utcnow()
-        filtered_years = [(y, c) for y, c in periods_data["years"] if y == now.year]
+        filtered_years = [y for y in periods_data["years"] if y == now.year]
         periods_data["years"] = filtered_years
 
     if period_type == PeriodType.MONTH:
